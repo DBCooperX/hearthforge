@@ -28,7 +28,7 @@ import { accountErrorText } from './SignIn';
 import { FeatPicker, OptionDetail, PickRow, Preview, Rich, Section, SpellDetail, dice, itemLine, signed, type Focus } from './Guide';
 import { TraitsPicker } from './TraitsPicker';
 import { HeroPicture } from './HeroPicture';
-import { AbilityGlyph, OptionGlyph, SkillGlyph } from '../ui/Glyph';
+import { AbilityGlyph, OptionGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
 
 const STEPS: StepId[] = ['class', 'species', 'background', 'abilities', 'skills', 'talents', 'equipment', 'identity'];
 /** The short creator asks only for these; the rest is chosen to suit the class. */
@@ -258,7 +258,7 @@ export function Creator({ state, conn, onClose, initial, template }: Props) {
           {d.method === 'pointbuy' && <p className="muted small">{t('Points left: {n} of {max}. Scores from 8 to 15; 14 and 15 cost two points each step.', { n: POINT_BUDGET - (Number.isFinite(spent) ? spent : 0), max: POINT_BUDGET })}</p>}
           {d.method === 'roll' && (
             <p className="muted small">
-              <button type="button" onClick={rollDice}>🎲 {rolled ? t('Roll again') : t('Roll 4d6, drop the lowest')}</button>{' '}
+              <button type="button" onClick={rollDice}><UiGlyph id="dice" emoji="🎲" /> {rolled ? t('Roll again') : t('Roll 4d6, drop the lowest')}</button>{' '}
               {rolled ? t('You rolled {scores}. The dice are rolled by the server.', { scores: [...rolled].sort((a, b) => b - a).join(', ') }) : t('The dice are rolled by the server.')}
             </p>
           )}
@@ -447,7 +447,7 @@ export function Creator({ state, conn, onClose, initial, template }: Props) {
           {t('Name')}
           <span className="row">
             <input value={d.name ?? ''} maxLength={20} onChange={(e) => update({ name: e.target.value })} placeholder={names[0]} />
-            <button type="button" onClick={() => update({ name: names[(names.indexOf(d.name ?? '') + 1 + Math.floor(Math.random() * (names.length - 1))) % names.length] })} title={t('Suggest a name that fits your species')}>🎲</button>
+            <button type="button" onClick={() => update({ name: names[(names.indexOf(d.name ?? '') + 1 + Math.floor(Math.random() * (names.length - 1))) % names.length] })} title={t('Suggest a name that fits your species')}><UiGlyph id="dice" emoji="🎲" /></button>
           </span>
         </label>
         <label>
@@ -509,7 +509,7 @@ export function Creator({ state, conn, onClose, initial, template }: Props) {
                 <li key={i}><b>{itemLine(it.id, it.qty, t)}</b>{it.worn && <small> ({t('equipped')})</small>}<br /><small><Rich text={t(ITEMS[it.id].description)} /></small></li>
               ))}
             </ul>
-            {bg && <><h4>{t('From your background')}</h4><p>{[...bg.bag.map((x) => itemLine(x.id, x.qty ?? 1, t)), `🪙 ${bg.gold} ${t('gp')}`].join(' · ')}</p></>}
+            {bg && <><h4>{t('From your background')}</h4><p>{bg.bag.map((x) => itemLine(x.id, x.qty ?? 1, t)).join(' · ')} · <span className="inline-gold"><UiGlyph id="gold" emoji="🪙" /> {bg.gold} {t('gp')}</span></p></>}
           </>
         )}
         {b && <p className="muted small">{t('The ability score increases are distributed in the Abilities step.')}</p>}
@@ -732,7 +732,7 @@ export function Creator({ state, conn, onClose, initial, template }: Props) {
         <footer className="creator-foot">
           <button type="button" disabled={stepIndex <= 0} onClick={() => go(steps[stepIndex - 1])}>← {t('Back')}</button>
           {canRecommend && <Hint text={t('Fill this step with picks that suit your class')}><button type="button" onClick={recommendStep}>★ {t('Recommended picks')}</button></Hint>}
-          {canRandom && <Hint text={t('Let the dice decide this step')}><button type="button" className="random-step" onClick={randomStep}>🎲 {t('Random')}</button></Hint>}
+          {canRandom && <Hint text={t('Let the dice decide this step')}><button type="button" className="random-step" onClick={randomStep}><UiGlyph id="dice" emoji="🎲" /> {t('Random')}</button></Hint>}
           {detailed && d.classId && step !== 'identity' && <button type="button" onClick={quickBuild} title={t('Let the game choose everything that suits your class, then go straight to name and story')}>⚡ {t('Quick build')}</button>}
           <Hint text={t('Off: you choose class, species, name and looks, and the game picks the rest to suit your class. On: you walk through all eight steps.')}>
             <label className="check mode"><input type="checkbox" checked={detailed} onChange={(e) => setMode(e.target.checked)} /><span>{t('Decide everything myself')}</span></label>

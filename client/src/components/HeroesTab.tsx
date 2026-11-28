@@ -1,5 +1,6 @@
 // The Heroes tab of the main screen: every hero this account keeps, as portrait cards, with the details of
 // one hero in a side panel. From here a hero is made, changed, copied, deleted or taken to a table.
+import { UiGlyph } from '../ui/Glyph';
 import { useMemo, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
 import { buildSheet } from '../../../shared/build';
@@ -188,7 +189,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
         <div className="hero-panel-acts">
           <button type="button" className="primary" onClick={() => setPlaying(true)}>{t('Play at a table…')}</button>
           <span className="row">
-            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}>✏️ {t('Edit')}</button>
+            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}><UiGlyph id="edit" emoji="✏️" /> {t('Edit')}</button>
             <button type="button" className="link" onClick={onCopy} disabled={full} title={t('Keep a second hero with the same choices')}>⧉ {t('Copy')}</button>
             <button type="button" className="link danger" onClick={onDelete}>{t('Delete')}</button>
           </span>
