@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Back up and restore all art and sound
+- **Backups now hold every file.** The daily backup, **Back up now** and **Download a backup** (Innkeeper → Backups) used to keep only the lists of sounds and icons. They now also cover the audio files, the icon sheets and every painted picture (scene pictures, portraits, battle figures). **Restore** brings tables, lists and files back together, also on a server that lost its data folder.
+- **Disk use stays small.** The files never change once written, so they are copied once into `backups/media` and shared by all kept backups (14 by default). A new day only copies what is new, and files no kept backup names any more are removed. The backup list shows how many files each backup names.
+- **One zip.** A downloaded backup is a zip with `backup.json` and the files; restoring takes that zip (older `.json` backups still work). It streams from the server, so big libraries do not fill the browser's memory.
+- **Pictures zip.** Innkeeper → Art → Illustrations → Latest pictures has **Download all pictures** and **Restore from a zip**, like the sound and icon libraries. Restoring skips pictures that are already there.
+- **Fix: same-named heroes at different tables.** Pictures, figures and facts were already kept per table (portraits by picture id, never by name). One shortcut was not: a refused or running portrait of hero `pc1` at one table could hold back the portrait of the `pc1` of another table. Those checks now include the table.
+
 ### Music that follows the mood
 - **Moods.** The music now follows how the story feels, not only where the party stands. **Night** (from the world clock, on the road and in towns), **camp** (after a long rest in the open), and **tension**, **mystery** and **grief**, which the Dungeon Master puts on with a plain word through its sound tool (`do "mood"`; it holds for a few hours of game time, until the party moves on, or until it says "clear"). A mood fades in and out slowly, never cuts, and the place's own tune picks up again where it left off. Fights keep their own music.
 - **Stings.** Short pieces play over the music at big moments: a critical hit, a hero going down, a level up, a victory fanfare and a big reveal (the Dungeon Master can call for one with `do "mood"` and the word "reveal"). The music steps back under each and comes back slowly. The music also steps back while the narrator reads, as before.

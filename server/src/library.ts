@@ -355,7 +355,17 @@ export class SoundLibrary {
     }
   }
 
-  /** The list of sounds without the audio, for the daily backup. The files themselves are in the zip download. */
+  /** The audio files that exist, as backup paths ("library/<name>") with where they are. */
+  mediaFiles(): { rel: string; abs: string }[] {
+    return this.s.entries.filter((e) => e.file && existsSync(join(this.dir, 'files', e.file))).map((e) => ({ rel: `library/${e.file}`, abs: join(this.dir, 'files', e.file!) }));
+  }
+
+  /** Where an audio file of a backup goes, or null when the name is not one of ours. */
+  mediaTarget(name: string): string | null {
+    return /^[0-9a-f]{20}\.mp3$/.test(name) ? join(this.dir, 'files', name) : null;
+  }
+
+  /** The list of sounds without the audio, for the daily backup. The files go along as media files. */
   exportable() { return { entries: this.s.entries, droppedStarter: this.s.droppedStarter ?? [] }; }
 
   /** Bring back entries from a backup whose audio is still in the folder. Entries already here are left alone. */

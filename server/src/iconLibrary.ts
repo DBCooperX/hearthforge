@@ -248,6 +248,16 @@ export class IconLibrary {
     this.hooks.onChange?.();
   }
 
+  /** The sheet files that exist, as backup paths ("icons/<name>") with where they are. */
+  mediaFiles(): { rel: string; abs: string }[] {
+    return this.s.sheets.filter((sh) => existsSync(join(this.dir, 'sheets', sh.file))).map((sh) => ({ rel: `icons/${sh.file}`, abs: join(this.dir, 'sheets', sh.file) }));
+  }
+
+  /** Where a sheet file of a backup goes, or null when the name is not one of ours. */
+  mediaTarget(name: string): string | null {
+    return /^[0-9a-f]{20}\.(png|jpg|webp)$/.test(name) ? join(this.dir, 'sheets', name) : null;
+  }
+
   /** The list of icons without the pictures, for the daily backup. */
   exportable() { return this.s; }
 
