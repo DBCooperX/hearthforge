@@ -198,3 +198,4 @@
 .link-button:hover { filter: brightness(1.2); }
 .lib-starter-bar { flex: 1 1 160px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .lib-starter-bar span { display: block; height: 100%; background: var(--gold, #c9a86a); }
+.tile-icon .ui-glyph .item-art.glyph { width: 30px; height: 30px; }

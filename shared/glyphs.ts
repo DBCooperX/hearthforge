@@ -8,7 +8,7 @@ import { CLASS_FEATURES, OPTIONS, optionLine, featureLine, CLASS_IDS } from './c
 import { EFFECT_LINES, FEATS, SPECIES, STYLES, effectLine } from './rules';
 import { SKILLS } from './content';
 
-export type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui';
+export type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'species' | 'background' | 'kit' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui';
 
 type Table = Record<string, string>;
 
@@ -20,6 +20,22 @@ const CLASS: Table = {
   barbarian: 'barbarian', bard: 'lyre', cleric: 'holy-symbol', druid: 'oak-leaf', fighter: 'crossed-swords',
   monk: 'fist', paladin: 'templar-shield', ranger: 'bow-arrow', rogue: 'daggers', sorcerer: 'magic-swirl',
   warlock: 'evil-eyes', wizard: 'wizard-staff',
+};
+
+/** Species, backgrounds and starting kits of the hero creator. A kit that has none falls back to its class. */
+const SPECIES_ICONS: Table = {
+  human: 'human-face', dwarf: 'dwarf-face', elf: 'elf-ear', halfling: 'halfling-face', gnome: 'gnome-face', orc: 'orc-head',
+  dragonborn: 'dragon-head', tiefling: 'tiefling-horns', goliath: 'giant',
+};
+
+const BACKGROUND: Table = { acolyte: 'prayer', criminal: 'lockpicks', sage: 'open-book', soldier: 'star-medal' };
+
+const KIT: Table = {
+  fighter_guard: 'shield', fighter_greatsword: 'two-handed-sword', fighter_archer: 'bow-arrow', rogue_duelist: 'sword-clash',
+  rogue_scout: 'bow-arrow', cleric_battle: 'holy-symbol', barbarian_greataxe: 'battered-axe', barbarian_shield: 'shield',
+  druid_staff: 'oak-leaf', monk_staff: 'wood-club', monk_fists: 'fist', paladin_guard: 'templar-shield',
+  paladin_greatsword: 'two-handed-sword', ranger_archer: 'bow-arrow', ranger_warden: 'sword-clash',
+  sorcerer_staff: 'lantern-flame', warlock_blade: 'spiral-hilt', wizard_scholar: 'spell-book',
 };
 
 const SCHOOL: Table = {
@@ -242,10 +258,10 @@ const SHOP: Table = {
 /** The rest of the interface: rests, gold, level up, inspiration and the marks of a fight. */
 const UI: Table = {
   short_rest: 'campfire', long_rest: 'moon', gold: 'two-coins', level_up: 'upgrade', inspiration: 'sparkles',
-  ambush: 'plain-dagger', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
+  ambush: 'plain-dagger', dice: 'dice-six-faces-six', edit: 'quill-ink', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
 };
 
-const TABLES: Record<GlyphKind, Table> = { ability: ABILITY, class: CLASS, school: SCHOOL, skill: SKILL, feat: FEAT, feature: FEATURE, spell: SPELL, condition: CONDITION, action: ACTION, place: PLACE, shop: SHOP, ui: UI };
+const TABLES: Record<GlyphKind, Table> = { ability: ABILITY, class: CLASS, species: SPECIES_ICONS, background: BACKGROUND, kit: KIT, school: SCHOOL, skill: SKILL, feat: FEAT, feature: FEATURE, spell: SPELL, condition: CONDITION, action: ACTION, place: PLACE, shop: SHOP, ui: UI };
 
 /** Slot key ("spell:fire_bolt") to the name of its icon ("fire-ray"). */
 export const GLYPH_ICON_NAMES: Record<string, string> = Object.fromEntries(

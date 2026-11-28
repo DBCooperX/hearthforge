@@ -1,3 +1,4 @@
+import { UiGlyph } from '../ui/Glyph';
 import { fmtAmount, type CreditView } from '../../../shared/credits';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
@@ -354,7 +355,7 @@ function TablesTab({ conn, who, me, link, ready, onOpen }: TablesProps) {
                               </form>
                             ) : (
                               <span className="row">
-                                <button type="button" className="link" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'rename', text: tb.title })}>✏️ {t('Rename')}</button>
+                                <button type="button" className="link" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'rename', text: tb.title })}><UiGlyph id="edit" emoji="✏️" /> {t('Rename')}</button>
                                 <button type="button" className="link danger" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'delete', text: '' })}>{t('Delete the table')}</button>
                               </span>
                             )}
@@ -532,10 +533,10 @@ export function PartySetup({ state, conn, onMenu }: { state: GameState; conn: Co
               <h2>{t('Choose a hero')}</h2>
               <div className="hero-strip">
                 <Hint text={t('Choose class, species, background, abilities, skills and gear, with an explanation and a recommendation for every choice.')}>
-                  <button type="button" className="hero-tile make" disabled={full} onClick={() => setCreating({})}><span className="tile-icon">✒️</span><b>{t('Create your own')}</b></button>
+                  <button type="button" className="hero-tile make" disabled={full} onClick={() => setCreating({})}><span className="tile-icon"><UiGlyph id="edit" emoji="✒️" /></span><b>{t('Create your own')}</b></button>
                 </Hint>
                 <Hint text={t('Adds one of the ready-made heroes that is still free.')}>
-                  <button type="button" className="hero-tile make" disabled={full || !free.length} onClick={addRandom}><span className="tile-icon">🎲</span><b>{t('Random hero')}</b></button>
+                  <button type="button" className="hero-tile make" disabled={full || !free.length} onClick={addRandom}><span className="tile-icon"><UiGlyph id="dice" emoji="🎲" /></span><b>{t('Random hero')}</b></button>
                 </Hint>
                 {PREMADES.map((p) => {
                   const taken = state.characters.some((c) => c.premadeId === p.id);

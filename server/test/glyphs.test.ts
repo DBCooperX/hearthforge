@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLASS_FEATURES, CLASS_IDS, OPTIONS, RESOURCES, featureLine, optionLine } from '../../shared/classes';
 import { ABILITIES, SKILLS } from '../../shared/content';
 import { GLYPH_ICON_NAMES, featureLineKeys, glyphKeys, isGlyphKey } from '../../shared/glyphs';
-import { FEATS, SPECIES, STYLES, effectLine } from '../../shared/rules';
+import { BACKGROUNDS, FEATS, KITS, SPECIES, STYLES, effectLine } from '../../shared/rules';
 import { SPELLS } from '../../shared/spells';
 
 const found = (keys: string[]) => keys.some(isGlyphKey);
@@ -36,5 +36,13 @@ describe('icons for skills, feats, spells and features', () => {
     const rage = CLASS_FEATURES.barbarian.find((f) => f.id === 'rage')!;
     expect(featureLineKeys(featureLine(rage))[0]).toBe('feature:rage');
     expect(featureLineKeys(optionLine(Object.values(OPTIONS)[0]))[0]).toBe(`feature:${Object.values(OPTIONS)[0].id}`);
+  });
+
+  it('every class, species, background and starting kit of the hero creator has a picture, kits falling back to their class', () => {
+    for (const id of CLASS_IDS) expect(isGlyphKey(`class:${id}`), id).toBe(true);
+    for (const id of Object.keys(SPECIES)) expect(isGlyphKey(`species:${id}`), id).toBe(true);
+    for (const id of Object.keys(BACKGROUNDS)) expect(isGlyphKey(`background:${id}`), id).toBe(true);
+    for (const k of Object.values(KITS)) expect(isGlyphKey(`kit:${k.id}`) || isGlyphKey(`class:${k.classId}`), k.id).toBe(true);
+    expect(isGlyphKey('ui:dice')).toBe(true);
   });
 });
