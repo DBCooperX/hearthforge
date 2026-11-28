@@ -1,0 +1,44 @@
+/* The rolling d20: twenty numbered triangles in CSS 3D (see dice/geometry.ts and components/Die3D.tsx). */
+.die3d { --a: #f6ebcf; --b: #cdb98a; --ink: #2a1a0b; --edge: #8c7648; position: relative; flex: none; transition: opacity 0.4s, filter 0.3s; }
+.die3d[data-skin='obsidian'] { --a: #5b5e6c; --b: #1a1b24; --ink: #e8e1cf; --edge: #08080c; }
+.die3d[data-skin='emerald'] { --a: #6fd49a; --b: #1d7a4b; --ink: #f4fff6; --edge: #0d4429; }
+.die3d[data-skin='ruby'] { --a: #e8707a; --b: #8e1626; --ink: #fff3ef; --edge: #4d0912; }
+.die3d[data-skin='sapphire'] { --a: #7da6ee; --b: #1f3f93; --ink: #f1f6ff; --edge: #0f2258; }
+.die3d[data-skin='gilded'] { --a: #ffe28a; --b: #b4851e; --ink: #3a2603; --edge: #6e4d0c; }
+.die3d.dim { opacity: 0.4; }
+.die3d-stage { position: absolute; inset: 0; perspective: 640px; perspective-origin: 50% 40%; }
+.die3d-shadow { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); }
+.die3d-body { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.die3d-face { position: absolute; transform-origin: 50% 66.667%; backface-visibility: hidden; background: var(--edge); clip-path: polygon(50% 0, 100% 100%, 0 100%); font-family: var(--font-head, 'Cinzel', serif); font-weight: 700; color: var(--ink); }
+.die3d-face::before { content: ''; position: absolute; inset: 0; background: linear-gradient(165deg, var(--a), var(--b)); clip-path: polygon(50% 7%, 95% 96.5%, 5% 96.5%); }
+.die3d-face::after { content: ''; position: absolute; inset: 0; background: #000; opacity: calc(1 - var(--lit, 1)); clip-path: polygon(50% 7%, 95% 96.5%, 5% 96.5%); }
+.die3d-face span { position: absolute; left: 0; right: 0; top: 36%; height: 50%; display: grid; place-items: center; z-index: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18); }
+.die3d-face.underline span { text-decoration: underline; text-underline-offset: 0.12em; }
+.cr-die3d { margin: -6px -10px; }
+.cr-die3d.nat20, .dice-tray.nat20 .die3d:not(.dim) { filter: drop-shadow(0 0 14px rgba(255, 213, 79, 0.95)); }
+.cr-die3d.nat1, .dice-tray.nat1 .die3d:not(.dim) { filter: drop-shadow(0 0 12px rgba(214, 62, 44, 0.9)); }
+
+/* Rolls of the story that nobody pressed Roll for: the dice cross the screen, land, show the total and fade. */
+.dice-tray { position: fixed; z-index: 55; left: 50%; top: 16%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.dice-tray.landed { animation: dice-tray-out 1.5s ease forwards; }
+.dice-tray-total { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); min-width: 38px; padding: 1px 12px; border-radius: 999px; text-align: center; font: 800 20px var(--font-head, serif); background: rgba(14, 10, 6, 0.82); border: 1px solid var(--line, #5a4a30); color: #f3e6c4; opacity: 0; transition: opacity 0.15s; }
+.dice-tray.landed .dice-tray-total { opacity: 1; }
+.dice-tray-total.good { color: #b6e7b0; border-color: #6cbf66; }
+.dice-tray-total.bad { color: #eaa597; border-color: #c0563f; }
+@keyframes dice-tray-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Settings: pick a look and see the die. */
+.dice-skins { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.dice-skins button.skin { display: grid; gap: 2px; justify-items: center; padding: 4px 6px; min-width: 64px; }
+.dice-skins button.skin.on { outline: 2px solid var(--accent, #d9b75c); }
+.dice-skins .swatch { width: 26px; height: 26px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(160deg, var(--a), var(--b)); }
+.dice-skins .swatch[data-skin='ivory'] { --a: #f6ebcf; --b: #cdb98a; }
+.dice-skins .swatch[data-skin='obsidian'] { --a: #5b5e6c; --b: #1a1b24; }
+.dice-skins .swatch[data-skin='emerald'] { --a: #6fd49a; --b: #1d7a4b; }
+.dice-skins .swatch[data-skin='ruby'] { --a: #e8707a; --b: #8e1626; }
+.dice-skins .swatch[data-skin='sapphire'] { --a: #7da6ee; --b: #1f3f93; }
+.dice-skins .swatch[data-skin='gilded'] { --a: #ffe28a; --b: #b4851e; }
+.dice-preview { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 0 2px; }
+
+@media (prefers-reduced-motion: reduce) { .dice-tray.landed { animation: none; } }
+@media (max-width: 640px) { .dice-tray { top: 12%; } }

@@ -22,6 +22,8 @@ import { LIGHT_KINDS, perceivedLight } from '../../../shared/light';
 import { GROUND_SQUASH, clampFocus, nearLimit, project, unproject, type TiltCam } from './tilt';
 import tableUrl from '../assets/battle-table.webp';
 import { Effects, HEAL_COLOR, damageColor, isPhysical, type P3 } from './fx';
+import { getPrefs } from '../ui/prefs';
+import { DICE_MS } from '../dice/geometry';
 
 /** How lasting areas look: Web is pale threads, Spike Growth green thorns, Fog Cloud a grey bank, Darkness a hole in the light. */
 const LASTING: Record<string, { color: number; fill: number; edge?: number }> = {
@@ -926,7 +928,7 @@ export class MapRenderer {
       }
     }
     // The dice in the story tumble for a moment first: the blow lands when they settle.
-    if (wasIdle && this.queue.length) this.queueReady = Math.max(this.queueReady, this.pulse + 0.6);
+    if (wasIdle && this.queue.length) this.queueReady = Math.max(this.queueReady, this.pulse + (getPrefs().dice3d && !this.reduced ? DICE_MS / 1000 + 0.05 : 0.6));
   }
 
   /** A spell's or a breath's ground, lit in the colour of its damage. */

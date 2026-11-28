@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameState, PendingCheck, RollInfo } from '../../../shared/types';
 import { useT } from '../i18n';
 import { sfx } from '../ui/sound';
+import { usePrefs } from '../ui/prefs';
+import { Die3D } from './Die3D';
 
 const SHOW_RESULT_MS = 2600;
 
 export function CheckRoll({ state, playerId, send }: { state: GameState; playerId: string; send: (msg: { t: 'roll_check'; id: string }) => void }) {
   const t = useT();
+  const prefs = usePrefs();
   const live = state.check ?? null;
   // The check stays on screen after the server has rolled it, until the result has been seen.
   const [shown, setShown] = useState<PendingCheck | null>(live);
@@ -27,7 +30,7 @@ export function CheckRoll({ state, playerId, send }: { state: GameState; playerI
   useEffect(() => {
     if (!shown || !landed || result) return;
     setPressed(true);
-    const timer = window.setTimeout(() => setResult(landed), 650);
+    const timer = window.setTimeout(() => setResult(landed), prefs.dice3d ? 700 : 650);
     return () => window.clearTimeout(timer);
   }, [landed, shown, result]);
   useEffect(() => {
@@ -39,7 +42,7 @@ export function CheckRoll({ state, playerId, send }: { state: GameState; playerI
   // While it tumbles, the face flickers.
   const tumbling = pressed && !result;
   useEffect(() => {
-    if (!tumbling) return;
+    if (!tumbling || prefs.dice3d) return;
     const timer = window.setInterval(() => setFace(1 + Math.floor(Math.random() * 20)), 70);
     return () => window.clearInterval(timer);
   }, [tumbling]);
@@ -85,9 +88,14 @@ export function CheckRoll({ state, playerId, send }: { state: GameState; playerI
           <span>{shown.label}</span>
         </div>
         <div className="cr-body">
-          <div className={`cr-die${tumbling ? ' tumbling' : ''}${result?.die === 20 ? ' nat20' : result?.die === 1 ? ' nat1' : ''}`} aria-hidden>
-            <span>{result ? result.die : tumbling ? face : '?'}</span>
-          </div>
+          {prefs.dice3d ? (
+            // The die is thrown as soon as the server's number is known, and lands on it.
+            <Die3D className={`cr-die3d${result?.die === 20 ? ' nat20' : result?.die === 1 ? ' nat1' : ''}`} skin={prefs.diceSkin} size={132} value={landed?.die ?? null} spin={pressed ? 'fast' : 'slow'} />
+          ) : (
+            <div className={`cr-die${tumbling ? ' tumbling' : ''}${result?.die === 20 ? ' nat20' : result?.die === 1 ? ' nat1' : ''}`} aria-hidden>
+              <span>{result ? result.die : tumbling ? face : '?'}</span>
+            </div>
+          )}
           <div className="cr-dc">
             <small>{t('Difficulty')}</small>
             <b>{t('DC')} {shown.dc}</b>
