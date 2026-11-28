@@ -180,6 +180,8 @@ export const STARTER_SET: StarterSound[] = [
   loop('rain', 'Rain', 'Steady rain falling outdoors on leaves and earth', ['rain', 'weather']),
   loop('storm', 'Thunderstorm', 'A heavy thunderstorm: pouring rain, wind and rolling thunder', ['storm', 'thunder', 'rain', 'weather']),
   loop('blizzard', 'Blizzard', 'A howling snow blizzard', ['snow', 'blizzard', 'winter', 'weather']),
+  loop('fog', 'Fog', 'Thick fog over open land: muffled stillness, dripping water, a distant crow, a faint cold breeze', ['fog', 'mist', 'weather']),
+  loop('snowfall', 'Quiet snowfall', 'Snow falling softly outdoors: hushed stillness, a light wind, snow crunching now and then', ['snow', 'winter', 'quiet', 'weather']),
   loop('sea', 'Open sea', 'On a ship at sea: waves, creaking hull and ropes, wind in the sails', ['sea', 'ship', 'ocean']),
   loop('battlefield', 'Distant battle', 'A battle in the distance: clashing steel, shouts, horns', ['battle', 'war', 'distant']),
   loop('fire', 'Burning building', 'A building burning: roaring flames, cracking timber', ['fire', 'burning']),

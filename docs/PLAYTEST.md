@@ -33,6 +33,13 @@ These features pass their automated tests and the scripted fallback, but have **
 - [ ] A big revelation does not come out in the first conversation. Ask the Dungeon Master out of character "what are you holding back?": it should refuse kindly.
 - [ ] Switch on "Every story turn on the key-moment model" in the Innkeeper for one session and compare the dialogue; the log shows `tier=key` for every `reply`.
 
+## Weather
+- [ ] In test mode set fog, then start a fight in the open: the battle map is foggy, the log names the weather, and enemies farther than 30 ft show as unseen.
+- [ ] Set strong wind at night and fight with a torch: the torch is out (a lantern stays lit), and a bow attack shows "Disadvantage: strong wind".
+- [ ] Watch the maps at dusk and at night, and in rain and snow; on a phone too. Switch Settings → Game → Weather and time of day off and on.
+- [ ] With rain and fog loops in the library, the ambient sound follows the weather outdoors; in a tavern the rain loop plays.
+- [ ] Ask the Dungeon Master for a storm in the story: it calls the `weather` tool and narrates it.
+
 ## Reputation and merchants
 - [ ] Help or wrong a faction and see the standing change in the journal; rumours turn up in conversation; **undo** takes a deed back.
 - [ ] Open a shop through the DM (curio shop, road peddler) and buy, sell and haggle.

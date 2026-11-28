@@ -12,7 +12,9 @@ import {
   LIBRARY_KINDS, LENGTH_LIMITS, SOUND_USD_PER_MINUTE, isLibraryKind, isScene, isSfxEvent, soundCost, tagsFrom,
   type LibraryEntry, type LibraryErrorCode, type StarterProgress, type LibraryKind, type LibraryOrigin, type LibraryView,
 } from '../../shared/library';
-import { type MusicManifest, type MusicTrack } from '../../shared/music';
+import { WEATHER_TAGS, type MusicManifest, type MusicTrack } from '../../shared/music';
+
+const WEATHER_LOOP_TAGS = new Set(Object.values(WEATHER_TAGS).flat().filter((x) => x !== 'wind'));
 import type { SfxEvent, SfxManifest } from '../../shared/sfx';
 
 export class LibraryError extends Error {
@@ -430,8 +432,11 @@ export class SoundLibrary {
    */
   mergeMusic(m: MusicManifest): MusicManifest {
     if (!m.enabled) return m;
-    const own: MusicTrack[] = this.playable().filter((e) => e.kind !== 'sfx' && e.scene).map((e) => ({
-      id: `library/${e.id}`, context: e.scene!, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
+    // Weather loops without a scene of their own (rain, a blizzard) play under the open sky when that weather is on.
+    const sceneOf = (e: Stored) => e.scene ?? (e.kind === 'ambient' && e.tags.some((x) => WEATHER_LOOP_TAGS.has(x)) ? 'overworld' as const : undefined);
+    const own: MusicTrack[] = this.playable().filter((e) => e.kind !== 'sfx' && sceneOf(e)).map((e) => ({
+      id: `library/${e.id}`, context: sceneOf(e)!, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
+      ...(e.kind === 'ambient' && e.tags.length ? { tags: e.tags } : {}),
     }));
     const covered = new Set(own.map((t) => `${t.layer}/${t.context}`));
     return { ...m, tracks: [...own, ...m.tracks.filter((t) => !covered.has(`${t.layer}/${t.context}`))] };

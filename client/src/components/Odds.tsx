@@ -15,6 +15,7 @@ export function reasonText(code: OddsReason, n: number | undefined, t: Translate
     case 'prone_near': return t('Advantage: it is prone');
     case 'prone_far': return t('Disadvantage: prone, and you are not next to it');
     case 'long_range': return t('Disadvantage: beyond normal range');
+    case 'wind': return t('Disadvantage: strong wind');
     case 'foe_adjacent': return t('Disadvantage: an enemy is next to you');
     case 'hampered': return t('Disadvantage: your condition');
     case 'exposed': return t('Advantage: it is held or helpless');

@@ -9,6 +9,7 @@ import { useLang, useT } from '../i18n';
 import { Window } from '../ui/Window';
 import { ZoneMap } from './ZoneMap';
 import { PlaceGlyph, ShopGlyph, UiGlyph } from '../ui/Glyph';
+import { weatherEmoji, weatherLabel } from './Sky';
 
 function Named({ name }: { name: string }) {
   const entity = useEntity(name);
@@ -93,7 +94,7 @@ function Maps(props: TravelProps & { local?: boolean }) {
         </div>
       )}
       {zone && view === 'place'
-        ? <ZoneMap zone={zone} placeId={world.placeId} big={!props.local}
+        ? <ZoneMap zone={zone} placeId={world.placeId} big={!props.local} weather={world.weather} minutes={world.minutes}
             onGo={idle ? (s) => conn.send({ t: 'go', locationId: s.placeId ?? root!.id }) : null} />
         : <TravelMap {...props} />}
     </>
@@ -132,6 +133,7 @@ export function WorldPanel(props: PanelProps) {
         <div className="clock" title={world.safe ? t('A safe place to rest') : t('Resting here is risky')}>
           <b>{formatTime(world.minutes, lang)}</b>
           <small>{t(timeOfDay(world.minutes))}{world.safe ? ` · ${t('safe')}` : ''}</small>
+          {world.weather && <small className="weather-now" title={t('The weather where the party is. Fog, strong wind and storms change fights under the open sky.')}><span aria-hidden="true">{weatherEmoji(world.weather, world.minutes)}</span> {weatherLabel(world.weather, t)}</small>}
         </div>
       </header>
 

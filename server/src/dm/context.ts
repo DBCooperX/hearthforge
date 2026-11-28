@@ -7,6 +7,7 @@ import { BEAST_FORMS, CLASS_FEATURES, OPTIONS, hasFeature } from '../../../share
 import { classLabel, tagged, tr, type Lang } from '../../../shared/i18n';
 import { SLOT_IDS, type Character, type LogEntry } from '../../../shared/types';
 import { HEX_MILES, TERRAIN, direction, formatTime, hexDistance, timeOfDay } from '../../../shared/hex';
+import { WEATHER_RULES, WEATHER_TEXT, weatherUntil } from '../../../shared/weather';
 import type { MonsterLook } from '../../../shared/monsterLook';
 import { MONSTERS, crValue, type MonsterDef } from '../data/monsters';
 import { partyBudget } from '../data/monsterSearch';
@@ -397,7 +398,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
   const lines: string[] = opts.live ? [] : [...languageNote(game), ...styleNote(game), settingLine(game)];
   const place = game.place();
   const terrain = TERRAIN[trueTerrain(w, w.party)].name;
-  lines.push(`Time: ${formatTime(w.minutes)} (${timeOfDay(w.minutes)}).`, ...describeTimeline(game));
+  lines.push(`Time: ${formatTime(w.minutes)} (${timeOfDay(w.minutes)}).`, describeWeather(game), ...describeTimeline(game));
   const top = w.locations.find((l) => !l.parentId && l.q === w.party.q && l.r === w.party.r);
   if (place) {
     const parent = place.parentId ? game.location(place.parentId) : null;
@@ -596,4 +597,17 @@ export function describeBeats(beats: Beat[], game?: Game): string {
       }
     })
     .join('\n');
+}
+
+/** The weather where the party is, how long it holds, and what it means outdoors. */
+export function describeWeather(game: Game): string {
+  const w = game.world;
+  const now = game.weather();
+  const called = !!w.weather && w.minutes < w.weather.until;
+  const rule = WEATHER_RULES[now];
+  const effects: string[] = [];
+  if (rule.obscured === 'light') effects.push('lightly obscured outdoors: Disadvantage on Perception by sight');
+  if (rule.sightFeet) effects.push(`heavily obscured outdoors: nobody sees farther than ${rule.sightFeet} feet`);
+  if (rule.rangedDisadvantage) effects.push('ranged weapon attacks outdoors have Disadvantage, torches blow out');
+  return `Weather: ${WEATHER_TEXT[now]}${called ? ', as you called for it' : ''}, until about ${formatTime(weatherUntil(w))}.${effects.length ? ` ${effects.join('; ')}.` : ''} Let it colour the scene when the party is outdoors; mention it when it changes or matters, not every turn.`;
 }

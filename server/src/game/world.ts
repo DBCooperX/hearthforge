@@ -1,6 +1,7 @@
 // Overworld state and procedural generation. The server keeps the true terrain;
 // players (and the route planner) only ever see hexes they have explored.
 
+import type { WeatherOverride } from '../../../shared/weather';
 import { HEX_MILES, UNKNOWN, direction, findRoute, hexDistance, neighbors, type Hex, type TerrainCode } from '../../../shared/hex';
 import type { Deed, Location, Mystery, Npc, Quest } from '../../../shared/types';
 import { hashSeed, seedStream, type RegionChoice, type StartOptions } from '../../../shared/start';
@@ -41,6 +42,8 @@ export interface WorldState {
   explored: string;
   party: Hex;
   minutes: number;
+  /** Weather the Dungeon Master called for, while it lasts. Missing or null: the natural weather (shared/weather.ts). */
+  weather?: WeatherOverride | null;
   placeId: string | null;
   locations: LocationState[];
 }

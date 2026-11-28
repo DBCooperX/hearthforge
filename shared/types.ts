@@ -10,6 +10,7 @@ import type { StartOptions } from './start';
 import type { ShopView } from './trade';
 import type { DmStyle } from './style';
 import type { LightKindId, LightLevel, LightSource, Senses } from './light';
+import type { Weather } from './weather';
 import type { CombatOdds, OddsReason } from './odds';
 import type { FactionView, RumourView } from './reputation';
 import type { ZoneView } from './zone';
@@ -572,6 +573,8 @@ export interface SceneMeta {
   where?: string;
   /** Time of day when it played: dawn, morning, afternoon, evening or night. */
   time?: string;
+  /** The weather when it played. */
+  weather?: Weather;
   /** The people in the scene besides the heroes. */
   present?: string[];
 }
@@ -809,6 +812,8 @@ export interface WorldView {
   party: { q: number; r: number };
   /** Minutes since midnight of day 1. */
   minutes: number;
+  /** The weather where the party is. Missing from older servers. */
+  weather?: Weather;
   /** Locations the party knows about. */
   locations: Location[];
   /** The place the party is in right now, or null in the wilderness. */
@@ -848,7 +853,7 @@ export interface GameState {
   room: string;
   phase: Phase;
   /** The tactical battle map. Only meaningful while phase is 'combat'. */
-  map: { width: number; height: number; rows: string[]; biome: Biome };
+  map: { width: number; height: number; rows: string[]; biome: Biome; /** The weather over this battle map: clear indoors and underground. Missing from older servers. */ weather?: Weather };
   /** Light on the battle map: the ambient level and every source, carried ones at their holder. */
   light: { ambient: LightLevel; sources: LightSource[] };
   characters: Character[];
@@ -948,6 +953,8 @@ export type TestAction =
   /** Put every place of the region on the map. */
   | { op: 'reveal' }
   | { op: 'time'; minutes?: number; hour?: number }
+  /** Set the weather for some hours, or "natural" to let it go its own way again. */
+  | { op: 'weather'; kind: string; hours?: number }
   | { op: 'rest'; kind: 'short' | 'long' }
   /** Tell the Dungeon Master what happens next. The hint never appears in the story. */
   | { op: 'scene'; text: string }

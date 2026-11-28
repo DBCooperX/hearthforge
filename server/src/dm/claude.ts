@@ -251,6 +251,11 @@ const STORY_TOOLS: Tool[] = [
   looseTool('travel_to', "Take the party to a known place when the story walks them there: back to town, on to the mill, into the tavern of the town they reach. A place in the party's own hex is reached at once. Anywhere else only PROPOSES the trip: the players see a confirm card and the party stays put, no time passes, until they confirm. Scouting ahead or a short look around is not a trip: narrate it, and never narrate the party arriving. For longer journeys, tell the players to travel on the map.", {
     place: str('Id or exact name of the place, as listed in the state.'),
   }),
+  // Loose, like every tool added since the grammar limit: a plain word that the engine checks.
+  looseTool('weather', 'Call for other weather when the story needs it: a storm on the night of the raid, fog rolling in over the moor. The weather now is listed in the state and otherwise changes by itself every few hours, so use this only for a reason the story gives. It holds for the hours given and then the natural weather comes back. On a battle map fog hides everything farther than 30 feet, and strong wind or a storm gives ranged weapon attacks Disadvantage and puts out torches.', {
+    kind: str('One of: clear, clouds, rain, storm, fog, snow, wind. "natural" to end weather you called for earlier.'),
+    hours: int('How long it holds, 1 to 24. 0 for the usual six hours.'),
+  }),
   looseTool('rest', 'The party rests in the story. An hour or more is a short rest (hit dice, some mana, short-rest features), a night of about eight hours a long rest (everything back). The server restores it by the rules and tells the players what came back. Call it whenever you narrate a rest; time already added this reply counts toward it.', {
     kind: str('"short" or "long".'),
   }),
@@ -521,6 +526,8 @@ export class ClaudeDM implements DungeonMaster {
             if (kind !== 'short' && kind !== 'long') throw new Error('kind must be "short" or "long"');
             return game.storyRest(kind, record ? game.world.minutes - record.startMinutes : 0);
           }
+          case 'weather':
+            return game.setWeather(String(i.kind ?? ''), Number(i.hours ?? 0));
           case 'equip_item':
             return game.equipItem(String(i.character_id ?? ''), String(i.item ?? ''));
           case 'companion':
