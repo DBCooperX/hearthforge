@@ -62,6 +62,12 @@ export interface DungeonMaster {
    * Resolves to null when there is nothing to say. Never throws.
    */
   answerQuestion?(game: Game, asked: PlayerLine, onUpdate: () => Promise<void>): Promise<string | null>;
+  /**
+   * A short "Previously on…" recap of the story so far for a player who sits down again after hours away, as plain
+   * words in the table language. Resolves to null when there is nothing to say; the server then writes a plain one.
+   * Never throws.
+   */
+  recap?(game: Game, forPlayer: string): Promise<string | null>;
   /** Background housekeeping, such as condensing old memory. Never throws. */
   maintain(game: Game): Promise<void>;
 }

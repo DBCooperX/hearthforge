@@ -18,6 +18,7 @@ import { hashToken } from './http';
 import type { LibraryKind } from '../../shared/library';
 import type { SoundHit } from './game/sounds';
 import { npcPortraitKey, portraitKey, type PictureAsk, type PictureHooks } from './game/pictures';
+import { RECAP_GAP_MS, addRecap, plainRecap, wantsRecap } from './game/recap';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -46,9 +47,11 @@ export interface RoomTiming {
   readyWaitMs: number;
   /** How long a player may take back what they just said, before the Dungeon Master starts to answer. 0 answers at once. */
   undoGraceMs: number;
+  /** How long a player must have been away before the table recaps the story for them. 0 never recaps. */
+  recapGapMs: number;
 }
 
-export const DEFAULT_TIMING: RoomTiming = { actionDelayMs: 500, travelDelayMs: 320, turnWaitMs: 8000, turnWaitMaxMs: 30000, hostGraceMs: 20000, reactionWaitMs: 20000, checkWaitMs: 45000, readyWaitMs: 60000, undoGraceMs: 0 };
+export const DEFAULT_TIMING: RoomTiming = { actionDelayMs: 500, travelDelayMs: 320, turnWaitMs: 8000, turnWaitMaxMs: 30000, hostGraceMs: 20000, reactionWaitMs: 20000, checkWaitMs: 45000, readyWaitMs: 60000, undoGraceMs: 0, recapGapMs: RECAP_GAP_MS };
 
 export interface RoomHooks {
   /** What the lobby lists about this table changed. */
@@ -161,6 +164,7 @@ export class Room {
     this.game = new Game(name, Math.random, saved);
     const savedAt = Date.parse(store.info?.().find((i) => i.room === name)?.savedAt ?? '');
     this.lastPlayed = Number.isFinite(savedAt) ? savedAt : Date.now();
+    this.lastSeen = this.lastPlayed;
     this.game.interactiveReactions = this.timing.reactionWaitMs > 0;
     this.game.reactionWaitMs = this.timing.reactionWaitMs;
     this.game.checkWaitMs = this.timing.checkWaitMs;
@@ -262,6 +266,8 @@ export class Room {
 
   /** When this table last changed (saved), in milliseconds since the epoch. The lobby sorts by it. */
   lastPlayed = 0;
+  /** When the table was last played before this server started, for players who have no record of when they left. */
+  private lastSeen = 0;
 
   /** What the lobby shows about this table. */
   summary(): TableSummary {
@@ -283,6 +289,9 @@ export class Room {
 
   /** Sit a player down. Throws a JoinError when the seat is refused. */
   join(ws: WebSocket, playerId: string, token: string, name: string, code?: string) {
+    const sat = !!this.game.player(playerId);
+    // A player who is not at the table yet and has no connection is "back" after however long the table has been quiet.
+    const wasHere = [...this.sockets.values()].includes(playerId);
     this.game.seat(playerId, hashToken(token), name, code);
     this.sockets.set(ws, playerId);
     this.presence(playerId, true);
@@ -290,11 +299,33 @@ export class Room {
     for (const [id, t] of this.typing) if (id !== playerId && Date.now() - t.at < TYPING_MS) this.send(ws, { t: 'typing', playerId: id, where: t.where });
     this.watchHost();
     this.flush();
+    if (sat && !wasHere) this.recapFor(playerId);
     if (!this.woken) {
       // A restart may have interrupted the monsters' turn. Nothing runs until somebody is here to see it.
       this.woken = true;
       this.enqueue(() => this.pump());
     }
+  }
+
+  /**
+   * A player sits down again after hours away: the Dungeon Master's cheap model, or the server, writes a short "Previously
+   * on…" recap of the story so far and the table gets it as a card, narrated for that player and illustrated if it may be.
+   */
+  private recapFor(playerId: string) {
+    const g = this.game;
+    const left = g.s.away?.[playerId];
+    if (g.s.away) delete g.s.away[playerId];
+    // Seats from before the recap, or after a restart: the table counts from when it was last played.
+    const awayMs = Date.now() - (left ?? this.lastSeen);
+    if (!wantsRecap(g, awayMs, this.timing.recapGapMs)) return;
+    const name = g.player(playerId)?.name ?? 'Adventurer';
+    const epoch = this.epoch;
+    this.background(async () => {
+      const wrote = await this.dm.recap?.(g, name);
+      if (epoch !== this.epoch || this.closed) return;
+      const text = wrote?.trim() || plainRecap(g);
+      if (text && g.s.phase !== 'lobby') addRecap(g, playerId, text);
+    });
   }
 
   /** A connection went away. The seat and the heroes stay. */
@@ -305,6 +336,7 @@ export class Room {
     if (![...this.sockets.values()].includes(id)) {
       this.presence(id, false);
       this.game.setConnected(id, false);
+      (this.game.s.away ??= {})[id] = Date.now();
       this.setTyping(id, null);
       // Nobody waits for a player who has gone: their hero strikes.
       const prompt = this.game.reactionPrompt();
@@ -950,7 +982,7 @@ export class Room {
     this.enqueue(async () => {
       if (this.closed) return;
       let hint: string | undefined;
-      if (!this.attempt(ws, () => { hint = playtest(g, action)?.hint; })) return;
+      if (!this.attempt(ws, () => { hint = playtest(g, action, playerId)?.hint; })) return;
       // The hint reaches the Dungeon Master at once, whoever else is at the table, and never shows in the story.
       if (hint) this.pending.push({ playerId, player: 'Test mode', text: hint, director: true, logId: g.s.logSeq });
       this.flush();

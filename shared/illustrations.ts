@@ -58,8 +58,10 @@ export const PICTURE_MODELS: Record<PictureProvider, PictureModel[]> = {
 };
 
 /** The moments the Dungeon Master may mark for a picture. */
-export const PICTURE_MOMENTS = ['boss', 'victory', 'reveal', 'opening', 'place', 'farewell'] as const;
+export const PICTURE_MOMENTS = ['boss', 'victory', 'reveal', 'opening', 'place', 'farewell', 'recap'] as const;
 export type PictureMoment = (typeof PICTURE_MOMENTS)[number];
+/** The moments the Dungeon Master may ask for itself. The recap picture is made by the server when a player returns. */
+export const DM_PICTURE_MOMENTS: readonly PictureMoment[] = PICTURE_MOMENTS.filter((m) => m !== 'recap');
 
 export const PICTURE_MOMENT_LABELS: Record<PictureMoment, string> = {
   boss: 'A boss or a mighty foe appears',
@@ -68,6 +70,7 @@ export const PICTURE_MOMENT_LABELS: Record<PictureMoment, string> = {
   opening: 'The opening scene of an adventure',
   place: 'The party arrives at a new place for the first time',
   farewell: 'A death, a parting or the end of a quest',
+  recap: 'A player returns after hours away: the "Previously on…" recap',
 };
 
 export const PICTURE_STYLES = ['charcoal', 'ink', 'storybook', 'woodcut', 'custom'] as const;
@@ -144,7 +147,7 @@ export const DEFAULT_PICTURE_CONFIG: PictureConfig = {
   portraits: true,
   npcPortraits: true,
   figures: true,
-  moments: { boss: true, victory: true, reveal: true, opening: false, place: true, farewell: false },
+  moments: { boss: true, victory: true, reveal: true, opening: false, place: true, farewell: false, recap: true },
   monthUsd: 10,
   usd: {},
 };

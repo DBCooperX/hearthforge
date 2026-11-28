@@ -15,6 +15,7 @@ import { buyPrice } from '../../../shared/trade';
 import { tierOf } from '../../../shared/reputation';
 import { attitude, factionOfNpc, rumoursHere } from '../game/reputation';
 import { describeFacts } from '../game/facts';
+import { describeHandouts } from '../game/handouts';
 import { SETTING_NAME, SETTING_PREMISE } from '../data/world';
 import type { Beat, Game } from '../game/engine';
 import { ABILITIES, ITEMS } from '../../../shared/content';
@@ -453,7 +454,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     lines.push('Other people the party has met:');
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);
   }
-  lines.push(...describeFacts(game, present.map((n) => n.id)));
+  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeHandouts(game));
   if (mem.quests.length) {
     lines.push('Quests:');
     for (const q of mem.quests) lines.push(`- [${q.status}] ${q.title}: ${q.summary}${q.notes.length ? ` Notes: ${q.notes.slice(-4).join(' / ')}` : ''}`);
@@ -571,7 +572,7 @@ export function transcriptLines(game: Game, max = 28): string[] {
   const last = log[log.length - 1].id;
   const step = Math.max(1, Math.floor(max / 2));
   const after = Math.max(0, Math.floor((last - max) / step) * step);
-  return log.filter((l) => l.id > after).map(transcriptLine);
+  return log.filter((l) => l.id > after && l.kind !== 'recap').map(transcriptLine);
 }
 
 export function transcript(game: Game, max = 28): string {

@@ -38,7 +38,8 @@ A book you upload is visible to you and the Innkeeper only. Scanned PDFs without
 4. To travel, click a hex (press `m` for the big map), check the journey and press **Set out**. Places inside a town are listed under *Here*, and dungeons are entered with **Delve**.
 5. In a fight your hero gets 30 ft of movement and one action: click an enemy to attack or pick from the action bar. `Space` ends the turn.
 6. The clock and the weather run on their own. The side panel shows both; the maps darken at night and turn warm at dawn and dusk, and rain, snow, fog and wind are drawn over them. Under the open sky the weather counts in a fight: in **fog** nobody sees farther than 30 ft, and **strong wind** or a **thunderstorm** gives ranged weapon attacks Disadvantage and blows torches out (lanterns keep burning). Dungeons, caves and taverns are out of the weather. Settings → Game → *Weather and time of day* switches the drawing off; the rules stay.
-7. Short rests take an hour, long rests eight. Camping in the wild can be interrupted; towns, taverns and shrines are safe. If the party falls, survivors wake at the last safe place, lighter in the purse.
+7. Papers and recaps. The Dungeon Master can hand you a letter, a map, a wanted poster or a scrap of paper: it shows as a card in the story with a **Read** button, and stays in the journal under **Lore → Letters, maps and posters**. If you come back to a table after six hours or more, a *Previously on...* card (read aloud, with a picture when pictures are on) reminds you where the story stands.
+8. Short rests take an hour, long rests eight. Camping in the wild can be interrupted; towns, taverns and shrines are safe. If the party falls, survivors wake at the last safe place, lighter in the purse.
 
 | Key | Action |
 | --- | --- |

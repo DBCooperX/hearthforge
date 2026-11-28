@@ -4,6 +4,8 @@ import { ItemIcon } from '../ui/ItemIcon';
 import { PlaceGlyph, UiGlyph } from '../ui/Glyph';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HEX_MILES, direction, formatTime, hexDistance, type Hex } from '../../../shared/hex';
+import { HANDOUT_LABELS, type Handout } from '../../../shared/handouts';
+import { HandoutProp, HandoutViewer } from './Handout';
 import type { Disposition, GameState, ItemDef, Location, Mystery, Npc, Quest, QuestStatus } from '../../../shared/types';
 import { TROPHIES } from '../../../shared/achievements';
 import { TIER_PRICE, TIER_TEXT, type FactionView } from '../../../shared/reputation';
@@ -19,6 +21,8 @@ const TABS: { id: Tab; icon: IconName }[] = [{ id: 'quests', icon: 'quest' }, { 
 const CHRONICLE = '~chronicle';
 const RUMOURS = '~rumours';
 const TROPHY_BOOK = '~trophies';
+/** Entries of the Lore tab that are handouts start with this, then the handout's id. */
+const HANDOUT_PREFIX = '~handout:';
 
 /** Where the book was last open, kept for as long as the page is. */
 const remembered: { tab: Tab; entry: Partial<Record<Tab, string>> } = { tab: 'quests', entry: {} };
@@ -67,6 +71,8 @@ export function Journal({ state, onClose, onShowMap }: Props) {
   const { factions, rumours, trophies } = state;
   const [tab, setTabState] = useState<Tab>(remembered.tab);
   const [picked, setPicked] = useState<Partial<Record<Tab, string>>>(remembered.entry);
+  const handouts = state.memory.handouts ?? [];
+  const [viewing, setViewing] = useState<Handout | null>(null);
   const finds = useMemo(() => Object.values(state.items).filter((i) => i.story), [state.items]);
   const placeName = (id: string | null) => w.locations.find((l) => l.id === id)?.name ?? t('parts unknown');
 
@@ -103,10 +109,11 @@ export function Journal({ state, onClose, onShowMap }: Props) {
       { id: CHRONICLE, title: t('Chronicle of deeds'), sub: deeds.length ? t('{n} entries', { n: deeds.length }) : t('Still unwritten'), head: t('The story so far'), mark: <span className="place-mark"><UiGlyph id="trophy:oath_kept" /></span> },
       { id: RUMOURS, title: t('Rumours'), sub: rumours.length ? t('{n} entries', { n: rumours.length }) : t('Nothing heard yet'), mark: <span className="place-mark"><UiGlyph id="trophy:ear_to_the_ground" /></span> },
       { id: TROPHY_BOOK, title: t('Trophies'), sub: t('{n} of {total}', { n: earned, total: trophies.length }), mark: <span className="place-mark"><UiGlyph id="trophy:first_blood" /></span> },
+      ...[...handouts].reverse().map((h, n): Entry => ({ id: HANDOUT_PREFIX + h.id, title: h.title, sub: `${t(HANDOUT_LABELS[h.kind])} · ${t('Day')} ${h.day}`, head: n === 0 ? t('Letters, maps and posters') : undefined, mark: <span className={`handout-mark ${h.kind}`} aria-hidden="true" /> })),
       ...finds.map((i, n): Entry => ({ id: i.id, title: i.name, sub: `${t(i.story!.category)}${i.story!.quest ? ` · ${t('Quest item')}` : ''}`, head: n === 0 ? t('Clues and keepsakes') : undefined, mark: <span className="place-mark"><ItemIcon def={i} /></span> })),
     ];
     return { quests: questList, clues: clueList, people, places, standing, lore };
-  }, [quests, mysteries, npcs, w.locations, deeds.length, finds, factions, rumours, trophies, t]);
+  }, [quests, mysteries, npcs, w.locations, deeds.length, finds, handouts, factions, rumours, trophies, t]);
 
   const list = entries[tab];
   const current = list.find((e) => e.id === picked[tab]) ?? list[0] ?? null;
@@ -321,6 +328,18 @@ export function Journal({ state, onClose, onShowMap }: Props) {
     </article>
   );
 
+  const handoutPage = (h: Handout) => (
+    <article className="entry" key={h.id}>
+      <span className="stamp active">{t(HANDOUT_LABELS[h.kind])}</span>
+      <h2>{h.title}</h2>
+      <p className="byline">{t('Day')} {h.day}{h.from ? ` · ${h.from}` : ''}</p>
+      <div className="handout-page">
+        <HandoutProp handout={h} />
+        <button type="button" className="page-button" onClick={() => { setViewing(h); }}>{t('Open large')}</button>
+      </div>
+    </article>
+  );
+
   const findPage = (i: ItemDef) => {
     const st = i.story!;
     const holder = state.characters.find((c) => c.bag.some((b) => b?.defId === i.id) || Object.values(c.equipment).some((e) => e?.defId === i.id));
@@ -358,10 +377,11 @@ export function Journal({ state, onClose, onShowMap }: Props) {
     else if (current.id === CHRONICLE) page = chroniclePage();
     else if (current.id === RUMOURS) page = rumourPage();
     else if (current.id === TROPHY_BOOK) page = trophyPage();
+    else if (current.id.startsWith(HANDOUT_PREFIX)) { const h = handouts.find((x) => x.id === current.id.slice(HANDOUT_PREFIX.length)); page = h && handoutPage(h); }
     else { const i = finds.find((x) => x.id === current.id); page = i && findPage(i); }
   }
 
-  const counts: Record<Tab, number> = { quests: quests.filter((q) => q.status === 'active').length, clues: mysteries.filter((m) => !m.solved).length, people: npcs.length, places: w.locations.length, standing: factions.length, lore: finds.length + (deeds.length ? 1 : 0) + rumours.length };
+  const counts: Record<Tab, number> = { quests: quests.filter((q) => q.status === 'active').length, clues: mysteries.filter((m) => !m.solved).length, people: npcs.length, places: w.locations.length, standing: factions.length, lore: finds.length + handouts.length + (deeds.length ? 1 : 0) + rumours.length };
 
   return (
     <Window title={t('Journal')} icon="journal" hotkey="J" size="book" className="journal" onClose={onClose} subtitle={formatTime(w.minutes, lang)}>
@@ -386,6 +406,7 @@ export function Journal({ state, onClose, onShowMap }: Props) {
           {page ?? <p className="aside center">{t('Choose an entry on the left page.')}</p>}
         </div>
       </div>
+      {viewing && <HandoutViewer handout={viewing} onClose={() => setViewing(null)} />}
     </Window>
   );
 }

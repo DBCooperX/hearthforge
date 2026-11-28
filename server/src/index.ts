@@ -705,7 +705,7 @@ async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (!credits.mayPlay(account)) return json(402, { error: 'out_of_credit' });
       const id = Number(url.searchParams.get('entry'));
       const entry = room.game.s.log.find((l) => l.id === id);
-      if (!entry || entry.kind !== 'dm') return json(404, { error: 'bad_request' });
+      if (!entry || entry.kind !== 'dm' && entry.kind !== 'recap') return json(404, { error: 'bad_request' });
       const parts = speechParts(entry.text);
       const part = Math.max(0, Math.floor(Number(url.searchParams.get('part')) || 0));
       if (part >= parts.length) return json(404, { error: 'bad_request' });
