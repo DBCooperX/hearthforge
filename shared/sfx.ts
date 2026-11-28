@@ -40,7 +40,8 @@ export function sfxForRoll(r: RollInfo): SfxEvent[] {
   const type = r.damage?.type ?? '';
   const spell = spellSound(type);
   if (r.outcome === 'miss') return [spell ? 'spell_arcane' : RANGED.test(r.label) ? 'shot' : 'miss'];
-  if (spell) return [spell];
+  // A critical hit rings out over the spell's own sound.
+  if (spell) return r.outcome === 'crit' ? [spell, 'hit_crit'] : [spell];
   if (r.outcome === 'crit') return ['hit_crit'];
   if (RANGED.test(r.label)) return ['shot_hit'];
   return [type === 'piercing' ? 'hit_pierce' : type === 'bludgeoning' ? 'hit_blunt' : 'hit_slash'];

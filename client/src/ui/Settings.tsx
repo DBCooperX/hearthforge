@@ -61,6 +61,13 @@ export function Settings({ onClose }: Props) {
               <button type="button" role="switch" aria-checked={prefs.weatherFx} className={prefs.weatherFx ? 'switch on' : 'switch'}
                 onClick={() => { setPrefs({ weatherFx: !prefs.weatherFx }); sfx('tab'); }}>{prefs.weatherFx ? t('On') : t('Off')}</button>
             </div>
+            {typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && (
+              <div className="setting">
+                <span>{t('Vibration')} <Info text={t('On a phone, a short buzz when your own hero is hit or lands a critical hit. Works on Android phones; iPhones do not allow it. Off with reduced motion.')} /></span>
+                <button type="button" role="switch" aria-checked={prefs.vibrate} className={prefs.vibrate ? 'switch on' : 'switch'}
+                  onClick={() => { setPrefs({ vibrate: !prefs.vibrate }); sfx('tab'); if (!prefs.vibrate) navigator.vibrate(30); }}>{prefs.vibrate ? t('On') : t('Off')}</button>
+              </div>
+            )}
             <div className="setting">
               <span>{t('Portraits in the story')} <Info text={t('A framed face beside what a person says in the story, and beside what your hero says. On small screens the portraits shrink by themselves. Until a portrait is painted, an initial takes its place.')} /></span>
               <span className="pick">

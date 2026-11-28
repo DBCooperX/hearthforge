@@ -65,6 +65,16 @@
 /* The last blow plays out on the battle map first (about a second and a quarter), then the
    map dims and the card rises. --fight-beat is that pause. */
 .stage.fight-over { --fight-beat: 1.3s; }
+/* The last blow gets half a second of slow motion first (MapRenderer), so the card waits a little longer. */
+@media (prefers-reduced-motion: no-preference) { .stage.fight-over { --fight-beat: 1.8s; } }
+
+/* The dark edge of the slow-motion beat on a fight's last blow or a boss's fall. */
+.finale-vignette {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.6s ease-out;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 38%, rgba(4, 2, 2, 0.88) 100%);
+}
+.finale-vignette.on { opacity: 1; transition: opacity 0.12s ease-in; }
+@media (prefers-reduced-motion: reduce) { .finale-vignette { display: none; } }
 .stage.fight-over .map { filter: saturate(0.6) brightness(0.72); transition: filter 1.2s ease var(--fight-beat); }
 /* Continue: the card goes first, the HUD slides off, and the battle map sinks back into the dark,
    pulling away, losing colour and going soft, before the story takes the screen (LEAVE_MS, 1.5 s). */

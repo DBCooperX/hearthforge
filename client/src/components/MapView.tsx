@@ -50,6 +50,14 @@ function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* not remembered, still applied */ }
 }
 const edgeScrollNow = () => getPrefs().edgeScroll;
+/** A short buzz on a phone that can do it (Android): your hero was hurt, or landed a critical hit. */
+function feel(what: 'hurt' | 'crit') {
+  try {
+    if (!getPrefs().vibrate || reducedMotion() || typeof navigator === 'undefined' || !navigator.vibrate) return;
+    navigator.vibrate(what === 'crit' ? [25, 35, 45] : 40);
+  } catch { /* a browser that refuses: no buzz */ }
+}
+
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTip }: Props) {
@@ -65,6 +73,7 @@ export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTi
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const t = useT();
   // The battle view (2.5D or flat) and the zoom are each player's own, remembered in the browser.
+  const [finale, setFinale] = useState(false);
   const [mode, setMode] = useState<BattleView>(storedView);
   const [zoom, setZoom] = useState<number>(storedZoom);
   const latest = useRef({ state, view, zoom, miss: t('Miss') });
@@ -77,6 +86,8 @@ export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTi
     r.onTile = (x, y, touch) => click.current(x, y, touch);
     r.onZoom = (factor) => setZoom((z) => clampZoom(z * factor));
     r.onHoverMonster = setToken;
+    r.onFinale = setFinale;
+    r.onFeel = (what) => feel(what);
     r.onHoverTile = (tile) => hoverTile.current?.(tile);
     r.update(now.state, now.view);
     r.setEdgeScroll(edgeScrollNow());
@@ -219,6 +230,7 @@ export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTi
   return (
     <div className="map" ref={host} onMouseMove={(e) => { const b = host.current?.getBoundingClientRect(); if (b) setCursor({ x: e.clientX - b.left, y: e.clientY - b.top }); }} onMouseLeave={() => setCursor(null)}>
       <Sky weather={state.map.weather} />
+      <div className={finale ? 'finale-vignette on' : 'finale-vignette'} aria-hidden />
       {moveTip && cursor && !token && <div className="move-tip" style={{ left: cursor.x + 18, top: cursor.y + 14 }} aria-live="polite">{moveTip}</div>}
       <div className="token-statuses" ref={layer}>
         {turn && (

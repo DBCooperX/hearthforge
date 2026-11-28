@@ -27,3 +27,10 @@ describe('sound effects', () => {
     expect(calls).toHaveLength(SFX_EVENTS.length);
   });
 });
+
+describe('critical hits', () => {
+  it('ring out over a spell as well as over a weapon', () => {
+    expect(sfxForRoll(roll({ label: 'Fire Bolt', outcome: 'crit', damage: { amount: 16, type: 'fire' } }))).toEqual(['spell_fire', 'hit_crit']);
+    expect(sfxForRoll(roll({ outcome: 'crit' }))).toEqual(['hit_crit']);
+  });
+});
