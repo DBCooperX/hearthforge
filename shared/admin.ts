@@ -287,4 +287,5 @@ export interface UsageReport {
 
 export interface LogLine { id: number; at: number; level: 'info' | 'warn' | 'error'; text: string }
 
-export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number }
+/** `files` is how many audio, icon and picture files the backup names; they are kept beside the backup, not in it. */
+export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number; files: number }

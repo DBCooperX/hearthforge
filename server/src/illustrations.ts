@@ -2,7 +2,10 @@
 // Pictures live in the data folder (pictures/<id>.<ext>) with an index beside them, and are served to the browsers
 // of the table by an id nobody can guess. See shared/illustrations.ts.
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type { ServerResponse } from 'node:http';
+import { Zip, ZipPassThrough, unzipSync } from 'fflate';
+import { imageSize } from './iconLibrary';
 import { join } from 'node:path';
 import {
   DEFAULT_PICTURE_CONFIG, PICTURE_KEYS, PORTRAIT_STYLE, PICTURE_MOMENTS, PICTURE_PROVIDERS, PICTURE_STYLES, STYLE_PROMPTS, pictureRefs, pictureUsd,
@@ -54,7 +57,7 @@ export class Illustrator {
   private busy = new Set<string>();
   /** The latest requests for pictures and what came of them (kept in memory only). */
   private asks: PictureAskNote[] = [];
-  /** Portraits that failed in this run, by hero and look, so a refusal is not paid for again and again. */
+  /** Portraits that failed in this run, by table, hero and look, so a refusal is not paid for again and again. */
   private failedPortraits = new Set<string>();
   /** The same for the portraits of people the party met, by table, person and look. */
   private failedNpcs = new Set<string>();
@@ -233,14 +236,15 @@ export class Illustrator {
   }
 
   /** Why no portrait may be painted for this hero now, or null. */
-  portraitGate(account: string, c: Character): PictureGate | 'portraits' | 'done' | null {
+  portraitGate(table: string, c: Character): PictureGate | 'portraits' | 'done' | null {
     const cfg = this.config;
     if (!cfg.on) return 'off';
     if (!cfg.portraits) return 'portraits';
     if (!this.key(cfg.provider)) return 'no_key';
-    const key = `${c.id}|${portraitKey(c)}`;
+    // Hero ids (pc1, pc2 ...) start over at every table, so every key here names the table as well.
+    const key = `${table}|${c.id}|${portraitKey(c)}`;
     if (c.portraitKey === portraitKey(c)) return 'done';
-    if (this.busy.has(`portrait:${c.id}`) || this.failedPortraits.has(key)) return 'busy';
+    if (this.busy.has(`portrait:${table}:${c.id}`) || this.failedPortraits.has(key)) return 'busy';
     if (cfg.monthUsd > 0 && this.spent(monthOf).usd + pictureUsd(cfg, cfg.provider, this.model) > cfg.monthUsd) return 'month';
     return null;
   }
@@ -251,7 +255,7 @@ export class Illustrator {
     const provider = cfg.provider, model = this.model, key = this.key(provider);
     const look = portraitKey(job.hero);
     if (!key) throw new PictureError('no_key');
-    const busyKey = `portrait:${job.hero.id}`;
+    const busyKey = `portrait:${job.table}:${job.hero.id}`;
     if (this.busy.has(busyKey)) throw new PictureError('busy');
     this.busy.add(busyKey);
     try {
@@ -261,7 +265,7 @@ export class Illustrator {
         const reference = job.reference && pictureRefs(provider, model) > 0 ? [job.reference] : [];
         painted = await PAINTERS[provider](this.fetchFn, model, key, { prompt: portraitPrompt(PORTRAIT_STYLE, job.hero, reference.length > 0), refs: reference, square: true });
       } catch (err) {
-        this.failedPortraits.add(`${job.hero.id}|${look}`);
+        this.failedPortraits.add(`${job.table}|${job.hero.id}|${look}`);
         this.lastError = err instanceof Error ? err.message : String(err);
         console.warn(`[pictures] portrait of ${job.hero.name}: ${this.lastError}`);
         throw new PictureError(err instanceof PictureFailure ? err.code : 'failed');
@@ -353,6 +357,101 @@ export class Illustrator {
     if (stored) { stored.moment = 'sample'; this.save(); }
     this.figures.delete(subject);
     return { ...p, moment: 'sample' };
+  }
+
+
+  // ------------------------------------------------------------------ keeping a copy
+
+  /** The index and the setup without the picture files, for the backup. The files travel next to it. */
+  exportable() { return { index: this.index, config: this.config }; }
+
+  /** The picture files that exist, as backup paths ("pictures/<name>") with where they are. */
+  mediaFiles(): { rel: string; abs: string }[] {
+    return this.index.filter((p) => existsSync(join(this.dir, p.file))).map((p) => ({ rel: `pictures/${p.file}`, abs: join(this.dir, p.file) }));
+  }
+
+  /** Where a picture file of a backup goes, or null when the name is not one of ours. */
+  mediaTarget(name: string): string | null {
+    return /^[a-f0-9]{18}\.(png|jpg|webp)$/.test(name) ? join(this.dir, name) : null;
+  }
+
+  /** Take in index entries whose file is in the folder (`haveFile`). Pictures already here win. Returns how many came back. */
+  private merge(list: unknown, haveFile: (p: Stored) => boolean): number {
+    if (!Array.isArray(list)) return 0;
+    const known = new Set(this.index.map((p) => p.id));
+    let added = 0;
+    for (const raw of list as Partial<Stored>[]) {
+      if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !ID.test(raw.id) || known.has(raw.id)) continue;
+      const mime = typeof raw.mime === 'string' && EXT[raw.mime] ? raw.mime : null;
+      if (!mime || raw.file !== `${raw.id}.${EXT[mime]}` || !PICTURE_PROVIDERS.includes(raw.provider as PictureProvider)) continue;
+      const entry: Stored = {
+        id: raw.id, file: raw.file, mime,
+        table: String(raw.table ?? '').slice(0, 64), tableTitle: String(raw.tableTitle ?? '').slice(0, 120), entry: Number.isFinite(raw.entry) ? Number(raw.entry) : 0,
+        moment: (typeof raw.moment === 'string' ? raw.moment.slice(0, 24) : 'scene') as Stored['moment'],
+        caption: String(raw.caption ?? '').slice(0, 600), provider: raw.provider as PictureProvider, model: String(raw.model ?? '').slice(0, 120),
+        usd: Number.isFinite(raw.usd) ? Number(raw.usd) : 0, at: Number.isFinite(raw.at) ? Number(raw.at) : this.now(),
+        ...(typeof raw.subject === 'string' ? { subject: raw.subject.slice(0, 200) } : {}),
+        ...(typeof raw.keyColor === 'string' ? { keyColor: raw.keyColor as FigureKey } : {}),
+        ...(typeof raw.account === 'string' ? { account: raw.account.slice(0, 64) } : {}),
+      };
+      if (!haveFile(entry)) continue;
+      this.index.push(entry);
+      known.add(entry.id);
+      added++;
+    }
+    if (added) { this.index.sort((a, b) => a.at - b.at); this.indexFigures(); this.save(); }
+    return added;
+  }
+
+  /** Bring pictures back from a backup whose files were already put in the folder. `withSetup` also takes the style, budget and prices. */
+  restoreList(d: unknown, withSetup: boolean): number {
+    const v = (d ?? {}) as { index?: unknown; config?: unknown };
+    if (withSetup && v.config && typeof v.config === 'object') {
+      this.config = cleanConfig(v.config as Partial<PictureConfig>, this.config);
+      writePrivate(this.configFile, JSON.stringify(this.config, null, 2));
+    }
+    return this.merge(v.index, (p) => existsSync(join(this.dir, p.file)));
+  }
+
+  /** Every picture and its list, as one zip for the Innkeeper's own copy. Images do not shrink, so they are stored as they are. */
+  archive(res: ServerResponse) {
+    const day = dayOf(this.now());
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="hearthforge-pictures-${day}.zip"`, 'cache-control': 'no-store' });
+    const zip = new Zip((err, chunk, final) => {
+      if (err) { console.warn('[pictures] zip failed:', err); res.destroy(err); return; }
+      res.write(chunk);
+      if (final) res.end();
+    });
+    const pick = this.index.filter((p) => existsSync(join(this.dir, p.file)));
+    const list = new ZipPassThrough('pictures.json');
+    zip.add(list);
+    list.push(new TextEncoder().encode(JSON.stringify({ format: 'hearthforge-pictures', version: 1, pictures: pick }, null, 1)), true);
+    const next = (i: number) => {
+      if (i >= pick.length) { zip.end(); return; }
+      const part = new ZipPassThrough(`pictures/${pick[i].file}`);
+      zip.add(part);
+      const stream = createReadStream(join(this.dir, pick[i].file));
+      stream.on('data', (c) => part.push(c as Uint8Array));
+      stream.on('end', () => { part.push(new Uint8Array(0), true); next(i + 1); });
+      stream.on('error', () => { part.push(new Uint8Array(0), true); next(i + 1); });
+    };
+    next(0);
+  }
+
+  /** Put a downloaded pictures zip back. Pictures already here are skipped, so it is safe to restore twice. */
+  restoreZip(zip: Uint8Array): { added: number; skipped: number } {
+    let files: Record<string, Uint8Array>;
+    try { files = unzipSync(zip); } catch { throw new PictureError('bad_request'); }
+    let meta: { format?: unknown; pictures?: unknown };
+    try { meta = JSON.parse(new TextDecoder().decode(files['pictures.json'])); } catch { throw new PictureError('bad_request'); }
+    if (meta.format !== 'hearthforge-pictures' || !Array.isArray(meta.pictures)) throw new PictureError('bad_request');
+    const added = this.merge(meta.pictures, (p) => {
+      const bytes = files[`pictures/${p.file}`];
+      if (!bytes || bytes.length > 25 * 1024 * 1024 || !imageSize(Buffer.from(bytes))) return false;
+      if (!existsSync(join(this.dir, p.file))) writeFileSync(join(this.dir, p.file), bytes);
+      return true;
+    });
+    return { added, skipped: meta.pictures.length - added };
   }
 
   /** One picture, by id. */
