@@ -12,7 +12,7 @@ import {
   LIBRARY_KINDS, LENGTH_LIMITS, SOUND_USD_PER_MINUTE, isLibraryKind, isScene, isSfxEvent, soundCost, tagsFrom,
   type LibraryEntry, type LibraryErrorCode, type StarterProgress, type LibraryKind, type LibraryOrigin, type LibraryView,
 } from '../../shared/library';
-import { WEATHER_TAGS, type MusicManifest, type MusicTrack } from '../../shared/music';
+import { WEATHER_TAGS, moodOfTags, stingOfTags, type MusicManifest, type MusicTrack, type Sting } from '../../shared/music';
 
 const WEATHER_LOOP_TAGS = new Set(Object.values(WEATHER_TAGS).flat().filter((x) => x !== 'wind'));
 import type { SfxEvent, SfxManifest } from '../../shared/sfx';
@@ -433,13 +433,24 @@ export class SoundLibrary {
   mergeMusic(m: MusicManifest): MusicManifest {
     if (!m.enabled) return m;
     // Weather loops without a scene of their own (rain, a blizzard) play under the open sky when that weather is on.
-    const sceneOf = (e: Stored) => e.scene ?? (e.kind === 'ambient' && e.tags.some((x) => WEATHER_LOOP_TAGS.has(x)) ? 'overworld' as const : undefined);
-    const own: MusicTrack[] = this.playable().filter((e) => e.kind !== 'sfx' && sceneOf(e)).map((e) => ({
-      id: `library/${e.id}`, context: sceneOf(e)!, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
-      ...(e.kind === 'ambient' && e.tags.length ? { tags: e.tags } : {}),
-    }));
-    const covered = new Set(own.map((t) => `${t.layer}/${t.context}`));
-    return { ...m, tracks: [...own, ...m.tracks.filter((t) => !covered.has(`${t.layer}/${t.context}`))] };
+    const sceneOf = (e: Stored) => e.scene ?? (e.kind === 'ambient' && e.tags.some((x) => WEATHER_LOOP_TAGS.has(x)) ? 'overworld' as const : e.kind === 'music' && moodOfTags(e.tags) ? 'overworld' as const : undefined);
+    const stings: Partial<Record<Sting, string[]>> = {};
+    const own: MusicTrack[] = [];
+    for (const e of this.playable()) {
+      if (e.kind !== 'music' && e.kind !== 'ambient') continue;
+      const sting = e.kind === 'music' ? stingOfTags(e.tags) : null;
+      if (sting) { (stings[sting] ??= []).push(`/library/${e.file}`); continue; }
+      const context = sceneOf(e);
+      if (!context) continue;
+      const mood = e.kind === 'music' ? moodOfTags(e.tags) : null;
+      own.push({
+        id: `library/${e.id}`, context, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
+        ...(e.kind === 'ambient' && e.tags.length ? { tags: e.tags } : {}), ...(mood ? { mood } : {}),
+      });
+    }
+    // Mood music is extra: it does not stand in for a scene's own music, so older tracks keep playing there.
+    const covered = new Set(own.filter((t) => !t.mood).map((t) => `${t.layer}/${t.context}`));
+    return { ...m, tracks: [...own, ...m.tracks.filter((t) => !covered.has(`${t.layer}/${t.context}`))], ...(Object.keys(stings).length ? { stings } : {}) };
   }
 
   /** The effects players hear: per game moment, the library's takes. Moments without one keep the older sounds. */

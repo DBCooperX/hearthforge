@@ -10,6 +10,8 @@ export type SfxEvent = (typeof SFX_EVENTS)[number];
 
 /** Fired on `window` as a CustomEvent named this, with the sound's name as detail, by anything that wants a sound without importing the player. */
 export const SFX_DOM_EVENT = 'hearthforge:sfx';
+/** Fired when the Dungeon Master calls for a sting (a big reveal); the music player plays it. */
+export const STING_DOM_EVENT = 'hearthforge:sting';
 
 export interface SfxManifest {
   enabled: boolean;

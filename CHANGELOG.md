@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Music that follows the mood
+- **Moods.** The music now follows how the story feels, not only where the party stands. **Night** (from the world clock, on the road and in towns), **camp** (after a long rest in the open), and **tension**, **mystery** and **grief**, which the Dungeon Master puts on with a plain word through its sound tool (`do "mood"`; it holds for a few hours of game time, until the party moves on, or until it says "clear"). A mood fades in and out slowly, never cuts, and the place's own tune picks up again where it left off. Fights keep their own music.
+- **Stings.** Short pieces play over the music at big moments: a critical hit, a hero going down, a level up, a victory fanfare and a big reveal (the Dungeon Master can call for one with `do "mood"` and the word "reveal"). The music steps back under each and comes back slowly. The music also steps back while the narrator reads, as before.
+- **Starter set.** 13 new pieces (8 mood tracks, 5 stings, about $3 at list prices; the Library page shows the price before anything is made). Servers that already made the starter set press "Make what is missing" once. Without them nothing changes: moods and stings are simply silent.
+
 ### Weather and the light of the hour
 - **Weather.** Every region now has weather: clear, overcast, rain, thunderstorm, fog, snow (only in the mountains) or strong wind. It follows from the world seed and the land under the party and changes every six hours or so, so the same seed gives the same skies. Fog lifts by midday, storms ease into rain.
 - **You see it.** Rain, a storm with lightning, snow, drifting fog banks, gusts of wind and cloud shadows are drawn over the region map, the place map and the battle map under the open sky. The maps turn warm at dawn and dusk and dark blue at night. The side panel shows the weather under the clock, and scene headers name it. Everything is drawn by the browser, nothing is downloaded. Reduced motion shows a still picture; **Settings → Game → Weather and time of day** switches it off (handy on phones for the battery).

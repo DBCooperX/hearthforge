@@ -945,6 +945,10 @@ export interface Soundtrack {
   ambient?: SoundPick | null;
   /** A one-off effect; `n` grows with each, so every browser plays it once. */
   effect?: { src: string; n: number } | null;
+  /** The mood the Dungeon Master (or a long rest) put on; it holds for one kind of scene at one place. */
+  mood?: { mood: 'night' | 'tension' | 'mystery' | 'camp' | 'grief'; context: string; place?: string | null; until?: number | null } | null;
+  /** A short piece for a big reveal; `n` grows with each, so every browser plays it once. */
+  sting?: { name: string; n: number } | null;
   /** Sounds the Dungeon Master ordered, which take over as soon as they are made (library ids). */
   waiting?: { music?: { id: string; context: string; place?: string | null }; ambient?: { id: string; context: string; place?: string | null } };
 }

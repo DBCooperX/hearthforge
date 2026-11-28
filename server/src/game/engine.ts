@@ -97,7 +97,7 @@ import { seedStream } from '../../../shared/start';
 import { emptyStats, type Stats } from '../../../shared/achievements';
 import { logEvent } from './timeline';
 import { toldBy } from './facts';
-import { soundtrackNow, type SoundHooks } from './sounds';
+import { campMood, soundtrackNow, type SoundHooks } from './sounds';
 import { companionFigureSubject, heroFigureSubject, monsterFigureSubject, npcFigureSubject, npcPortraitKey, placeAsk, type PictureAsk, type PictureHooks } from './pictures';
 import { PICTURE_MOMENTS } from '../../../shared/illustrations';
 import { COMPANION_TEMPLATES, COMPANION_TEMPLATE_IDS, companionTemplate, parseStance } from '../../../shared/companions';
@@ -5541,6 +5541,7 @@ export class Game {
     this.advanceTime(8 * 60);
     this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest' } });
     this.beats.push({ kind: 'rest', long: true });
+    campMood(this);
   }
 
   /**
@@ -5560,6 +5561,7 @@ export class Game {
     this.advanceTime(Math.max(0, (long ? 8 * 60 : 60) - Math.max(0, passed)));
     const restored = long ? this.recoverLong() : this.recoverShort();
     this.log('system', long ? this.t`Long rest. ${restored}` : this.t`Short rest. ${restored}`, { event: { type: 'rest' } });
+    if (long) campMood(this);
     return { rested: true, kind: long ? 'long' : 'short', restored, ...(kind === 'long' && !long ? { note: 'Too soon after the last long rest, so it counts as a short rest.' } : {}) };
   }
 

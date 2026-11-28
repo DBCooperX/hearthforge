@@ -2,7 +2,7 @@
 // and mute (separate from the music and the ambient loops). Recordings the server downloaded are used where there is
 // one; everything else is made by sfxSynth.ts.
 import { useEffect, useRef } from 'react';
-import { SFX_DOM_EVENT, SFX_EVENTS, sfxForLog, type SfxEvent, type SfxManifest } from '../../shared/sfx';
+import { STING_DOM_EVENT, SFX_DOM_EVENT, SFX_EVENTS, sfxForLog, type SfxEvent, type SfxManifest } from '../../shared/sfx';
 import type { GameState } from '../../shared/types';
 import { synth } from './sfxSynth';
 import { masterLevel, onMasterChange } from './ui/prefs';
@@ -89,11 +89,16 @@ export class SfxPlayer {
     this.emit();
   }
 
+  private tap: ((event: SfxEvent) => void) | null = null;
+  /** Hear every game moment as it is played (the music adds its stings to a few of them). */
+  onMoment(fn: (event: SfxEvent) => void) { this.tap = fn; }
+
   /** Play a sound by name; unknown names are ignored. A short delay in milliseconds lines a sound up behind another. */
   play(name: string, delayMs = 0) {
     if (!(SFX_EVENTS as readonly string[]).includes(name)) return;
     const event = name as SfxEvent;
     if (delayMs > 0) { setTimeout(() => this.play(event), delayMs); return; }
+    this.tap?.(event);
     const ctx = this.ctx;
     if (!ctx || !this.master || ctx.state !== 'running' || !this.manifest.enabled || this.level(this.settings) <= 0) return;
     const now = performance.now();
@@ -144,13 +149,14 @@ interface Seen {
   room: string; phase: string; gold: number; logId: number;
   /** How many effects the Dungeon Master has put on at this table. */
   effect: number;
+  sting: number;
   heroes: Map<string, { hp: number; maxHp: number; x: number; y: number; dead: boolean }>;
   monsters: Map<string, { alive: boolean; x: number; y: number }>;
 }
 
 function take(state: GameState): Seen {
   return {
-    room: state.room, phase: state.phase, gold: state.gold, effect: state.soundtrack?.effect?.n ?? 0, logId: state.log.length ? state.log[state.log.length - 1].id : 0,
+    room: state.room, phase: state.phase, gold: state.gold, effect: state.soundtrack?.effect?.n ?? 0, sting: state.soundtrack?.sting?.n ?? 0, logId: state.log.length ? state.log[state.log.length - 1].id : 0,
     heroes: new Map(state.characters.map((c) => [c.id, { hp: c.hp, maxHp: c.maxHp, x: c.x, y: c.y, dead: c.dead }])),
     monsters: new Map(state.monsters.map((m) => [m.id, { alive: m.alive, x: m.x, y: m.y }])),
   };
@@ -199,5 +205,7 @@ export function useSfx(state: GameState | null) {
     for (const s of sfxForChange(prev, state)) sfx.play(s.event, s.at);
     const effect = state.soundtrack?.effect;
     if (effect && effect.n > prev.effect) sfx.playSrc(effect.src);
+    const sting = state.soundtrack?.sting;
+    if (sting && sting.n > prev.sting) window.dispatchEvent(new CustomEvent(STING_DOM_EVENT, { detail: sting.name }));
   }, [state]);
 }
