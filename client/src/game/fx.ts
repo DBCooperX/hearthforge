@@ -61,6 +61,32 @@ interface Bolt {
 
 interface Slash { g: Graphics; at: P3; t: number; color: number; dir: number; size: number }
 interface Ring { g: Graphics; at: P3; t: number; color: number; r: number }
+/** The ground a spell covers, flashed once: a polygon in map pixels. */
+interface Flash { g: Graphics; pts: { x: number; y: number }[]; t: number; dur: number; color: number }
+
+/** Half the opening of a cone (the rules' cone is as wide as it is long, a little narrower on the grid). */
+const CONE_HALF = Math.acos(0.86);
+
+/** The outline of a spell's area on the ground, in map pixels. `size` and `width` are in pixels. */
+export function areaOutline(shape: 'cone' | 'line' | 'sphere', from: { x: number; y: number }, to: { x: number; y: number }, size: number, width = 0): { x: number; y: number }[] {
+  const pts: { x: number; y: number }[] = [];
+  if (shape === 'sphere') {
+    for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; pts.push({ x: from.x + Math.cos(a) * size, y: from.y + Math.sin(a) * size }); }
+    return pts;
+  }
+  const dir = Math.atan2(to.y - from.y, to.x - from.x) || 0;
+  if (shape === 'cone') {
+    pts.push({ ...from });
+    for (let i = 0; i <= 14; i++) { const a = dir - CONE_HALF + (i / 14) * CONE_HALF * 2; pts.push({ x: from.x + Math.cos(a) * size, y: from.y + Math.sin(a) * size }); }
+    return pts;
+  }
+  const ux = Math.cos(dir), uy = Math.sin(dir), hw = Math.max(width, 5) / 2;
+  const nx = -uy * hw, ny = ux * hw;
+  return [
+    { x: from.x + nx, y: from.y + ny }, { x: from.x + ux * size + nx, y: from.y + uy * size + ny },
+    { x: from.x + ux * size - nx, y: from.y + uy * size - ny }, { x: from.x - nx, y: from.y - ny },
+  ];
+}
 
 export class Effects {
   readonly layer = new Container();
@@ -68,6 +94,7 @@ export class Effects {
   private bolts: Bolt[] = [];
   private slashes: Slash[] = [];
   private rings: Ring[] = [];
+  private flashes: Flash[] = [];
   private pool: Sprite[] = [];
   private max: number;
 
@@ -132,6 +159,37 @@ export class Effects {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       this.spawn({ x: at.x + Math.cos(a) * r * 0.5, y: at.y + Math.sin(a) * r * 0.5, h: 1 }, { x: 0, y: 0, h: 18 + Math.random() * 14 }, color, 0.6, 3, -10);
+    }
+  }
+
+  /** A spell's shape lit on the ground in its colour, fading; embers rise from it. */
+  area(shape: 'cone' | 'line' | 'sphere', from: { x: number; y: number }, to: { x: number; y: number }, size: number, width: number, color: number) {
+    const g = new Graphics();
+    g.blendMode = 'add';
+    this.layer.addChild(g);
+    const pts = areaOutline(shape, from, to, size, width);
+    this.flashes.push({ g, pts, t: 0, dur: this.reduced ? 0.5 : 0.9, color });
+    const n = Math.min(18, 8 + Math.round(size / 24));
+    for (let i = 0; i < n; i++) {
+      const p = pts[Math.floor(Math.random() * pts.length)];
+      const k = Math.random();
+      const mid = shape === 'sphere' ? from : { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      this.spawn({ x: mid.x + (p.x - mid.x) * k, y: mid.y + (p.y - mid.y) * k, h: 1 }, { x: 0, y: 0, h: 12 + Math.random() * 18 }, color, 0.7 + Math.random() * 0.5, 2.6, -4);
+    }
+  }
+
+  /** A blow turned aside: a bright flick and steel sparks bouncing off, away from the attacker. */
+  deflect(at: P3, dirX: number, dirY: number) {
+    if (this.reduced) return;
+    const len = Math.hypot(dirX, dirY) || 1;
+    const ux = dirX / len, uy = dirY / len;
+    this.spawn(at, { x: 0, y: 0, h: 0 }, 0xeaf4ff, 0.18, 12);
+    this.spawn(at, { x: 0, y: 0, h: 0 }, 0xffffff, 0.1, 6);
+    for (let i = 0; i < 9; i++) {
+      const spread = (Math.random() - 0.5) * 1.1;
+      const c = Math.cos(spread), sn = Math.sin(spread);
+      const sp = 50 + Math.random() * 50;
+      this.spawn(at, { x: (ux * c - uy * sn) * sp, y: (ux * sn + uy * c) * sp, h: 8 + Math.random() * 26 }, i % 3 ? 0xdfeaf5 : 0xfff1c0, 0.3 + Math.random() * 0.25, 2.2 + Math.random() * 1.2, 110, 0.06);
     }
   }
 
@@ -204,6 +262,19 @@ export class Effects {
         sl.g.arc(c.x, c.y, R * (1 - i * 0.08), Math.min(a0, a0 + sweep), Math.max(a0, a0 + sweep))
           .stroke({ width: Math.max(1, (3.5 - i) * k * c.s * 0.45), color: i ? sl.color : 0xffffff, alpha: (1 - f) * (i ? 0.6 : 0.95) });
       }
+      return true;
+    });
+    this.flashes = this.flashes.filter((fl) => {
+      fl.t += dt;
+      const f = fl.t / fl.dur;
+      if (f >= 1) { fl.g.destroy(); return false; }
+      fl.g.clear();
+      const pts: number[] = [];
+      for (const p of fl.pts) { const s = this.project(p.x, p.y, 0); pts.push(s.x, s.y); }
+      // Lights up at once, then fades; the edge stays brighter than the fill.
+      const a = f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85;
+      const c = this.project(fl.pts[0].x, fl.pts[0].y, 0);
+      fl.g.poly(pts).fill({ color: fl.color, alpha: 0.34 * a }).stroke({ width: Math.max(1.5, 3 * k * c.s * 0.5), color: fl.color, alpha: 0.95 * a });
       return true;
     });
     this.rings = this.rings.filter((rg) => {

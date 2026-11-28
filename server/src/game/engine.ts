@@ -57,6 +57,7 @@ import {
   type OpportunityMode,
   type Location,
   type LocationKind,
+  type AreaFx,
   type LogEntry,
   type LogKind,
   type Mood,
@@ -74,6 +75,9 @@ import { CLASSES, defaultGender, profBonusFor } from '../data/classes';
 import { MONSTERS, passivePerception, stealthBonus, type LegendaryOption, type MonsterAttack, type MonsterDef, type MonsterSpecial, type Rider } from '../data/monsters';
 import { resolveMonster, suggestMonsters } from '../data/monsterSearch';
 import { inArea } from './areas';
+
+/** Story spells that lay a cloud or darkness on the battle map, and its radius in feet. */
+const HAZE: Record<string, number> = { fog_cloud: 20, darkness: 15 };
 import { affordablePrefix, bestSpot, reachableSpots, type Board, type Foe, type Spot, type SpotQuery, type Stance } from './tactics';
 import { EXPOSED, HAMPERED, HELD, HELPLESS, HERO_CONDITIONS, INCAPACITATING, type EffectEnd, type HeroEffect } from '../../../shared/conditions';
 import { ENCOUNTERS, MAJOR_KINDS, SAFE_KINDS, type GroupSpec } from '../data/world';
@@ -573,7 +577,11 @@ export class Game {
   get width() { return this.s.rows[0]?.length ?? 0; }
   get height() { return this.s.rows.length; }
 
-  log(kind: LogKind, text: string, extra: Partial<Pick<LogEntry, 'speaker' | 'scene' | 'roll' | 'levelUp' | 'battle' | 'event'>> = {}) {
+  /** The ground a spell covers, waiting for the first roll line of its casting to carry it to the map. */
+  private nextArea: AreaFx | null = null;
+
+  log(kind: LogKind, text: string, extra: Partial<Pick<LogEntry, 'speaker' | 'scene' | 'roll' | 'levelUp' | 'battle' | 'event' | 'area'>> = {}) {
+    if (this.nextArea && kind === 'roll') { extra = { ...extra, area: this.nextArea }; this.nextArea = null; }
     this.s.log.push({ id: ++this.s.logSeq, kind, text, ...extra });
     if (this.s.log.length > MAX_LOG) this.s.log.splice(0, this.s.log.length - MAX_LOG);
   }
@@ -2802,6 +2810,11 @@ export class Game {
       case 'story': {
         spend();
         const target = targetId ? this.s.characters.find((x) => x.id === targetId)?.name ?? this.s.monsters.find((x) => x.id === targetId)?.name : undefined;
+        const haze = HAZE[ab.id];
+        if (haze && this.s.phase === 'combat') {
+          const at = targetId ? this.s.characters.find((x) => x.id === targetId) ?? this.s.monsters.find((x) => x.id === targetId) : undefined;
+          c.haze = { spell: ab.id, x: (at ?? c).x, y: (at ?? c).y, radius: haze };
+        }
         this.log('roll', target ? this.t`${c.name} casts ${this.n(ab.name)} on ${target}.` : this.t`${c.name} casts ${this.n(ab.name)}.`);
         this.beats.push({ kind: 'spell', hero: c.name, spell: ab.name, spellId: ab.id, level: lvl, ...(target ? { target } : {}) });
         break;
@@ -2897,6 +2910,7 @@ export class Game {
         if (ab.only && !ab.only.includes(MONSTERS[first.defId].type)) throw new GameError(this.t`${this.n(ab.name)} has no hold over ${first.name}`);
         const targets = this.spellTargets(c, ab, lvl, first);
         spend();
+        this.areaOfSpell(c, ab, first);
         if (ab.zone) c.zone = { spell: ab.id, level: lvl, ...(ab.zone.follow ? { x: c.x, y: c.y } : { x: first.x, y: first.y }), radius: ab.zone.radius, ...(ab.zone.follow ? { follow: true } : {}) };
         this.spellSave(c, ab, dice, targets, first, grazes, () => blessing());
         break;
@@ -2906,6 +2920,7 @@ export class Game {
         this.mustSee(c, m);
         const targets = ab.zone ? this.spellTargets(c, ab, lvl, m) : [m];
         spend();
+        this.areaOfSpell(c, ab, m);
         if (ab.zone) c.zone = { spell: ab.id, level: lvl, x: m.x, y: m.y, radius: ab.zone.radius };
         for (const t of targets) {
           const type = this.typeFor(ab, t);
@@ -3048,6 +3063,15 @@ export class Game {
     }
   }
 
+  /** Remember the ground a spell covers, for the map to flash. */
+  private areaOfSpell(c: Character, ab: AbilityDef, first: Monster) {
+    const radius = ab.zone?.radius ?? ab.radius ?? (ab.area ? 5 : 0);
+    if (!radius) return;
+    const at = ab.zone?.follow ? { x: c.x, y: c.y } : this.mcentre(first);
+    const type = ab.damageType && ab.damageType !== 'best' ? ab.damageType : undefined;
+    this.nextArea = { shape: 'sphere', x: at.x, y: at.y, ax: at.x, ay: at.y, size: radius, ...(type ? { type } : {}) };
+  }
+
   /** A lasting area strikes the enemies inside it again, at the start of the caster's turn. */
   private zoneTick(c: Character) {
     const z = c.zone;
@@ -3076,6 +3100,7 @@ export class Game {
     if (!conc) return;
     c.conc = null;
     if (c.zone?.spell === conc.spell) c.zone = null;
+    if (c.haze?.spell === conc.spell) c.haze = null;
     if (c.sustain?.spell === conc.spell) c.sustain = null;
     for (const t of this.party()) this.removeBuffs(t, (b) => b.by === c.id && b.spell === conc.spell);
     for (const m of this.s.monsters) this.liftMonster(m, (e) => e.by === c.id && e.spell === conc.spell);
@@ -4072,7 +4097,14 @@ export class Game {
     if (sp.spell && this.counter(m, this.n(sp.name))) return `${sp.name} was countered`;
     const rolled = sp.damage.map((d) => ({ type: d.type, amount: this.rollDmg(d.dice) }));
     const label = this.n(sp.name);
-    this.log('roll', sp.slot === 'death' ? this.t`${m.name} bursts apart: ${label}!` : sp.spell ? this.t`${m.name} casts ${label}!` : this.t`${m.name} uses ${label}!`);
+    const origin = this.mcentre(m);
+    const aim = targets[0] ? { x: targets[0].x, y: targets[0].y } : origin;
+    const shape = sp.area?.shape === 'emanation' ? 'sphere' : sp.area?.shape;
+    const area: Partial<Pick<LogEntry, 'area'>> = sp.area && shape ? { area: {
+      shape, x: shape === 'sphere' && sp.area.shape !== 'emanation' ? aim.x : origin.x, y: shape === 'sphere' && sp.area.shape !== 'emanation' ? aim.y : origin.y,
+      ax: aim.x, ay: aim.y, size: sp.area.size, ...(sp.area.width ? { width: sp.area.width } : {}), ...(sp.damage[0] ? { type: sp.damage[0].type } : {}),
+    } } : {};
+    this.log('roll', sp.slot === 'death' ? this.t`${m.name} bursts apart: ${label}!` : sp.spell ? this.t`${m.name} casts ${label}!` : this.t`${m.name} uses ${label}!`, area);
     const out: string[] = [];
     for (const c of targets) {
       if (!this.conscious(c)) continue;
@@ -4797,6 +4829,7 @@ export class Game {
     c.mark = null;
     this.dropConcentration(c);
     c.zone = null;
+    c.haze = null;
     c.sustain = null;
     this.expireBuffs(c, 'fight');
     if (c.uses) { delete c.uses._veil; delete c.uses.fate; }

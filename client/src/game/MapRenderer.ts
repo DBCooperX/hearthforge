@@ -6,7 +6,8 @@
 // tilted plane with perspective, and stands every creature on it as a miniature with a base and a
 // shadow. Effects and numbers are projected from map coordinates, so they work in both.
 import { Application, Container, Graphics, PerspectiveMesh, Rectangle, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
-import type { GameState, LogEntry } from '../../../shared/types';
+import type { AreaFx, GameState, LogEntry } from '../../../shared/types';
+import { ABILITIES } from '../../../shared/content';
 import { TILE, packSprites, spriteCanvas } from './sprites';
 import { tileWalkable } from '../../../shared/battlemap';
 import { inFootprint, lookKey, type MonsterLook } from '../../../shared/monsterLook';
@@ -21,6 +22,14 @@ import { LIGHT_KINDS, perceivedLight } from '../../../shared/light';
 import { GROUND_SQUASH, clampFocus, nearLimit, project, unproject, type TiltCam } from './tilt';
 import tableUrl from '../assets/battle-table.webp';
 import { Effects, HEAL_COLOR, damageColor, isPhysical, type P3 } from './fx';
+
+/** How lasting areas look: Web is pale threads, Spike Growth green thorns, Fog Cloud a grey bank, Darkness a hole in the light. */
+const LASTING: Record<string, { color: number; fill: number; edge?: number }> = {
+  web: { color: 0xe9e6dc, fill: 0.16 },
+  spike_growth: { color: 0x79a64a, fill: 0.2, edge: 0xb7d67a },
+  fog_cloud: { color: 0xb9c3cc, fill: 0.34 },
+  darkness: { color: 0x0b0716, fill: 0.55, edge: 0x7a5fb0 },
+};
 
 /** The ring of a save against something that does no damage: a charm, a poison, a hold. */
 const ARCANE = 0xb89cff;
@@ -65,6 +74,10 @@ interface Ent {
   /** Hits still flying towards it: its damage number waits for them to land. */
   incoming: number;
   held: { delta: number; at: number } | null;
+  /** The blow that lands next is a critical hit: its number is big and the camera punches. */
+  crit: boolean;
+  /** A boss: legendary, or the toughest creature of a boss fight. */
+  boss: boolean;
   phase: number;
 }
 
@@ -73,10 +86,13 @@ interface Floater {
   life: number;
   p: P3;
   rise: boolean;
+  /** Size of the number against an ordinary one, and seconds since it appeared. */
+  big: number;
+  age: number;
 }
 
 /** A slain creature's figure or token, fading out once the blows still flying at it have landed. */
-interface Dying { node: Container; fig: Sprite | null; ent: Ent; life: number; waited: number }
+interface Dying { node: Container; fig: Sprite | null; ent: Ent; life: number; waited: number; finale?: boolean }
 
 interface Queued { actor: string | null; run: () => void; since: number }
 
@@ -308,6 +324,10 @@ export class MapRenderer {
   private lastPos = new Map<string, P3>();
   private queue: Queued[] = [];
   private queueReady = 0;
+  /** Seconds of camera punch left after a critical hit, and of slow motion left after the last blow. */
+  private punchLeft = 0;
+  private slowLeft = 0;
+  private finaleDone = false;
 
   // 2.5D view
   private readonly tilt: boolean;
@@ -352,6 +372,10 @@ export class MapRenderer {
   /** Two fingers pinched the map: zoom by this factor. */
   onZoom: (factor: number) => void = () => {};
   onHoverMonster: (hover: TokenHover | null) => void = () => {};
+  /** Something the player's own hero should feel, on a phone: it was hurt, or it landed a critical hit. */
+  onFeel: (what: 'hurt' | 'crit') => void = () => {};
+  /** The slow-motion beat of a fight's last blow begins (true) and ends (false); the page darkens its edges meanwhile. */
+  onFinale: (on: boolean) => void = () => {};
   /** The square under the mouse changed (null: off the map). Mouse only; a finger plans with a tap instead. */
   onHoverTile: (tile: { x: number; y: number } | null) => void = () => {};
   private hoverTileKey = '';
@@ -402,7 +426,16 @@ export class MapRenderer {
     this.listenForPanning(this.app.canvas);
     // A painted figure that finishes loading is swapped in at once.
     this.unFigures = onFigureLoaded(() => { if (this.ready && this.state && !this.destroyed) this.sync(); });
-    this.app.ticker.add((ticker) => this.tick(Math.min(0.1, ticker.deltaMS / 1000)));
+    this.app.ticker.add((ticker) => {
+      const real = Math.min(0.1, ticker.deltaMS / 1000);
+      // The last blow plays in slow motion for half a second.
+      if (this.slowLeft > 0) {
+        this.slowLeft -= real;
+        if (this.slowLeft <= 0) this.onFinale(false);
+      }
+      this.tick(this.slowLeft > 0 ? real * 0.3 : real);
+      this.applyPunch(real);
+    });
     this.ready = true;
     if (this.state) this.sync();
   }
@@ -538,7 +571,7 @@ export class MapRenderer {
         root.addChild(sp, bar);
         root.position.set(x * TILE, y * TILE);
         this.entLayer.addChild(root);
-        e = { id, root, sprite: sp, bar, path: [], x, y, hp, kind, size, plate: null, name, stand: null, tint: 0xffffff, unseen: false, down: false, flash: 0, shake: 0, incoming: 0, held: null, phase: Math.random() * 6 };
+        e = { id, root, sprite: sp, bar, path: [], x, y, hp, kind, size, plate: null, name, stand: null, tint: 0xffffff, unseen: false, down: false, flash: 0, shake: 0, incoming: 0, held: null, crit: false, boss: false, phase: Math.random() * 6 };
         this.ents.set(id, e);
       } else if (e.sprite.texture !== texture) {
         // The gear changed, or a painted figure has arrived.
@@ -584,6 +617,7 @@ export class MapRenderer {
         this.standFor(e, key, () => figureTex(key, () => painted ?? heroStanding(art)), c.maxHp, false);
       }
     }
+    const toughest = Math.max(0, ...state.monsters.map((m) => m.maxHp));
     for (const m of state.monsters) {
       if (!m.alive) continue;
       const painted = paintedFigure(m.look.imageId);
@@ -591,6 +625,7 @@ export class MapRenderer {
       const variant = monsterVariant(m.id);
       const flat = painted && m.look.imageId ? flatFigureTex(m.look.imageId, painted, 'monster') : pack ? tex(m.sprite) : monsterTex(m.look, variant);
       const e = place(m.id, 'monster', m.name, flat, m.x, m.y, m.hp, m.maxHp, m.tiles);
+      e.boss = e.boss || !!m.legendary || (state.bossFight && m.maxHp >= toughest);
       e.root.zIndex = 1;
       // In the dark, a monster nobody in the party can see is only a shape.
       const unseen = this.opts.unseenIds.has(m.id);
@@ -609,17 +644,19 @@ export class MapRenderer {
       if (seen.has(id)) continue;
       // Slain monsters get a last damage number, then vanish.
       if (e.kind === 'monster' && e.hp > 0) this.hpChanged(e, -e.hp);
+      // The last enemy or a boss: the blow that fells it gets a slow-motion beat.
+      const finale = e.kind === 'monster' && !this.reduced && (e.boss || ![...this.ents.values()].some((o) => o.kind === 'monster' && seen.has(o.id)));
       if (e.plate) { e.plate.visible = false; if (e.plate.parent === this.plateLayer) { e.plate.destroy({ children: true }); e.plate = null; } }
       if (this.reduced && e.incoming === 0) {
         e.stand?.root.destroy({ children: true });
         e.root.destroy({ children: true });
       } else if (e.stand) {
         e.stand.bar.clear();
-        this.dying.push({ node: e.stand.root, fig: e.stand.fig, ent: e, life: 0.9, waited: 0 });
+        this.dying.push({ node: e.stand.root, fig: e.stand.fig, ent: e, life: 0.9, waited: 0, finale });
         e.root.destroy({ children: true });
       } else {
         e.bar.visible = false;
-        this.dying.push({ node: e.root, fig: e.sprite, ent: e, life: 0.9, waited: 0 });
+        this.dying.push({ node: e.root, fig: e.sprite, ent: e, life: 0.9, waited: 0, finale });
       }
       this.ents.delete(id);
       this.gone.set(id, e);
@@ -827,8 +864,12 @@ export class MapRenderer {
 
   private showHp(e: Ent, delta: number) {
     const at = this.center(e, this.tilt ? (e.stand?.figH ?? TILE) * 1.05 : 0);
-    this.float(at, delta < 0 ? `${delta}` : `+${delta}`, delta < 0 ? 0xff6b5e : 0x7be08a);
-    if (delta < 0) { e.flash = 0.32; if (!this.reduced) e.shake = 0.28; }
+    const crit = delta < 0 && e.crit;
+    e.crit = false;
+    if (crit) { this.float(at, `${delta}!`, 0xffd45e, 1.7); this.punch(); }
+    else this.float(at, delta < 0 ? `${delta}` : `+${delta}`, delta < 0 ? 0xff6b5e : 0x7be08a);
+    if (delta < 0 && e.kind === 'pc' && this.opts.myIds.has(e.id)) this.onFeel('hurt');
+    if (delta < 0) { e.flash = crit ? 0.5 : 0.32; if (!this.reduced) e.shake = crit ? 0.45 : 0.28; }
     else this.fx.motes(this.center(e, 0), HEAL_COLOR, (e.size * TILE) / 2);
   }
 
@@ -855,6 +896,8 @@ export class MapRenderer {
     for (const c of partyOf(state)) byName.set(c.name, c.id);
     for (const entry of fresh) {
       const r = entry.roll;
+      const area = entry.area;
+      if (area) this.queue.push({ actor: null, since: this.pulse, run: () => this.flashArea(area) });
       if (!r) continue;
       const actor = byName.get(r.actor) ?? null;
       if (r.target.kind === 'AC' && r.target.name) {
@@ -886,6 +929,15 @@ export class MapRenderer {
     if (wasIdle && this.queue.length) this.queueReady = Math.max(this.queueReady, this.pulse + 0.6);
   }
 
+  /** A spell's or a breath's ground, lit in the colour of its damage. */
+  private flashArea(a: AreaFx) {
+    const px = (v: number) => (v + 0.5) * TILE;
+    const ft = (v: number) => (v / 5) * TILE;
+    const color = a.type ? damageColor(a.type) : ARCANE;
+    // A sphere is a square on the grid, drawn as the circle that fills it.
+    this.fx.area(a.shape, { x: px(a.x), y: px(a.y) }, { x: px(a.ax), y: px(a.ay) }, ft(a.size) + (a.shape === 'sphere' ? TILE / 2 : 0), ft(a.width ?? 5), color);
+  }
+
   /** One of the hits flying at a creature arrived: once all have, its damage shows. */
   private landed(t: Ent) {
     t.incoming = Math.max(0, t.incoming - 1);
@@ -903,11 +955,16 @@ export class MapRenderer {
     const color = damageColor(type);
     const physical = isPhysical(type);
     const struck = () => {
-      if (hit) { this.fx.impact(to, color, crit); land(); }
-      else {
+      if (hit) {
+        this.fx.impact(to, color, crit);
+        if (crit && counted) counted.crit = true;
+        if (crit && this.opts.myIds.has(actorId)) this.onFeel('crit');
+        land();
+      } else {
         // A miss flies or swings past.
         this.float({ ...to, h: to.h + TILE * 0.6 }, this.labels.miss, 0xd8d0c4);
-        this.fx.sparks({ x: to.x + (to.x - from.x) * 0.3, y: to.y + (to.y - from.y) * 0.3, h: to.h }, 0x9a958c, 4, 18);
+        // Turned aside on its guard: sparks bounce back towards where the blow came from.
+        this.fx.deflect({ x: to.x + (from.x - to.x) * 0.22, y: to.y + (from.y - to.y) * 0.22, h: to.h }, from.x - to.x, from.y - to.y);
       }
     };
     if (reach <= 1.01 && physical) {
@@ -919,12 +976,35 @@ export class MapRenderer {
     }
   }
 
-  private float(p: P3, label: string, color: number) {
-    const text = new Text({ text: label, style: { fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 'bold', fill: color, stroke: { color: 0x000000, width: 5 } } });
+  /** A critical hit shakes the whole view for a moment: a quick push in that settles. */
+  private punch() {
+    if (this.reduced) return;
+    this.punchLeft = 0.3;
+  }
+
+  private punchApplied = false;
+  private applyPunch(dt: number) {
+    const st = this.app.stage;
+    if (this.punchLeft > 0) {
+      this.punchLeft = Math.max(0, this.punchLeft - dt);
+      const f = this.punchLeft / 0.3, k = f * f;
+      const w = this.app.screen.width, h = this.app.screen.height;
+      st.pivot.set(w / 2, h / 2);
+      st.position.set(w / 2 + Math.sin(this.pulse * 80) * 3 * k, h / 2 + Math.cos(this.pulse * 70) * 2 * k);
+      st.scale.set(1 + 0.05 * k);
+      this.punchApplied = true;
+    } else if (this.punchApplied) {
+      st.pivot.set(0, 0); st.position.set(0, 0); st.scale.set(1);
+      this.punchApplied = false;
+    }
+  }
+
+  private float(p: P3, label: string, color: number, big = 1) {
+    const text = new Text({ text: label, style: { fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 'bold', fill: color, stroke: { color: 0x000000, width: big > 1 ? 7 : 5 } } });
     text.anchor.set(0.5, 1);
     text.resolution = 2;
     this.floatLayer.addChild(text);
-    this.floaters.push({ text, life: 1.1, p: { ...p }, rise: !this.reduced });
+    this.floaters.push({ text, life: big > 1 ? 1.6 : 1.1, p: { ...p }, rise: !this.reduced, big, age: 0 });
   }
 
   private tick(dt: number) {
@@ -971,6 +1051,7 @@ export class MapRenderer {
     // The fallen stand until the blow that felled them lands, then fade into the floor.
     this.dying = this.dying.filter((d) => {
       if (d.ent.incoming > 0 && d.waited < 3) { d.waited += dt; return true; }
+      if (d.finale && !this.finaleDone) { this.finaleDone = true; this.slowLeft = 0.5; this.onFinale(true); }
       d.life -= dt;
       if (d.life <= 0) {
         d.node.destroy({ children: true });
@@ -988,20 +1069,43 @@ export class MapRenderer {
     const k = this.tilt ? this.tcam.k : this.scale;
     this.floaters = this.floaters.filter((f) => {
       f.life -= dt;
+      f.age += dt;
       if (f.rise) f.p.h += dt * 10;
       const s = this.toScreen(f.p.x, f.p.y, f.p.h);
       f.text.position.set(s.x, s.y);
-      f.text.scale.set(Math.max(0.45, Math.min(0.9, (k * s.s) / 5.5)));
+      // A big number pops in larger and settles.
+      const pop = f.big > 1 && !this.reduced ? 1 + 0.5 * Math.max(0, 1 - f.age / 0.25) : 1;
+      f.text.scale.set(Math.max(0.45, Math.min(0.9, (k * s.s) / 5.5)) * f.big * pop);
       f.text.alpha = Math.min(1, f.life * 2);
       if (f.life <= 0) { f.text.destroy(); return false; }
       return true;
     });
   }
 
+  /** Clouds, webs and thorns that stay on the ground for as long as their spell lasts. */
+  private drawLasting(g: Graphics, state: GameState) {
+    if (state.phase !== 'combat') return;
+    const beat = this.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(this.pulse * 2.2);
+    for (const c of partyOf(state)) {
+      if (c.dead || (!c.zone && !c.haze)) continue;
+      for (const a of [c.zone, c.haze]) {
+        if (!a) continue;
+        const follow = 'follow' in a && a.follow;
+        const style = LASTING[a.spell] ?? { color: damageColor(ABILITIES[a.spell]?.damageType), fill: 0.14 };
+        const cx = ((follow ? c.x : a.x) + 0.5) * TILE, cy = ((follow ? c.y : a.y) + 0.5) * TILE;
+        const r = (a.radius / 5) * TILE + TILE / 2;
+        g.circle(cx, cy, r).fill({ color: style.color, alpha: style.fill + 0.05 * beat }).stroke({ width: 1.6, color: style.edge ?? style.color, alpha: 0.5 + 0.3 * beat });
+        // A second, smaller ring gives the cloud some body.
+        g.circle(cx, cy, r * 0.62).stroke({ width: 1, color: style.edge ?? style.color, alpha: 0.18 + 0.12 * beat });
+      }
+    }
+  }
+
   /** Reach, targets, selection, hover: drawn on the map's ground. */
   private drawOverlay(state: GameState) {
     const g = this.overlay;
     g.clear();
+    this.drawLasting(g, state);
     for (const k of this.opts.reach) {
       const [x, y] = k.split(',').map(Number);
       g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0x64b5f6, alpha: this.tilt ? 0.22 : 0.16 });

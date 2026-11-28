@@ -2695,6 +2695,8 @@ export const DE: Record<string, string> = {
   'Holds for six hours, then the natural weather comes back.': 'Hält sechs Stunden, danach kehrt das natürliche Wetter zurück.',
   'The weather where the party is. Fog, strong wind and storms change fights under the open sky.': 'Das Wetter, wo die Gruppe gerade ist. Nebel, starker Wind und Gewitter verändern Kämpfe unter freiem Himmel.',
   'Weather and time of day': 'Wetter und Tageszeit',
+  'Vibration': 'Vibration',
+  'On a phone, a short buzz when your own hero is hit or lands a critical hit. Works on Android phones; iPhones do not allow it. Off with reduced motion.': 'Auf dem Handy ein kurzes Brummen, wenn dein eigener Held getroffen wird oder einen Volltreffer landet. Funktioniert auf Android-Handys; iPhones erlauben es nicht. Bei reduzierter Bewegung aus.',
   'Rain, snow, fog and wind over the maps and the battle map, and the light of the hour: warm at dawn and dusk, dark blue at night. Off shows plain maps and saves battery on phones. The weather still counts in the rules either way.': 'Regen, Schnee, Nebel und Wind über den Karten und dem Schlachtfeld, dazu das Licht der Stunde: warm im Morgengrauen und in der Dämmerung, dunkelblau in der Nacht. Aus zeigt schlichte Karten und schont auf dem Handy den Akku. Für die Regeln zählt das Wetter so oder so.',
   'Disadvantage: strong wind': 'Nachteil: starker Wind',
   'nobody sees farther than {0} ft': 'niemand sieht weiter als {0} ft',

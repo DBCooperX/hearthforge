@@ -277,6 +277,8 @@ export interface Character {
   conc?: { spell: string; level: number } | null;
   /** An area this hero's spell holds on the battle map, struck again at the start of each of the hero's turns. */
   zone?: { spell: string; level: number; x: number; y: number; radius: number; follow?: boolean } | null;
+  /** A cloud or pool of darkness this hero's spell holds on the battle map (Fog Cloud, Darkness): drawn while the spell lasts, no damage. */
+  haze?: { spell: string; x: number; y: number; radius: number } | null;
   /** A spell this hero may use again each turn for free while it lasts (Spiritual Weapon, Call Lightning). */
   sustain?: { spell: string; level: number } | null;
   /** The enemy marked by Hunter's Mark or Hex. */
@@ -649,6 +651,25 @@ export interface LogEntry {
   levelUp?: LevelUpInfo;
   /** Set on the Dungeon Master's words during a fight: a big moment, or a passing comment. See battleNarration.ts. */
   battle?: 'key' | 'note';
+  /** Set on the first line of a spell or a breath that covers ground, so the map can flash the shape. */
+  area?: AreaFx;
+}
+
+/** The ground a spell or a breath covers, in battle-map squares (centres) and feet. */
+export interface AreaFx {
+  shape: 'cone' | 'line' | 'sphere';
+  /** Where it starts (a cone or line) or is centred (a sphere). */
+  x: number;
+  y: number;
+  /** Where it points; for a sphere the same as x, y. */
+  ax: number;
+  ay: number;
+  /** Length of a cone or line, radius of a sphere, in feet. */
+  size: number;
+  /** Width of a line, in feet. */
+  width?: number;
+  /** Damage type, for the colour. */
+  type?: string;
 }
 
 export type Phase = 'lobby' | 'explore' | 'combat' | 'defeat';
