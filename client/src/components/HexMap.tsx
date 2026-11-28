@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { TERRAIN, UNKNOWN, hexCenter, hexKey, sameHex, type Hex, type TerrainCode } from '../../../shared/hex';
 import type { Location, LocationKind, WorldView } from '../../../shared/types';
+import { Sky } from './Sky';
 
 export const KIND_ICON: Record<LocationKind, string> = {
   town: '🏘️', village: '🏡', tavern: '🍺', shop: '🛒', temple: '⛪', shrine: '🕯️', camp: '⛺', dungeon: '💀', ruin: '🏚️', cave: '🕳️', landmark: '🗿',
@@ -74,6 +75,7 @@ export function HexMap({ world, target, route, onPick, local }: Props) {
 
   return (
     <div className="hexmap">
+      <div className="sky-box">
       <svg viewBox={viewBox} onMouseLeave={() => setHover(null)}>
         {hexes.map(({ h, code, points, c }) => {
           const known = code !== UNKNOWN;
@@ -103,6 +105,8 @@ export function HexMap({ world, target, route, onPick, local }: Props) {
           <text y={6}>🚩</text>
         </g>
       </svg>
+      <Sky weather={world.weather} minutes={world.minutes} />
+      </div>
       <div className="hexmap-hint">{hovered ?? (sameHex(world.party, target ?? { q: -1, r: -1 }) ? '' : t('Click a hex to plan a journey'))}</div>
     </div>
   );

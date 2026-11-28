@@ -26,6 +26,7 @@ import { MicButton } from '../dictation';
 import { useLang } from '../i18n';
 import { CharcoalReveal, REVEAL_MS } from '../ui/charcoal';
 import { SFX_DOM_EVENT } from '../../../shared/sfx';
+import { WEATHER_TEXT } from '../../../shared/weather';
 
 // ------------------------------------------------------------- entities
 
@@ -432,7 +433,7 @@ function ScenePicture({ scene }: { scene: SceneMeta }) {
 /** Where a scene plays, when, and who is there besides the heroes: the line under a scene card's title. */
 function SceneStage({ scene }: { scene: SceneMeta }) {
   const t = useT();
-  const parts = [scene.where!, ...(scene.time ? [t(scene.time)] : [])];
+  const parts = [scene.where!, ...(scene.time ? [t(scene.time)] : []), ...(scene.weather && scene.weather !== 'clear' ? [t(WEATHER_TEXT[scene.weather])] : [])];
   return (
     <div className="scene-where">
       <Icon name="pin" size={14} />

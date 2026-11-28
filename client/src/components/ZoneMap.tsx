@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { SPOT_ICON, ZONE_H, ZONE_W, zonePaths, zoneRng, type ZoneSpot, type ZoneView } from '../../../shared/zone';
+import type { Weather } from '../../../shared/weather';
+import { Sky } from './Sky';
 
 interface Props {
   zone: ZoneView;
@@ -9,6 +11,9 @@ interface Props {
   /** The place the party is in right now, to tell which spot stands for it. */
   placeId: string | null;
   big?: boolean;
+  /** The sky over the place: rain, fog, the light of the hour. Not drawn underground. */
+  weather?: Weather;
+  minutes?: number;
 }
 
 type Decor = { kind: 'pool' | 'reeds' | 'tree' | 'hill' | 'peak' | 'field' | 'house' | 'rock' | 'rubble'; x: number; y: number; s: number; r: number };
@@ -116,7 +121,7 @@ function placeLabels(spots: ZoneSpot[], at: string | null): Map<string, LabelSpo
  * The map of the place the party is in: the spots the story has named, the paths between them,
  * where the party stands, and fog over what nobody has explored yet.
  */
-export function ZoneMap({ zone, onGo, placeId, big }: Props) {
+export function ZoneMap({ zone, onGo, placeId, big, weather, minutes }: Props) {
   const t = useT();
   const [hover, setHover] = useState<ZoneSpot | null>(null);
   const decor = useMemo(() => decorFor(zone), [zone.seed, zone.style.ground, zone.style.terrain, zone.spots.length]);
@@ -142,6 +147,7 @@ export function ZoneMap({ zone, onGo, placeId, big }: Props) {
 
   return (
     <div className={`zonemap ${under ? 'under' : `t-${zone.style.terrain}`}${big ? ' big' : ''}`}>
+      <div className="sky-box">
       <svg viewBox={viewBox} onMouseLeave={() => setHover(null)} role="img" aria-label={t('Map of this place')}>
         <defs>
           <radialGradient id={`${fogId}-g`}>
@@ -178,6 +184,8 @@ export function ZoneMap({ zone, onGo, placeId, big }: Props) {
           );
         })}
       </svg>
+      {!under && <Sky weather={weather} minutes={minutes} />}
+      </div>
       <div className="hexmap-hint">
         {hover ? <><b>{hover.name}</b> · {status(hover)}{canGo(hover) ? ` · ${t('click to go there')}` : ''}</> : t('{n} of {total} spots explored', { n: visited, total: zone.spots.length })}
       </div>

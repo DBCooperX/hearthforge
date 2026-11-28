@@ -3,7 +3,7 @@ import { itemDef } from '../../shared/items';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onPortraitLoaded } from './game/heroArt';
 import { ABILITIES } from '../../shared/content';
-import { sameHex, type Hex } from '../../shared/hex';
+import { sameHex, timeOfDay, type Hex } from '../../shared/hex';
 import type { Character } from '../../shared/types';
 import { CharacterSheet } from './components/CharacterSheet';
 import { ActionBar, ReactionPrompt, TurnBar, type Targeting } from './components/Hud';
@@ -121,7 +121,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
       ...(canFullscreen() ? [{ id: 'fullscreen', label: fullscreen ? t('Leave fullscreen') : t('Fullscreen'), icon: 'fullscreen' as const, onClick: () => { toggleFullscreen(); close(); } }] : []),
     ],
   ];
-  useMusic(musicContext(state), state?.soundtrack);
+  useMusic(musicContext(state), state?.soundtrack, state?.world ? { weather: state.world.weather, night: timeOfDay(state.world.minutes) === 'night' } : undefined);
   useSfx(state);
   useNarrator(state);
 

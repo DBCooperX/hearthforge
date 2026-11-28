@@ -57,6 +57,11 @@ export function Settings({ onClose }: Props) {
               </span>
             </div>
             <div className="setting">
+              <span>{t('Weather and time of day')} <Info text={t('Rain, snow, fog and wind over the maps and the battle map, and the light of the hour: warm at dawn and dusk, dark blue at night. Off shows plain maps and saves battery on phones. The weather still counts in the rules either way.')} /></span>
+              <button type="button" role="switch" aria-checked={prefs.weatherFx} className={prefs.weatherFx ? 'switch on' : 'switch'}
+                onClick={() => { setPrefs({ weatherFx: !prefs.weatherFx }); sfx('tab'); }}>{prefs.weatherFx ? t('On') : t('Off')}</button>
+            </div>
+            <div className="setting">
               <span>{t('Portraits in the story')} <Info text={t('A framed face beside what a person says in the story, and beside what your hero says. On small screens the portraits shrink by themselves. Until a portrait is painted, an initial takes its place.')} /></span>
               <span className="pick">
                 {(Object.keys(STORY_PORTRAITS) as StoryPortraits[]).map((m) => <button key={m} type="button" className={prefs.storyPortraits === m ? 'on' : ''} aria-pressed={prefs.storyPortraits === m} onClick={() => { setPrefs({ storyPortraits: m }); sfx('tab'); }}>{t(STORY_PORTRAITS[m])}</button>)}

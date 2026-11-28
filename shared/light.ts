@@ -41,6 +41,9 @@ export const LIGHT_KINDS = {
 } as const satisfies Record<string, LightKind>;
 export type LightKindId = keyof typeof LIGHT_KINDS;
 
+/** Lights that are open flames: strong wind puts the carried ones out (shared/weather.ts). */
+export const OPEN_FLAME: ReadonlySet<LightKindId> = new Set<LightKindId>(['torch', 'candle', 'fire', 'brazier']);
+
 /** Catalogue items a hero can light, best first, with the light each gives. */
 export const LIGHT_ITEMS: { itemId: string; kind: LightKindId }[] = [
   { itemId: 'lantern_hooded', kind: 'lantern' },

@@ -100,7 +100,8 @@ import { COMPANION_TEMPLATES, COMPANION_TEMPLATE_IDS, companionTemplate, parseSt
 import { currentZone, enterPlace, enterSpot, followHeader, zoneRoot } from './zone';
 import { addRumour, attitude, changeStanding, checkTrophies, factionViews, guildFactor, hearRumour, makeFactions, rumourViews, shiftStanding, trophyViews, type FactionState } from './reputation';
 import { DEFAULT_STYLE, cleanStyle, type DmStyle } from '../../../shared/style';
-import { LIGHT_ITEMS, NO_SENSES, SPECIES_DARKVISION, ambientLight, canSee, isLightLevel, lightGrid, placeFixedLights, type LightKindId, type LightLevel, type LightSource, type Senses } from '../../../shared/light';
+import { LIGHT_ITEMS, NO_SENSES, OPEN_FLAME, SPECIES_DARKVISION, ambientLight, canSee, isLightLevel, lightGrid, placeFixedLights, type LightKindId, type LightLevel, type LightSource, type Senses } from '../../../shared/light';
+import { WEATHERS, WEATHER_DEFAULT_HOURS, WEATHER_MAX_HOURS, WEATHER_RULES, WEATHER_TEXT, battleWeather, isWeather, weatherNow, weatherUntil, type Weather } from '../../../shared/weather';
 import { CLASSIC_START, CUSTOM_MAX, REGIONS, isPremise, newSeed, normalizeSeed, type RegionChoice, type StartOptions } from '../../../shared/start';
 
 export class GameError extends Error {}
@@ -225,6 +226,8 @@ export interface InternalState {
   /** Light that fills the battle map, and the lights that belong to the place. Missing in saves from before light: bright, none. */
   ambient?: LightLevel;
   lights?: LightSource[];
+  /** The weather over the battle map, fixed when the fight began: clear indoors and underground. Missing in older saves: clear. */
+  fieldWeather?: Weather;
   characters: Character[];
   /** People of the story travelling with the party. Missing in saves from before companions. */
   companions: Character[];
@@ -1561,27 +1564,81 @@ export class Game {
   private lightTheField(asked?: string) {
     const s = this.s;
     const biome = s.biome ?? 'dungeon';
+    s.fieldWeather = s.world ? battleWeather(biome, this.weather()) : 'clear';
+    const rule = WEATHER_RULES[s.fieldWeather];
     s.ambient = isLightLevel(asked) ? asked : ambientLight(biome, this.world.minutes);
     s.lights = s.ambient === 'bright' ? [] : placeFixedLights(biome, s.rows, this.rng);
     this.lightCache = null;
+    let blownOut = false;
     for (const c of this.party()) {
       c.light = null;
       if (s.ambient === 'bright' || c.dead || this.heroSenses(c).darkvision > 0) continue;
-      const kind = this.lightItemOf(c);
+      const kind = this.lightItemOf(c, rule.flamesOut);
       if (kind) c.light = kind;
+      else if (rule.flamesOut && this.lightItemOf(c, false)) blownOut = true;
     }
-    for (const m of s.monsters) m.light = s.ambient !== 'bright' ? MONSTERS[m.defId].carriesLight ?? null : null;
+    for (const m of s.monsters) {
+      const own = s.ambient !== 'bright' ? MONSTERS[m.defId].carriesLight ?? null : null;
+      m.light = own && rule.flamesOut && OPEN_FLAME.has(own) ? null : own;
+    }
     const lit = this.party().filter((c) => c.light);
+    if (s.fieldWeather !== 'clear' && s.fieldWeather !== 'clouds') {
+      const sky = this.n(WEATHER_TEXT[s.fieldWeather]);
+      const effects: string[] = [];
+      if (rule.sightFeet) effects.push(this.t`nobody sees farther than ${rule.sightFeet} ft`);
+      if (rule.rangedDisadvantage) effects.push(this.t`ranged weapon attacks have Disadvantage`);
+      this.log('system', effects.length ? this.t`Weather on the battlefield: ${sky}; ${effects.join(', ')}.` : this.t`Weather on the battlefield: ${sky}.`);
+    }
     if (s.ambient !== 'bright') {
       const level = this.n(s.ambient === 'dark' ? 'Darkness' : 'Dim light');
       this.log('system', lit.length ? this.t`${level} on the battlefield. Lights held up: ${lit.map((c) => c.name).join(', ')}.` : this.t`${level} on the battlefield.`);
+      if (blownOut) this.log('system', this.t`The wind will not let a torch burn.`);
     }
   }
 
-  /** The best light a hero carries: a lantern before a torch. */
-  private lightItemOf(c: Character): LightKindId | null {
+  /** The best light a hero carries: a lantern before a torch. In strong wind only lights that are not open flames. */
+  private lightItemOf(c: Character, noFlames = false): LightKindId | null {
     const held = new Set(this.carried(c).map((x) => x.item.defId));
-    return LIGHT_ITEMS.find((l) => held.has(l.itemId))?.kind ?? null;
+    return LIGHT_ITEMS.find((l) => held.has(l.itemId) && !(noFlames && OPEN_FLAME.has(l.kind)))?.kind ?? null;
+  }
+
+  // ------------------------------------------------------------------ weather
+
+  /** The weather where the party is right now. */
+  weather(): Weather {
+    const w = this.s.world;
+    if (!w) return 'clear';
+    return weatherNow(w, trueTerrain(w, w.party));
+  }
+
+  /** The weather that counts on the battle map of the current fight. */
+  fieldWeather(): Weather { return this.s.phase === 'combat' ? this.s.fieldWeather ?? 'clear' : 'clear'; }
+
+  /** Strong wind on the battlefield: ranged weapon attacks have Disadvantage. */
+  private windy(): boolean { return WEATHER_RULES[this.fieldWeather()].rangedDisadvantage; }
+
+  /** Fog: two creatures farther apart than this many feet cannot see each other. Null when the air is clear. */
+  private fogFeet(): number | null { return WEATHER_RULES[this.fieldWeather()].sightFeet ?? null; }
+
+  /**
+   * The Dungeon Master calls for weather: it holds for `hours` (default six) and then the natural
+   * weather comes back. "natural" ends a call early. Returns the weather now.
+   */
+  setWeather(kind: string, hours?: number): { weather: Weather; until: string; note?: string } {
+    const w = this.world;
+    const asked = String(kind ?? '').trim().toLowerCase().replace(/[^a-z]/g, '');
+    const alias: Record<string, Weather> = { sun: 'clear', sunny: 'clear', overcast: 'clouds', cloudy: 'clouds', thunderstorm: 'storm', thunder: 'storm', mist: 'fog', foggy: 'fog', blizzard: 'snow', windy: 'wind', gale: 'wind', drizzle: 'rain' };
+    if (asked === 'natural' || asked === 'auto') {
+      w.weather = null;
+    } else {
+      const next = isWeather(asked) ? asked : alias[asked];
+      if (!next) throw new GameError(`Unknown weather "${kind}". Use one of: ${WEATHERS.join(', ')}, or "natural".`);
+      const h = Number.isFinite(hours) && hours! > 0 ? Math.min(WEATHER_MAX_HOURS, Math.round(hours!)) : WEATHER_DEFAULT_HOURS;
+      w.weather = { kind: next, until: w.minutes + h * 60 };
+    }
+    const now = this.weather();
+    const note = this.s.phase === 'combat' ? 'The battle map keeps the weather the fight began in.' : undefined;
+    return { weather: now, until: formatTime(weatherUntil(w)), ...(note ? { note } : {}) };
   }
 
   // ------------------------------------------------------------------ light
@@ -1625,14 +1682,23 @@ export class Game {
     const n = this.tilesOf(m), senses = this.heroSenses(c);
     for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) {
       const p = { x: m.x + dx, y: m.y + dy };
-      if (canSee(this.s.rows, c, senses, p, this.lightAt(p))) return true;
+      if (this.throughFog(c, p, senses) && canSee(this.s.rows, c, senses, p, this.lightAt(p))) return true;
     }
     return false;
   }
 
   /** Can the monster make out the hero? Measured from its square nearest the hero. */
   monsterSees(m: Monster, c: Character): boolean {
-    return canSee(this.s.rows, this.mpoint(m, c), this.monsterSenses(m), c, this.lightAt(c));
+    const from = this.mpoint(m, c), senses = this.monsterSenses(m);
+    return this.throughFog(from, c, senses) && canSee(this.s.rows, from, senses, c, this.lightAt(c));
+  }
+
+  /** Fog hides what lies beyond its reach; blindsight still perceives within its range. */
+  private throughFog(from: Pt, at: Pt, senses: Senses): boolean {
+    const limit = this.fogFeet();
+    if (limit === null) return true;
+    const ft = cheb(from, at) * 5;
+    return ft <= limit || ft <= senses.blindsight;
   }
 
   /**
@@ -1641,7 +1707,7 @@ export class Game {
    */
   private sight(attacker: string, target: string, attackerSees: boolean, targetSees: boolean): { adv: boolean; dis: boolean; note: string } {
     const notes: string[] = [];
-    if (!attackerSees) notes.push(this.t`${attacker} cannot see ${target} in the dark.`);
+    if (!attackerSees) notes.push(this.fogFeet() !== null ? this.t`${attacker} cannot see ${target} through the fog.` : this.t`${attacker} cannot see ${target} in the dark.`);
     if (!targetSees) notes.push(this.t`${target} cannot see ${attacker} coming.`);
     return { adv: !targetSees, dis: !attackerSees, note: notes.length ? ` ${notes.join(' ')}` : '' };
   }
@@ -2325,7 +2391,8 @@ export class Game {
     const prone = this.mHas(m, 'prone');
     const adv = guided || seen.adv || studied || aimed || unseen || (reckless && !brutal) || this.mExposed(m) || this.buffOn(c, 'attackAdv') || (prone && dist <= 5) || c.conditions.includes('invisible')
       || (marked === 'hunters_mark' && this.feat(c, 'precise_hunter'));
-    const dis = seen.dis || this.hampered(c) || (prone && dist > 5) || (!!ranged && (dist > ranged.normal || this.hostileAdjacentToChar(c)));
+    const gusts = !!ranged && this.windy();
+    const dis = seen.dis || this.hampered(c) || (prone && dist > 5) || gusts || (!!ranged && (dist > ranged.normal || this.hostileAdjacentToChar(c)));
     const mode = brutal ? (dis ? 'disadvantage' : 'normal') : rollMode(adv, dis);
     // Why the roll went as it did, for the roll card.
     const why: OddsWhy = [];
@@ -2343,6 +2410,7 @@ export class Game {
     if (prone && dist > 5) why.push({ code: 'prone_far' });
     if (ranged && dist > ranged.normal) why.push({ code: 'long_range' });
     if (ranged && this.hostileAdjacentToChar(c)) why.push({ code: 'foe_adjacent' });
+    if (gusts) why.push({ code: 'wind' });
     if (this.blessSides(c).length) why.push({ code: 'bless' });
     if (this.mHas(m, 'slowed')) why.push({ code: 'slowed', n: 2 });
     if (guided) m.conditions = m.conditions.filter((x) => x !== 'guided');
@@ -4503,7 +4571,7 @@ export class Game {
     // Elusive: nothing gives an attacker advantage against a rogue who can still act.
     const elusive = this.feat(target, 'elusive') && !this.incapacitated(target);
     const adv = !elusive && (pack || seen.adv || edge || target.conditions.includes('reckless') || EXPOSED.some((x) => target.conditions.includes(x)) || (prone && dist <= 5) || (!!def.flags?.bloodiedFury && m.hp * 2 <= m.maxHp));
-    const dis = seen.dis || target.conditions.includes('dodging') || target.conditions.includes('invisible') || (prone && dist > 5) || (!!chosen.ranged && (adjacentFoe || dist > chosen.range))
+    const dis = seen.dis || target.conditions.includes('dodging') || target.conditions.includes('invisible') || (prone && dist > 5) || (!!chosen.ranged && (adjacentFoe || dist > chosen.range || this.windy()))
       || MONSTER_HAMPERED.some((x) => this.mHas(m, x)) || this.buffOn(target, 'blur')
       || this.buffsOf(target).some((b) => b.wardTypes?.includes(def.type))
       || (this.feat(target, 'defensive_tactics') && !!this.s.combat?.once?.includes(`${m.id}:hit:${target.id}`));
@@ -5880,7 +5948,7 @@ export class Game {
     const tagged = scene.actions.map((a) => parseActionTag(String(a))).map((a) => ({ text: a.text.slice(0, 80), skill: a.skill })).filter((a) => a.text).slice(0, 5);
     const meta: SceneMeta = { title: scene.title.trim().slice(0, 80), mood: scene.mood, actions: tagged.map((a) => a.text), imageId: null };
     if (tagged.some((a) => a.skill)) meta.actionSkills = tagged.map((a) => a.skill);
-    if (this.s.world) Object.assign(meta, this.stage(), { time: timeOfDay(this.world.minutes) });
+    if (this.s.world) Object.assign(meta, this.stage(), { time: timeOfDay(this.world.minutes), weather: this.weather() });
     let ask = this.pictureAsk;
     this.pictureAsk = null;
     if (!ask && this.pictures) {
@@ -5914,7 +5982,7 @@ export class Game {
   restageLastScene() {
     if (!this.s.world) return;
     const last = [...this.s.log].reverse().find((l) => l.kind === 'dm' && l.scene);
-    if (last?.scene) Object.assign(last.scene, this.stage(), { time: timeOfDay(this.world.minutes) });
+    if (last?.scene) Object.assign(last.scene, this.stage(), { time: timeOfDay(this.world.minutes), weather: this.weather() });
   }
 
   /** A key for where the party stands, so a stage set in one place is not shown in another. */
@@ -6589,6 +6657,7 @@ export class Game {
     if (prone && dist > 5) dis.push({ code: 'prone_far' });
     if (ranged && dist > ranged.normal) dis.push({ code: 'long_range' });
     if (ranged && this.hostileAdjacentToChar(c)) dis.push({ code: 'foe_adjacent' });
+    if (ranged && this.windy()) dis.push({ code: 'wind' });
     const mode = rollMode(adv.length > 0, dis.length > 0);
     reasons.push(...adv, ...dis);
     const cover = ranged ? this.coverBonus(c, this.mpoint(m, c)) : 0;
@@ -6704,7 +6773,7 @@ export class Game {
     return {
       room: s.room,
       phase: s.phase,
-      map: { width: this.width, height: this.height, rows: s.rows, biome: s.biome ?? 'dungeon' },
+      map: { width: this.width, height: this.height, rows: s.rows, biome: s.biome ?? 'dungeon', weather: this.fieldWeather() },
       light: s.phase === 'combat' ? { ambient: s.ambient ?? 'bright', sources: this.lightSources() } : { ambient: 'bright', sources: [] },
       characters: this.pictures?.figure ? s.characters.map((c) => this.withFigure(c)) : s.characters,
       companions: s.companions.map((c) => this.companionView(c)),
@@ -6750,6 +6819,7 @@ export class Game {
         terrain: maskedTerrain(w),
         party: w.party,
         minutes: w.minutes,
+        weather: this.weather(),
         locations: (currentZone(this), w.locations).filter((l) => l.discovered).map((l): Location => ({
           id: l.id, name: l.name, kind: l.kind, q: l.q, r: l.r, parentId: l.parentId, description: l.description, visited: l.visited, origin: l.origin, visual: l.visual, zone: !l.parentId ? l.zone ?? null : null,
           ...(l.stages ? { dungeon: { total: l.stages.length, cleared: l.cleared ?? 0, next: l.stages[l.cleared ?? 0]?.name ?? null } } : {}),

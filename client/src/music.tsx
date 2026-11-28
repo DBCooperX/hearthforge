@@ -2,7 +2,8 @@
 // crossfades between tracks, and remembers each player's mute and volume in the browser.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SoundPick, Soundtrack } from '../../shared/types';
-import { MUSIC_CONTEXTS, MUSIC_FALLBACK, type MusicContext, type MusicManifest, type MusicTrack } from '../../shared/music';
+import { MUSIC_CONTEXTS, MUSIC_FALLBACK, ambientFor, type MusicContext, type MusicManifest, type MusicTrack } from '../../shared/music';
+import type { Weather } from '../../shared/weather';
 import { useT } from './i18n';
 import { sfx } from './sfx';
 import { narrator, useNarratorState } from './narrator';
@@ -125,6 +126,15 @@ export class MusicPlayer {
   }
   private loadManifest() { return this.refresh(); }
 
+  private sky: { weather?: Weather | null; night: boolean } = { night: false };
+
+  /** The weather and the hour: the ambient loop follows them, with a slow crossfade. */
+  setSky(sky: { weather?: Weather | null; night: boolean }) {
+    if (sky.weather === this.sky.weather && sky.night === this.sky.night) return;
+    this.sky = sky;
+    if (this.context !== 'combat' && this.context !== 'boss') this.syncAmbient();
+  }
+
   setContext(context: MusicContext) {
     if (context === this.context) return;
     this.context = context;
@@ -222,7 +232,7 @@ export class MusicPlayer {
     const fight = this.context === 'combat' || this.context === 'boss';
     if (fight && !off) return; // the scene's loop keeps running under the fight
     const picked = this.picks.ambient?.context === this.context ? this.picks.ambient : null;
-    const options = off ? [] : picked ? [picked] : this.ambientTracks().filter((t) => t.context === this.context);
+    const options = off ? [] : picked ? [picked] : ambientFor(this.ambientTracks(), this.context, this.sky);
     const current = this.ambientVoice;
     if (current && options.some((t) => t.id === current.track.id)) return;
     if (current) this.fadeAmbient(current);
@@ -326,8 +336,9 @@ const isMusicContext = (x: string): x is MusicContext => (MUSIC_CONTEXTS as read
 export const music = new MusicPlayer();
 
 /** Keep the music in step with the game. Call once, near the top of the app. */
-export function useMusic(context: MusicContext, soundtrack?: Soundtrack | null) {
+export function useMusic(context: MusicContext, soundtrack?: Soundtrack | null, sky?: { weather?: Weather | null; night: boolean }) {
   useEffect(() => { music.start(); }, []);
+  useEffect(() => { music.setSky(sky ?? { night: false }); }, [sky?.weather, sky?.night]);
   useEffect(() => { music.setContext(context); }, [context]);
   useEffect(() => { music.setPicks(soundtrack); }, [soundtrack]);
 }

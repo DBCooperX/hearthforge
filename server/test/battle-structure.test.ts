@@ -20,7 +20,10 @@ describe('battle structure', () => {
     const story = g.s.log.find((l) => l.text === 'The tavern before the fight.')!;
     expect(c.logFrom).toBe(story.id + 1);
     expect(c.roundFrom).toEqual([c.logFrom]);
-    expect(g.s.log.find((l) => l.id === c.logFrom)?.text).toMatch(/Combat!/);
+    // The fight opens with the weather and the light on the field, if any, then the initiative.
+    const opening = g.s.log.filter((l) => l.id >= c.logFrom!).slice(0, 3).map((l) => l.text);
+    expect(opening.find((x) => /Combat!/.test(x))).toBeDefined();
+    expect(opening.slice(0, opening.findIndex((x) => /Combat!/.test(x))).every((x) => /battlefield/.test(x))).toBe(true);
     // Play turns until the second round begins: its first log entry is remembered.
     for (let i = 0; i < 40 && g.s.combat && g.s.combat.round < 2; i++) {
       const cur = g.s.combat.order[g.s.combat.turnIndex];

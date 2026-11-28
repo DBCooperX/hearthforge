@@ -4,6 +4,7 @@
 // off (and what happens to the campaign afterwards) lives in room.ts.
 import { formatTime, timeOfDay } from '../../../shared/hex';
 import { tagged } from '../../../shared/i18n';
+import { WEATHER_TEXT } from '../../../shared/weather';
 import type { TestAction, TestMonster } from '../../../shared/types';
 import { MONSTERS, crValue, type MonsterDef } from '../data/monsters';
 import { findMonsters, resolveMonster } from '../data/monsterSearch';
@@ -126,6 +127,13 @@ export function playtest(game: Game, a: TestAction): { hint?: string } | void {
       if (minutes <= 0) return;
       game.advanceTime(Math.min(minutes, 30 * 1440));
       game.log('system', t`Time moves on: ${formatTime(game.world.minutes, game.lang)} (${game.n(timeOfDay(game.world.minutes))}).`);
+      return;
+    }
+    case 'weather': {
+      idle();
+      const kind = String(a.kind ?? '');
+      const r = game.setWeather(kind, Number(a.hours) || undefined);
+      game.log('system', kind === 'natural' ? t`The weather goes its own way again: ${game.n(WEATHER_TEXT[r.weather])}.` : t`The weather turns: ${game.n(WEATHER_TEXT[r.weather])}.`);
       return;
     }
     case 'rest': {

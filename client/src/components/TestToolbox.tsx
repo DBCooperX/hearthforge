@@ -9,6 +9,8 @@ import { useT } from '../i18n';
 import type { Connection } from '../net';
 import { Hint } from '../ui/Hint';
 import { TabBar, Window } from '../ui/Window';
+import { WEATHERS } from '../../../shared/weather';
+import { weatherLabel } from './Sky';
 
 const TABS = { fight: 'Fight', heroes: 'Heroes', world: 'World', scene: 'Scene' } as const;
 type Tab = keyof typeof TABS;
@@ -265,6 +267,14 @@ function WorldTab({ state, idle, act }: { state: GameState; idle: boolean; act: 
           ))}
           <span className="muted small">{t('Jump to:')}</span>
           {HOURS.map(([label, h]) => <button key={label} type="button" className={hour === h ? 'on' : ''} onClick={() => act({ op: 'time', hour: h })}>{t(label)}</button>)}
+        </div>
+      </fieldset>
+      <fieldset disabled={!idle}>
+        <legend>{t('Weather')}</legend>
+        <div className="test-row">
+          {WEATHERS.map((w) => <button key={w} type="button" className={state.world?.weather === w ? 'on' : ''} onClick={() => act({ op: 'weather', kind: w })}>{weatherLabel(w, t)}</button>)}
+          <button type="button" onClick={() => act({ op: 'weather', kind: 'natural' })}>{t('Natural weather')}</button>
+          <span className="muted small">{t('Holds for six hours, then the natural weather comes back.')}</span>
         </div>
       </fieldset>
       <fieldset disabled={!idle}>

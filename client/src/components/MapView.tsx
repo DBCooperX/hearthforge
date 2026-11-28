@@ -13,6 +13,7 @@ import { OddsBlock } from './Odds';
 import { heroSenses, partyOf } from '../game/util';
 import type { MoveListener } from '../net';
 import { PHONE_QUERY, usePhone } from '../ui/phone';
+import { Sky } from './Sky';
 
 interface Props {
   state: GameState;
@@ -217,6 +218,7 @@ export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTi
   ].filter(Boolean).join(' ');
   return (
     <div className="map" ref={host} onMouseMove={(e) => { const b = host.current?.getBoundingClientRect(); if (b) setCursor({ x: e.clientX - b.left, y: e.clientY - b.top }); }} onMouseLeave={() => setCursor(null)}>
+      <Sky weather={state.map.weather} />
       {moveTip && cursor && !token && <div className="move-tip" style={{ left: cursor.x + 18, top: cursor.y + 14 }} aria-live="polite">{moveTip}</div>}
       <div className="token-statuses" ref={layer}>
         {turn && (
