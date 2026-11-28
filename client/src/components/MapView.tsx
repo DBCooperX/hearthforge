@@ -317,7 +317,7 @@ function StatusIcon({ status }: { status: TokenStatus }) {
   return (
     <Hint title={status.name} text={<>{status.text}{status.ends && <em>{status.ends}</em>}</>}>
       <span className={`status-icon ${status.tone}`} aria-label={status.name}>
-        <Glyph keys={status.glyph} emoji={status.emoji} />
+        <Glyph keys={status.glyph} />
         {status.badge ? <b title={t('Turns left')}>{status.badge}</b> : null}
       </span>
     </Hint>

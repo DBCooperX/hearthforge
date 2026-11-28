@@ -8,7 +8,7 @@ import { CLASS_FEATURES, OPTIONS, optionLine, featureLine, CLASS_IDS } from './c
 import { EFFECT_LINES, FEATS, SPECIES, STYLES, effectLine } from './rules';
 import { SKILLS } from './content';
 
-export type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'species' | 'background' | 'kit' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui';
+export type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'species' | 'background' | 'kit' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui' | 'trophy' | 'choice' | 'terrain' | 'weather' | 'spot';
 
 type Table = Record<string, string>;
 
@@ -257,11 +257,40 @@ const SHOP: Table = {
 
 /** The rest of the interface: rests, gold, level up, inspiration and the marks of a fight. */
 const UI: Table = {
-  short_rest: 'campfire', long_rest: 'moon', gold: 'two-coins', level_up: 'upgrade', inspiration: 'sparkles',
+  short_rest: 'campfire', long_rest: 'moon', gold: 'two-coins', level_up: 'upgrade', inspiration: 'sparkles', flag: 'flying-flag', lock: 'padlock', crown: 'crown', bolt: 'lightning-helix', star: 'star-medal', haggle: 'conversation', hero: 'shield', npc: 'human-face', monster: 'orc-head', sparks: 'sparkles', party: 'three-friends', rules: 'gears', story: 'open-book', quill: 'quill-ink',
   ambush: 'plain-dagger', dice: 'dice-six-faces-six', edit: 'quill-ink', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
 };
 
-const TABLES: Record<GlyphKind, Table> = { ability: ABILITY, class: CLASS, species: SPECIES_ICONS, background: BACKGROUND, kit: KIT, school: SCHOOL, skill: SKILL, feat: FEAT, feature: FEATURE, spell: SPELL, condition: CONDITION, action: ACTION, place: PLACE, shop: SHOP, ui: UI };
+/** Trophies of the journal. */
+const TROPHY: Table = {
+  first_blood: 'crossed-swords', battle_hardened: 'shield', giant_slayer: 'crown', seasoned: 'star-medal', rising_heroes: 'sparkles',
+  masters_of_the_craft: 'star-swirl', peak_of_power: 'meteor-impact', wanderer: 'compass', pathfinder: 'map-pin', oath_kept: 'scroll-unfurled',
+  trusted_fixer: 'book-cover', deep_pockets: 'money-stack', regular: 'shopping-cart', silver_tongue: 'tongue', friend_of_the_people: 'shaking-hands',
+  notorious: 'death-skull', ear_to_the_ground: 'ear', second_thoughts: 'return-arrow', long_road: 'sunrise', down_not_out: 'candle-light',
+};
+
+/** The cards of the adventure setup: how the story begins, its style, content rating, characters, challenge, language. */
+const CHOICE: Table = {
+  arrival: 'compass', shipwreck: 'shipwreck', caravan: 'horse-head', prison: 'manacles', festival: 'jester-hat', letter: 'envelope',
+  heroic: 'shield', grim: 'candle-light', comedic: 'drama-masks', cozy: 'cooking-pot', mysterious: 'magnifying-glass',
+  family: 'daisy', teen: 'crossed-swords', mature: 'bleeding-wound', subtle: 'dove', pronounced: 'drama-masks', bold: 'jester-hat',
+  random: 'dice-six-faces-six', classic: 'flame', surprise: 'sparkles', custom: 'quill-ink', language: 'conversation', campaign: 'spell-book',
+  rules_0: 'candle-light', rules_1: 'oak-leaf', rules_2: 'scales', rules_3: 'plain-dagger', rules_4: 'death-skull',
+};
+
+const TERRAIN_ICONS: Table = { f: 'pine-tree', h: 'hills', s: 'swamp', m: 'mountains' };
+
+const WEATHER: Table = { clear: 'sun', night: 'moon', clouds: 'cloud', rain: 'raining', storm: 'lightning-storm', fog: 'fog', snow: 'snowflake-2', wind: 'wind-slap' };
+
+/** The spots of a zone map: a fountain on the square, a mill, a well. */
+const SPOT: Table = {
+  square: 'fountain', house: 'house', tavern: 'beer-stein', shop: 'shop', smithy: 'anvil', temple: 'greek-temple', shrine: 'candle-light',
+  mill: 'windmill', well: 'well', gate: 'door', tower: 'watchtower', bridge: 'stone-bridge', jetty: 'anchor', water: 'wave-crest',
+  reeds: 'reed', field: 'sprout', woods: 'oak', grave: 'tombstone', cave: 'cave-entrance', room: 'candle-light', camp: 'camping-tent',
+  ruin: 'ancient-ruins', spot: 'map-pin',
+};
+
+const TABLES: Record<GlyphKind, Table> = { ability: ABILITY, class: CLASS, species: SPECIES_ICONS, background: BACKGROUND, kit: KIT, school: SCHOOL, skill: SKILL, feat: FEAT, feature: FEATURE, spell: SPELL, condition: CONDITION, action: ACTION, place: PLACE, shop: SHOP, ui: UI, trophy: TROPHY, choice: CHOICE, terrain: TERRAIN_ICONS, weather: WEATHER, spot: SPOT };
 
 /** Slot key ("spell:fire_bolt") to the name of its icon ("fire-ray"). */
 export const GLYPH_ICON_NAMES: Record<string, string> = Object.fromEntries(

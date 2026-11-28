@@ -11,6 +11,23 @@ const ENCLOSED = 40;
 
 type RGB = [number, number, number];
 
+/**
+ * How much of the key colour's cast a pixel has: red and blue together above green for magenta, green above red and
+ * blue for green. The painted backdrop is never one exact colour (image models add a vignette, a gradient, noise), so
+ * background is told by this cast as well as by the distance to the median colour of the border.
+ */
+function cast(d: Uint8ClampedArray, i: number, key: RGB): number {
+  const high = [0, 1, 2].filter((c) => key[c] >= 128), low = [0, 1, 2].filter((c) => key[c] < 128);
+  if (!high.length || !low.length) return 0;
+  const hs = high.map((c) => d[i + c]);
+  // The cast must sit on all the high channels alike: pink and orange have it on one only.
+  if (Math.max(...hs) - Math.min(...hs) > 90 || Math.min(...hs) < 110) return 0;
+  return Math.min(...hs) - Math.max(...low.map((c) => d[i + c]));
+}
+
+/** The cast of the key colour itself. */
+const castOf = (key: RGB) => cast(new Uint8ClampedArray([...key, 255]), 0, key);
+
 const dist = (d: Uint8ClampedArray, i: number, k: RGB) =>
   Math.hypot(d[i] - k[0], d[i + 1] - k[1], d[i + 2] - k[2]);
 
@@ -53,7 +70,9 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
     // 1. Flood the background in from the edges.
     const bg = new Uint8Array(w * h);
     const stack: number[] = [];
-    const seed = (p: number) => { if (!bg[p] && dist(d, p * 4, key) < HARD) { bg[p] = 1; stack.push(p); } };
+    const kc = castOf(key);
+    const looksKey = (p: number) => dist(d, p * 4, key) < HARD || (kc > 0 && cast(d, p * 4, key) > kc * 0.55);
+    const seed = (p: number) => { if (!bg[p] && looksKey(p)) { bg[p] = 1; stack.push(p); } };
     for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
     for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
     while (stack.length) {
@@ -65,7 +84,7 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
       if (y < h - 1) seed(p + w);
     }
     // 2. Enclosed holes of almost exactly the key colour.
-    for (let p = 0; p < w * h; p++) if (!bg[p] && dist(d, p * 4, key) < ENCLOSED) bg[p] = 1;
+    for (let p = 0; p < w * h; p++) if (!bg[p] && (dist(d, p * 4, key) < ENCLOSED || (kc > 0 && cast(d, p * 4, key) > kc * 0.85))) bg[p] = 1;
     for (let p = 0; p < w * h; p++) if (bg[p]) d[p * 4 + 3] = 0;
     // 3. The outline: pixels next to the background are part key colour. Soften them and take the key colour out.
     for (let p = 0; p < w * h; p++) {

@@ -4,7 +4,8 @@ import { GOOD_REASONS } from '../../../shared/odds';
 import { reasonText } from './Odds';
 import { npcBustUrl } from '../game/faces';
 import { skillBonus } from '../../../shared/skillTag';
-import { SkillGlyph } from '../ui/Glyph';
+import { PlaceGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
+import { ItemIcon } from '../ui/ItemIcon';
 import { signed as plusMinus } from './Guide';
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLASS_INFO, ITEMS } from '../../../shared/content';
@@ -15,7 +16,6 @@ import { artOfCharacter, heroPortraitUrl, onPortraitLoaded, paintedPortraitUrl }
 import { usePrefs } from '../ui/prefs';
 import type { CreatureType, Size } from '../../../shared/monsterLook';
 import { playerId, useTypingSignal, type Connection } from '../net';
-import { KIND_ICON } from './HexMap';
 import { useT, type Translate } from '../i18n';
 import { tr } from '../../../shared/i18n';
 import { parseOoc } from '../../../shared/ooc';
@@ -34,7 +34,7 @@ import { WEATHER_TEXT } from '../../../shared/weather';
 export interface Entity {
   name: string;
   kind: 'npc' | 'place' | 'item' | 'hero' | 'monster';
-  icon: string;
+  icon: ReactNode;
   image?: string;
   /** The painted portrait (/pictures/<id>) of a person; shown in the brass frame once it has loaded. */
   portraitId?: string | null;
@@ -54,18 +54,18 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
     const at = placeName(n.locationId);
     if (at) facts.push(`${t('Last seen')}: ${at}`);
     paintedPortraitUrl(n.portraitId, 104); // starts loading it now, so the card has it when hovered
-    out.push({ name: n.name, kind: 'npc', icon: '🧑', portraitId: n.portraitId, subtitle: n.role || t('Someone you have met'), description: n.description, facts: [...facts, ...n.notes] });
+    out.push({ name: n.name, kind: 'npc', icon: <UiGlyph id="npc" />, portraitId: n.portraitId, subtitle: n.role || t('Someone you have met'), description: n.description, facts: [...facts, ...n.notes] });
   }
   for (const l of w?.locations ?? []) {
     const d = hexDistance(w!.party, l);
     const facts = [d === 0 ? t('You are here') : t('{miles} miles to the {direction}', { miles: d * HEX_MILES, direction: t(direction(w!.party, l)) }), l.visited ? t('Visited') : t('Not yet visited')];
     if (l.dungeon) facts.push(l.dungeon.cleared >= l.dungeon.total ? t('Cleared') : t('{n} of {total} sections cleared', { n: l.dungeon.cleared, total: l.dungeon.total }));
     const parent = placeName(l.parentId);
-    out.push({ name: l.name, kind: 'place', icon: KIND_ICON[l.kind], subtitle: parent ? t('{kind} in {place}', { kind: t(l.kind), place: parent }) : t(l.kind), description: l.description, facts });
+    out.push({ name: l.name, kind: 'place', icon: <PlaceGlyph kind={l.kind} />, subtitle: parent ? t('{kind} in {place}', { kind: t(l.kind), place: parent }) : t(l.kind), description: l.description, facts });
   }
   for (const c of state.characters) {
     out.push({
-      name: c.name, kind: 'hero', icon: '🛡️', image: heroPortraitUrl(artOfCharacter(c, state.items)), subtitle: t('Level {level} {class}', { level: c.level, class: classLabel(c, t) }), description: t(CLASS_INFO[c.classId].blurb),
+      name: c.name, kind: 'hero', icon: <UiGlyph id="hero" />, image: heroPortraitUrl(artOfCharacter(c, state.items)), subtitle: t('Level {level} {class}', { level: c.level, class: classLabel(c, t) }), description: t(CLASS_INFO[c.classId].blurb),
       facts: [`${t('HP')} ${c.hp}/${c.maxHp} · ${t('AC')} ${c.ac}`, state.players.find((p) => p.id === c.ownerId)?.name ? t('Played by {name}', { name: state.players.find((p) => p.id === c.ownerId)!.name }) : ''].filter(Boolean),
     });
   }
@@ -85,7 +85,7 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
       if (m.senses?.darkvision) facts.push(t('Darkvision {n} ft', { n: m.senses.darkvision }));
       if (m.senses?.blindsight) facts.push(t('Blindsight {n} ft', { n: m.senses.blindsight }));
       if (m.light) facts.push(t('Carries a light'));
-      out.push({ name: m.name, kind: 'monster', icon: '👹', image: monsterUrl(m.look, monsterVariant(m.id)), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
+      out.push({ name: m.name, kind: 'monster', icon: <UiGlyph id="monster" />, image: monsterUrl(m.look, monsterVariant(m.id)), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
     }
   }
   // Story items first: where a name is shared, the DM's own creation is the one the story means.
@@ -98,10 +98,10 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
       st.foundAt ? t('Found on day {day} at {place}', { day: st.foundDay, place: st.foundAt }) : t('Found on day {day}', { day: st.foundDay }),
       ...st.notes.map((n) => n.text),
     ];
-    out.push({ name: i.name, kind: 'item', icon: i.icon, image: itemArtUrl(i), subtitle: `${t(st.category)}${st.quest ? ` · ${t('Quest item')}` : ''}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: i.description, facts });
+    out.push({ name: i.name, kind: 'item', icon: <ItemIcon def={i} />, image: itemArtUrl(i), subtitle: `${t(st.category)}${st.quest ? ` · ${t('Quest item')}` : ''}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: i.description, facts });
   }
   for (const i of Object.values(ITEMS)) {
-    out.push({ name: story(i.name), kind: 'item', icon: i.icon, image: itemArtUrl(i), subtitle: `${t(i.kind)}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: t(i.description), facts: [t('Worth {n} gp', { n: i.value })] });
+    out.push({ name: story(i.name), kind: 'item', icon: <ItemIcon def={i} />, image: itemArtUrl(i), subtitle: `${t(i.kind)}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: t(i.description), facts: [t('Worth {n} gp', { n: i.value })] });
   }
   return out;
 }
@@ -335,7 +335,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: 
     case 'levelup':
       return (
         <article className={`levelup ${animate ? 'enter' : ''}`}>
-          <header>⭐ {t('{name} reaches level {level}', { name: entry.levelUp?.name ?? '', level: entry.levelUp?.level ?? 0 })}</header>
+          <header><UiGlyph id="star" /> {t('{name} reaches level {level}', { name: entry.levelUp?.name ?? '', level: entry.levelUp?.level ?? 0 })}</header>
           <ul>{entry.levelUp?.gains.map((g, i) => <li key={i}>{g}</li>)}</ul>
         </article>
       );
@@ -574,7 +574,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
         className={asking ? 'composer ooc' : 'composer'}
         onSubmit={(e) => { e.preventDefault(); say(text, ooc); setText(''); setOoc(false); signal(''); }}
       >
-        <span className="quill" aria-hidden>✒</span>
+        <span className="quill" aria-hidden><UiGlyph id="quill" /></span>
         <input value={text} onChange={(e) => { setText(e.target.value); signal(e.target.value); }} maxLength={500} placeholder={asking ? t('Ask the Dungeon Master out of character…') : exploring ? t('What do you do? Say or try anything…') : t('Speak to the Dungeon Master…')} />
         <MicButton lang={lang} text={text} setText={(v) => { setText(v); signal(v); }} />
         <button type="button" className="ooc-toggle" aria-pressed={asking} disabled={!ooc && parseOoc(text) !== null} title={t('Out-of-character question: answered as a note, the story does not move on')} onClick={() => setOoc(!ooc)}>{t('Ask the DM')}</button>

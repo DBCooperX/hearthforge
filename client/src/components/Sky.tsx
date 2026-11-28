@@ -14,18 +14,9 @@ export function weatherLabel(w: Weather, t: Translate): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** A small sign for the weather; the clear sky shows the moon at night. */
-export function weatherEmoji(w: Weather, minutes?: number): string {
-  const night = minutes !== undefined && isNight(minutes);
-  switch (w) {
-    case 'clear': return night ? '🌙' : '☀️';
-    case 'clouds': return '☁️';
-    case 'rain': return '🌧️';
-    case 'storm': return '⛈️';
-    case 'fog': return '🌫️';
-    case 'snow': return '❄️';
-    case 'wind': return '💨';
-  }
+/** The icon key of a small sign for the weather; the clear sky shows the moon at night. */
+export function weatherKey(w: Weather, minutes?: number): string {
+  return w === 'clear' && minutes !== undefined && isNight(minutes) ? 'weather:night' : `weather:${w}`;
 }
 
 const hourOf = (minutes: number) => (((minutes % 1440) + 1440) % 1440) / 60;

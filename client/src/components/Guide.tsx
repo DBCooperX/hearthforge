@@ -9,7 +9,7 @@ import { fillFeat } from '../../../shared/recommend';
 import { ABILITY_KEYS, EFFECT_LINES, FEATS, GLOSSARY, SPELL_TIPS, loc, type Effect, type L, type Option, type Term } from '../../../shared/rules';
 import { abilityMod, type AbilityKey, type FeatId, type FeatPick } from '../../../shared/types';
 import { useLang, useT, type Translate } from '../i18n';
-import { AbilityGlyph, OptionGlyph, SkillGlyph } from '../ui/Glyph';
+import { AbilityGlyph, OptionGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
 
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 /** German dice notation uses W (Würfel) where English uses d. */
@@ -137,7 +137,7 @@ export function Effects({ effects }: { effects: Effect[] }) {
       <ul className="effects">
         {effects.map((e) => (
           <li key={e.name} className={`by-${e.by}`}>
-            <span className="by" title={e.by === 'engine' ? t('Rules: the game applies this automatically.') : t('Story: the Dungeon Master plays this out in the narration.')}>{e.by === 'engine' ? '⚙' : '📖'}</span>
+            <span className="by" title={e.by === 'engine' ? t('Rules: the game applies this automatically.') : t('Story: the Dungeon Master plays this out in the narration.')}><UiGlyph id={e.by === 'engine' ? 'rules' : 'story'} /></span>
             <span><b>{t(e.name)}.</b> <Rich text={loc(e.text, lang)} /></span>
           </li>
         ))}
@@ -206,7 +206,7 @@ export function SpellDetail({ id, sheet }: { id: string; sheet: Pick<Sheet, 'spe
 /** What an item is, for equipment explanations. */
 export function itemLine(id: string, qty: number, t: Translate): string {
   const def = ITEMS[id];
-  return `${def.icon} ${qty > 1 ? `${qty}× ` : ''}${t(def.name)}`;
+  return `${qty > 1 ? `${qty}× ` : ''}${t(def.name)}`;
 }
 
 // ------------------------------------------------------------- stat preview

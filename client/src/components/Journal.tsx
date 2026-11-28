@@ -1,13 +1,13 @@
 // The journal: a bound book of everything the party (and the Dungeon Master) remembers.
 // Six bookmarks, a list on the left page and the chosen entry written out on the right.
 import { ItemIcon } from '../ui/ItemIcon';
+import { PlaceGlyph, UiGlyph } from '../ui/Glyph';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HEX_MILES, direction, formatTime, hexDistance, type Hex } from '../../../shared/hex';
 import type { Disposition, GameState, ItemDef, Location, Mystery, Npc, Quest, QuestStatus } from '../../../shared/types';
 import { TROPHIES } from '../../../shared/achievements';
 import { TIER_PRICE, TIER_TEXT, type FactionView } from '../../../shared/reputation';
 import { useLang, useT } from '../i18n';
-import { KIND_ICON } from './HexMap';
 import { RichText } from './Story';
 import { Icon, type IconName } from '../ui/icons';
 import { JOURNAL_EMPTY, JOURNAL_TABS, QUEST_HEADS } from '../ui/labels';
@@ -93,16 +93,16 @@ export function Journal({ state, onClose, onShowMap }: Props) {
     const places = top.flatMap((l) => [l, ...w.locations.filter((x) => x.parentId === l.id)]).map((l): Entry => ({
       id: l.id, title: l.name, indent: !!l.parentId, faded: !l.visited,
       sub: l.visited ? t(l.kind) : `${t(l.kind)} · ${t('not yet visited')}`,
-      mark: <span className="place-mark">{KIND_ICON[l.kind]}</span>,
+      mark: <span className="place-mark"><PlaceGlyph kind={l.kind} /></span>,
     }));
     const standing = factions.map((f): Entry => ({
       id: f.id, title: f.name, sub: `${t(f.tier)} · ${f.standing > 0 ? '+' : ''}${f.standing}`, mark: <span className={`tier-pip ${f.tier}`} />,
     }));
     const earned = trophies.filter((x) => x.day !== null).length;
     const lore: Entry[] = [
-      { id: CHRONICLE, title: t('Chronicle of deeds'), sub: deeds.length ? t('{n} entries', { n: deeds.length }) : t('Still unwritten'), head: t('The story so far'), mark: <span className="place-mark">📜</span> },
-      { id: RUMOURS, title: t('Rumours'), sub: rumours.length ? t('{n} entries', { n: rumours.length }) : t('Nothing heard yet'), mark: <span className="place-mark">👂</span> },
-      { id: TROPHY_BOOK, title: t('Trophies'), sub: t('{n} of {total}', { n: earned, total: trophies.length }), mark: <span className="place-mark">🏆</span> },
+      { id: CHRONICLE, title: t('Chronicle of deeds'), sub: deeds.length ? t('{n} entries', { n: deeds.length }) : t('Still unwritten'), head: t('The story so far'), mark: <span className="place-mark"><UiGlyph id="trophy:oath_kept" /></span> },
+      { id: RUMOURS, title: t('Rumours'), sub: rumours.length ? t('{n} entries', { n: rumours.length }) : t('Nothing heard yet'), mark: <span className="place-mark"><UiGlyph id="trophy:ear_to_the_ground" /></span> },
+      { id: TROPHY_BOOK, title: t('Trophies'), sub: t('{n} of {total}', { n: earned, total: trophies.length }), mark: <span className="place-mark"><UiGlyph id="trophy:first_blood" /></span> },
       ...finds.map((i, n): Entry => ({ id: i.id, title: i.name, sub: `${t(i.story!.category)}${i.story!.quest ? ` · ${t('Quest item')}` : ''}`, head: n === 0 ? t('Clues and keepsakes') : undefined, mark: <span className="place-mark"><ItemIcon def={i} /></span> })),
     ];
     return { quests: questList, clues: clueList, people, places, standing, lore };
@@ -206,7 +206,7 @@ export function Journal({ state, onClose, onShowMap }: Props) {
     return (
       <article className="entry" key={l.id}>
         <header className="entry-head">
-          <span className="place-mark large">{KIND_ICON[l.kind]}</span>
+          <span className="place-mark large"><PlaceGlyph kind={l.kind} /></span>
           <div>
             <h2>{l.name}</h2>
             <p className="byline">{l.parentId ? t('{kind} in {place}', { kind: t(l.kind), place: placeName(l.parentId) }) : t(l.kind)}</p>
@@ -221,7 +221,7 @@ export function Journal({ state, onClose, onShowMap }: Props) {
         {inside.length > 0 && (
           <>
             <h3>{t('Places inside')}</h3>
-            <ul className="links">{inside.map((x) => <li key={x.id}><button type="button" className="inklink" onClick={() => { pick(x.id); sfx('click'); }}>{KIND_ICON[x.kind]} {x.name}</button></li>)}</ul>
+            <ul className="links">{inside.map((x) => <li key={x.id}><button type="button" className="inklink" onClick={() => { pick(x.id); sfx('click'); }}><PlaceGlyph kind={x.kind} /> {x.name}</button></li>)}</ul>
           </>
         )}
         {here.length > 0 && (
@@ -310,7 +310,7 @@ export function Journal({ state, onClose, onShowMap }: Props) {
           const got = v?.day != null;
           return (
             <li key={def.id} className={got ? 'got' : ''}>
-              <span className="trophy-icon">{def.icon}</span>
+              <span className="trophy-icon"><UiGlyph id={`trophy:${def.id}`} /></span>
               <span><b>{t(def.name)}</b><small>{t(def.text)}</small>
                 {got ? <small className="trophy-day">{t('Day')} {v!.day}</small> : def.need > 1 && <small className="trophy-day">{v?.have ?? 0} / {def.need}</small>}
               </span>
