@@ -14,6 +14,7 @@ import type { CampaignDigest } from '../campaign/library';
 
 import type { SecretState, TimelineEvent } from './timeline';
 import type { FactState } from './facts';
+import type { Handout } from '../../../shared/handouts';
 
 export interface LocationState extends Omit<Location, 'dungeon'> {
   /** The party knows this place exists and where it is. */
@@ -83,6 +84,8 @@ export interface MemoryState {
   secrets: SecretState[];
   /** Questions of the story with their settled answers and what people told the party. Missing in older saves. */
   facts: FactState[];
+  /** Letters, maps and posters the party holds. Missing in saves from before handouts. */
+  handouts: Handout[];
 }
 
 /** Where and how this table's story is set. Saved with the game; tables from before start options have none. */
@@ -375,6 +378,7 @@ export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { i
     timeline: [],
     secrets: [],
     facts: [],
+    handouts: [],
   };
   const lair = region.locations.find((l) => l.id === 'lair') ?? region.locations.find((l) => l.questId);
   const dist = lair ? `about ${hexDistance(home, lair) * HEX_MILES} miles ${direction(home, lair)}` : 'not far';

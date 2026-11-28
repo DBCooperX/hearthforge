@@ -10,6 +10,8 @@ import { MONSTERS, crValue, type MonsterDef } from '../data/monsters';
 import { findMonsters, resolveMonster } from '../data/monsterSearch';
 import type { GroupSpec } from '../data/world';
 import { GameError, type Game } from './engine';
+import { giveHandout } from './handouts';
+import { addRecap, plainRecap } from './recap';
 
 /** The most creatures a test fight holds, as in a story fight. */
 const MAX_CREATURES = 8;
@@ -59,7 +61,7 @@ export function groupsFor(game: Game, a: Extract<TestAction, { op: 'fight' }>): 
  * Play one toolbox action. Returns the text of a hidden hint for the Dungeon Master when the host
  * asked for a scene; the room hands that on. Throws a GameError the host sees as a message.
  */
-export function playtest(game: Game, a: TestAction): { hint?: string } | void {
+export function playtest(game: Game, a: TestAction, playerId = ''): { hint?: string } | void {
   const t = tagged(game.lang);
   const s = game.s;
   const idle = () => {
@@ -134,6 +136,24 @@ export function playtest(game: Game, a: TestAction): { hint?: string } | void {
       const kind = String(a.kind ?? '');
       const r = game.setWeather(kind, Number(a.hours) || undefined);
       game.log('system', kind === 'natural' ? t`The weather goes its own way again: ${game.n(WEATHER_TEXT[r.weather])}.` : t`The weather turns: ${game.n(WEATHER_TEXT[r.weather])}.`);
+      return;
+    }
+    case 'handout': {
+      idle();
+      const samples: Record<string, { kind: string; title: string; text: string; from: string; extra: string }> = {
+        letter: { kind: 'letter', title: t`Letter from the reeve`, text: t`Dear friends,\n\nthe mill has stood silent for three nights now, and the toll guards I sent there do not answer. Come to my house before the market bell, and bring your swords. I will make it worth your while.\n\nWith thanks in advance,`, from: t`Reeve Halvard`, extra: t`The wandering heroes` },
+        map: { kind: 'map', title: t`Smugglers' map`, text: t`A hand-drawn sketch of the river valley with the smugglers' way marked in red.`, from: '', extra: t`mill, old bridge, ruin, cave` },
+        poster: { kind: 'poster', title: t`Old Garn`, text: t`for robbing the toll road and for the theft of the reeve's strongbox. Last seen near the old bridge. Do not approach alone.`, from: t`By order of the reeve`, extra: t`100 gold` },
+        note: { kind: 'note', title: t`Torn page`, text: t`Third night. The lights in the cellar are back, and the dog will not go down. If anything happens to me, the key is under the third stone.`, from: '', extra: '' },
+      };
+      const sample = samples[String(a.kind ?? '')];
+      if (!sample) throw new GameError(t`Unknown handout`);
+      giveHandout(game, sample);
+      return;
+    }
+    case 'recap': {
+      idle();
+      addRecap(game, playerId, plainRecap(game) || t`The story has only just begun.`);
       return;
     }
     case 'rest': {

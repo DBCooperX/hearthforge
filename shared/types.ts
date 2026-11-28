@@ -11,6 +11,7 @@ import type { ShopView } from './trade';
 import type { DmStyle } from './style';
 import type { LightKindId, LightLevel, LightSource, Senses } from './light';
 import type { Weather } from './weather';
+import type { Handout } from './handouts';
 import type { CombatOdds, OddsReason } from './odds';
 import type { FactionView, RumourView } from './reputation';
 import type { ZoneView } from './zone';
@@ -554,7 +555,7 @@ export interface ReactionPrompt {
 }
 
 /** 'ask' is an out-of-character question to the DM, 'note' the DM's plain answer to it. */
-export type LogKind = 'dm' | 'system' | 'roll' | 'chat' | 'levelup' | 'ask' | 'note';
+export type LogKind = 'dm' | 'system' | 'roll' | 'chat' | 'levelup' | 'ask' | 'note' | 'recap';
 
 export const MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'wonder', 'somber', 'triumph'] as const;
 export type Mood = (typeof MOODS)[number];
@@ -629,7 +630,7 @@ export interface LevelUpInfo {
 }
 
 /** What a story event is about. The story log shows these as framed cards with an icon instead of a small grey line. */
-export const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush'] as const;
+export const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush', 'handout'] as const;
 export type StoryEventType = (typeof STORY_EVENTS)[number];
 export interface StoryEvent {
   type: StoryEventType;
@@ -637,6 +638,8 @@ export interface StoryEvent {
   itemId?: string;
   /** For 'gold': positive when the party gains gold, negative when it pays. */
   amount?: number;
+  /** For 'handout': the handout the card opens. */
+  handoutId?: string;
 }
 
 export interface LogEntry {
@@ -653,6 +656,8 @@ export interface LogEntry {
   battle?: 'key' | 'note';
   /** Set on the first line of a spell or a breath that covers ground, so the map can flash the shape. */
   area?: AreaFx;
+  /** Set on a recap ("Previously on…"): the player it was written for. Only their narrator reads it aloud. */
+  forPlayer?: string;
 }
 
 /** The ground a spell or a breath covers, in battle-map squares (centres) and feet. */
@@ -868,6 +873,8 @@ export interface MemoryView {
   deeds: Deed[];
   /** The open questions of the story, with the clues the party has found. */
   mysteries: Mystery[];
+  /** Letters, maps and posters the party holds, oldest first. Missing from older servers. */
+  handouts?: Handout[];
 }
 
 export interface GameState {
@@ -980,6 +987,10 @@ export type TestAction =
   | { op: 'time'; minutes?: number; hour?: number }
   /** Set the weather for some hours, or "natural" to let it go its own way again. */
   | { op: 'weather'; kind: string; hours?: number }
+  /** Hand the party a sample letter, map, poster or note. */
+  | { op: 'handout'; kind: string }
+  /** Show the "Previously on…" recap now, as a player returning after hours away would get it. */
+  | { op: 'recap' }
   | { op: 'rest'; kind: 'short' | 'long' }
   /** Tell the Dungeon Master what happens next. The hint never appears in the story. */
   | { op: 'scene'; text: string }
