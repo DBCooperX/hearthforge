@@ -16,6 +16,7 @@ import { TurnCallout } from './components/TurnCallout';
 import { CheckRoll } from './components/CheckRoll';
 import { BattleReady } from './components/BattleReady';
 import { PartyPanel } from './components/PartyPanel';
+import { PartyOverview } from './components/PartyOverview';
 import { EntityProvider, StoryFeed } from './components/Story';
 import { LevelUp } from './components/LevelUp';
 import { Journal } from './components/Journal';
@@ -49,7 +50,7 @@ import { ConfirmHost, ask } from './ui/Confirm';
 import { GameMenu, MenuButton, canFullscreen, useEscMenu, useFullscreen, type MenuEntry } from './ui/GameMenu';
 import { AdventureWindow } from './components/StyleSetup';
 
-type Overlay = 'test' | 'trade' | 'inventory' | 'sheet' | 'map' | 'journal' | 'levelup' | 'table' | 'menu' | 'settings' | 'adventure' | null;
+type Overlay = 'test' | 'trade' | 'inventory' | 'party' | 'sheet' | 'map' | 'journal' | 'levelup' | 'table' | 'menu' | 'settings' | 'adventure' | null;
 /** Windows opened from the game menu: Esc and their close button lead back to it. */
 const FROM_MENU = new Set<Overlay>(['settings', 'adventure']);
 /** The menu on the list of tables and in the table room, before the adventure. */
@@ -58,6 +59,7 @@ type Front = 'menu' | 'settings' | null;
 const NAV: { id: keyof typeof NAV_LABELS; key: string; icon: IconName }[] = [
   { id: 'sheet', key: 'C', icon: 'character' },
   { id: 'inventory', key: 'I', icon: 'inventory' },
+  { id: 'party', key: 'P', icon: 'people' },
   { id: 'journal', key: 'J', icon: 'journal' },
   { id: 'map', key: 'M', icon: 'map' },
 ];
@@ -289,7 +291,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') { if (e.key === 'Escape') el.blur(); return; }
       if (!state || state.phase === 'lobby' || innkeeper || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      const toggles: Record<string, Overlay> = { i: 'inventory', c: 'sheet', m: 'map', j: 'journal' };
+      const toggles: Record<string, Overlay> = { i: 'inventory', c: 'sheet', p: 'party', m: 'map', j: 'journal' };
       if (k === 't' && state.shops.length) { setOverlay((o) => (o === 'trade' ? null : 'trade')); e.preventDefault(); return; }
       if (toggles[k] && !(k === 'm' && combat)) { setOverlay((o) => (o === toggles[k] ? null : toggles[k])); e.preventDefault(); return; }
       if (k === 'escape') {
@@ -490,6 +492,8 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
         {overlay === 'sheet' && focus && <CharacterSheet state={state} character={focus} onSelect={setSelectedId} onClose={() => setOverlay(null)} mine={focus.ownerId === playerId} onLevelUp={() => setOverlay('levelup')}
           onCast={focus.ownerId === playerId ? (abilityId, targetId, level) => send({ t: 'ability', characterId: focus.id, abilityId, ...(targetId ? { targetId } : {}), ...(level ? { level } : {}) }) : undefined} />}
         {overlay === 'levelup' && focus && focus.ownerId === playerId && focus.pending.length > 0 && <LevelUp key={focus.pending[0].id} character={focus} items={state.items} conn={conn} onClose={() => setOverlay(null)} />}
+        {overlay === 'party' && <PartyOverview state={state} activeId={activeId} onClose={() => setOverlay(null)}
+          onSheet={(c) => { setSelectedId(c.id); setOverlay('sheet'); }} onCompanion={(c) => { setGearOf(c.id); setOverlay('inventory'); }} />}
         {overlay === 'journal' && <Journal state={state} onClose={() => setOverlay(null)} onShowMap={combat ? undefined : (hex) => { setTravelTarget(sameHex(hex, state.world!.party) ? null : hex); setOverlay('map'); }} />}
         {overlay === 'menu' && (
           <GameMenu title={state.table.title} onClose={() => setOverlay(null)} groups={[
