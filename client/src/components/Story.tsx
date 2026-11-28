@@ -295,7 +295,7 @@ function Paragraph({ text }: { text: string }) {
 
 // ----------------------------------------------------------------- feed
 
-function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: GameState['items']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
+function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts }: { items: GameState['items']; handouts?: GameState['memory']['handouts']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
   const t = useT();
   const { storyPortraits } = usePrefs();
   switch (entry.kind) {
@@ -307,6 +307,15 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: 
           )}
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene?.where && <SceneStage scene={entry.scene} />}
+          {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+        </article>
+      );
+    case 'recap':
+      return (
+        <article className={`recap ${animate ? 'enter' : ''}`}>
+          <header>{entry.scene?.title ?? t('Previously on…')}</header>
+          <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
           {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
         </article>
@@ -340,7 +349,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: 
         </article>
       );
     default:
-      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} />;
+      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} handouts={handouts} />;
       return <p className="line system"><RichText text={entry.text} /></p>;
   }
 }
@@ -544,7 +553,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
           <Fragment key={l.id}>
             {roundAt.has(l.id) && <div className="round-divider" role="separator"><span>{t('Round {n}', { n: roundAt.get(l.id)! })}</span></div>}
             {l.id === dividerAt && <div className="after-battle" role="separator"><span>{t('After the battle')}</span></div>}
-            <Entry items={state.items} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
+            <Entry items={state.items} handouts={state.memory.handouts} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
           </Fragment>
         ))}
         {state.dmBusy && <p className="line typing">{state.phase === 'combat' ? t('The Dungeon Master is thinking…') : t('The Dungeon Master is writing…')}</p>}

@@ -2,7 +2,7 @@
 // whether a picture may be painted, and the scene card written in the same reply gets it. Who is in the picture is
 // described from the fixed facts the game keeps (a hero's species, class and looks; a person's appearance), so the
 // heroes look the same from one picture to the next even before earlier pictures are passed along.
-import { FIGURE_STYLE, PICTURE_GATES, PICTURE_MOMENTS, figureBackdrop, type FigureKey, type PictureAskOutcome, type PictureMoment } from '../../../shared/illustrations';
+import { DM_PICTURE_MOMENTS, FIGURE_STYLE, PICTURE_GATES, figureBackdrop, type FigureKey, type PictureAskOutcome, type PictureMoment } from '../../../shared/illustrations';
 import { createHash } from 'node:crypto';
 import { lookKey, type MonsterLook } from '../../../shared/monsterLook';
 import { MONSTERS, type MonsterDef } from '../data/monsters';
@@ -82,7 +82,7 @@ export function castOf(game: Game, names: string[]): string[] {
  */
 export function askPicture(game: Game, raw: { moment?: unknown; picture?: unknown; who?: unknown }): Record<string, unknown> {
   const moment = clean(raw.moment, 20).toLowerCase() as PictureMoment;
-  if (!PICTURE_MOMENTS.includes(moment)) throw new Error(`moment must be one of: ${PICTURE_MOMENTS.join(', ')}`);
+  if (!DM_PICTURE_MOMENTS.includes(moment)) throw new Error(`moment must be one of: ${DM_PICTURE_MOMENTS.join(', ')}`);
   const picture = clean(raw.picture, 700);
   if (picture.length < 20) throw new Error('Describe the picture in one to three sentences.');
   if (game.s.phase === 'lobby') return { painted: false, reason: 'The adventure has not begun.' };
@@ -110,7 +110,7 @@ export function askPicture(game: Game, raw: { moment?: unknown; picture?: unknow
 export function pictureState(game: Game): string | null {
   const hooks = game.pictures;
   if (!hooks) return null;
-  const allowed = PICTURE_MOMENTS.filter((m) => !hooks.gate(m) && (m !== 'place' || game.newPlace));
+  const allowed = DM_PICTURE_MOMENTS.filter((m) => !hooks.gate(m) && (m !== 'place' || game.newPlace));
   const gate = hooks.gate('boss');
   if (gate === 'off' || gate === 'no_key') return null;
   if (!allowed.length) return 'Illustrations: none available right now.';

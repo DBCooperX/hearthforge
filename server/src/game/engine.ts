@@ -99,7 +99,7 @@ import { logEvent } from './timeline';
 import { toldBy } from './facts';
 import { campMood, soundtrackNow, type SoundHooks } from './sounds';
 import { companionFigureSubject, heroFigureSubject, monsterFigureSubject, npcFigureSubject, npcPortraitKey, placeAsk, type PictureAsk, type PictureHooks } from './pictures';
-import { PICTURE_MOMENTS } from '../../../shared/illustrations';
+import { DM_PICTURE_MOMENTS } from '../../../shared/illustrations';
 import { COMPANION_TEMPLATES, COMPANION_TEMPLATE_IDS, companionTemplate, parseStance } from '../../../shared/companions';
 import { currentZone, enterPlace, enterSpot, followHeader, zoneRoot } from './zone';
 import { addRumour, attitude, changeStanding, checkTrophies, factionViews, guildFactor, hearRumour, makeFactions, rumourViews, shiftStanding, trophyViews, type FactionState } from './reputation';
@@ -250,6 +250,8 @@ export interface InternalState {
   logSeq: number;
   uidSeq: number;
   players: PlayerInfo[];
+  /** When each player last left the table, in epoch milliseconds, until they sit down again. Drives the recap. Missing in older saves. */
+  away?: Record<string, number>;
   world: WorldState | null;
   memory: MemoryState;
   /** Destination of a journey in progress. */
@@ -395,7 +397,7 @@ const DIRS: Pt[] = [
 const MAX_LOG = 400;
 /** How far the Dungeon Master may move the party by story alone; longer journeys go over the map. */
 const STORY_TRAVEL_HEXES = 4;
-const emptyMemory = (): MemoryState => ({ npcs: [], quests: [], deeds: [], journal: [], chronicle: '', rumours: [], mysteries: [], timeline: [], secrets: [], facts: [] });
+const emptyMemory = (): MemoryState => ({ npcs: [], quests: [], deeds: [], journal: [], chronicle: '', rumours: [], mysteries: [], timeline: [], secrets: [], facts: [], handouts: [] });
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32);
 
 export class Game {
@@ -439,6 +441,7 @@ export class Game {
     this.s.memory.timeline ??= []; // saves from before the timeline
     this.s.memory.secrets ??= [];
     this.s.memory.facts ??= []; // saves from before settled facts
+    this.s.memory.handouts ??= []; // saves from before handouts
     this.s.achievements ??= [];
     this.s.stats = { ...emptyStats(), ...this.s.stats };
     this.s.factions ??= this.s.world ? makeFactions(this.s.setting?.seed ?? 'HEARTH', this.lang, !this.s.setting || this.s.setting.region === 'classic') : [];
@@ -580,7 +583,7 @@ export class Game {
   /** The ground a spell covers, waiting for the first roll line of its casting to carry it to the map. */
   private nextArea: AreaFx | null = null;
 
-  log(kind: LogKind, text: string, extra: Partial<Pick<LogEntry, 'speaker' | 'scene' | 'roll' | 'levelUp' | 'battle' | 'event' | 'area'>> = {}) {
+  log(kind: LogKind, text: string, extra: Partial<Pick<LogEntry, 'speaker' | 'scene' | 'roll' | 'levelUp' | 'battle' | 'event' | 'area' | 'forPlayer'>> = {}) {
     if (this.nextArea && kind === 'roll') { extra = { ...extra, area: this.nextArea }; this.nextArea = null; }
     this.s.log.push({ id: ++this.s.logSeq, kind, text, ...extra });
     if (this.s.log.length > MAX_LOG) this.s.log.splice(0, this.s.log.length - MAX_LOG);
@@ -5991,7 +5994,7 @@ export class Game {
       if (ask) { this.newPlace = null; this.pictures.note?.('place', 'made_by_server'); }
       else if (this.s.phase !== 'lobby') {
         // Say why nothing was painted, so the Innkeeper can see it: a limit, or the Dungeon Master simply did not ask.
-        const open = PICTURE_MOMENTS.some((m) => !this.pictures!.gate(m));
+        const open = DM_PICTURE_MOMENTS.some((m) => !this.pictures!.gate(m));
         this.pictures.note?.('none', open ? 'dm_skipped' : (this.pictures.gate('boss') ?? 'moment'));
       }
     }
@@ -6867,6 +6870,7 @@ export class Game {
         quests: s.memory.quests.map(({ rewardXp: _x, rewardGold: _g, ...q }) => q),
         deeds: s.memory.deeds,
         mysteries: s.memory.mysteries,
+        handouts: s.memory.handouts,
       },
       scene: w && s.phase !== 'lobby' ? this.sceneView() : null,
       travelling: !!s.travel,

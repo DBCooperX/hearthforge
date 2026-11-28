@@ -26,6 +26,8 @@ import { readCampaign } from '../campaign/digest';
 import type { Book } from '../campaign/read';
 import type { CampaignDigest } from '../campaign/library';
 import { askPicture, pictureState, placePictureHint } from '../game/pictures';
+import { giveHandout } from '../game/handouts';
+import { recapDigest } from '../game/recap';
 import { findSound, moodSound, orderSound, playSound, soundState } from '../game/sounds';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
@@ -296,6 +298,14 @@ const STORY_TOOLS: Tool[] = [
     who: str('The heroes and people in the picture by name, comma separated, so the server draws them as they look. Empty string for the whole party.'),
   }),
   // Loose, like every tool added since the grammar limit: plain strings that the server checks.
+  // Loose, like every tool added since the grammar limit: plain strings that the server checks.
+  looseTool('handout', 'Give the party a paper to read: a letter, hand-drawn map, wanted poster or scrap. The players get a card that opens it as a prop, and it stays in their journal. Rarely, for a paper that matters, at most once per reply. text is exactly what they read, so put in nothing secret; do not repeat it in your scene, just narrate that they get it.', {
+    kind: str('"letter", "map", "poster" or "note".'),
+    title: str('Short heading, for example "Letter from the reeve" or "Wanted: Old Garn".'),
+    text: str('What it says, in the table language, at most 120 words, as written (a letter in the writer\'s voice). A map: one or two sentences on what it shows.'),
+    from: str('Who wrote or signed it, or put the poster up. Empty if nobody.'),
+    extra: str('Map: places drawn on it, comma separated. Poster: the reward line. Letter: who it is for. Else empty.'),
+  }),
   looseTool('sound', 'The sound library. do "find": look for sounds by words; returns up to five with id, title and what they sound like. do "play": put one on for everyone at the table (music and ambient hold until the party moves on to another kind of scene; an effect plays once). do "order": have a new one made when nothing fits a moment that deserves its own; it costs real money, so only for a scene that will last or come back. Music takes about a minute and takes over by itself; the closest match named in id plays meanwhile. A new effect is only kept for next time. do "mood": the music follows the story. words is "tension" (danger is near), "mystery" (something strange or wondrous), "grief" (loss, a farewell), "reveal" (one short sting for a big reveal) or "clear" (the mood has passed). Night and camp fires are handled by the server. Use it sparingly, for moments that matter; it holds for a few hours or until the party moves on.', {
     do: str('"find", "play", "order" or "mood".'),
     kind: str('"music", "ambient" (a loop under the music: a crowd, rain, a cave) or "effect" (a short sound, played once). Not needed for play.'),
@@ -538,6 +548,8 @@ export class ClaudeDM implements DungeonMaster {
             return campaignTool(game, i);
           case 'illustrate':
             return askPicture(game, i);
+          case 'handout':
+            return giveHandout(game, { kind: i.kind, title: i.title, text: i.text, from: i.from, extra: i.extra });
           case 'sound': {
             const what = String(i.do ?? '').trim().toLowerCase();
             if (what === 'find') return findSound(game, { kind: i.kind, words: i.words });
@@ -694,6 +706,33 @@ export class ClaudeDM implements DungeonMaster {
     } catch (err) {
       this.report(err);
       return game.lang === 'de' ? 'Der Spielleiter kann gerade nicht antworten. Versuch es gleich noch einmal.' : 'The Dungeon Master cannot answer right now. Try again in a moment.';
+    }
+  }
+
+  /**
+   * The "Previously on…" recap for a player who sits down again after hours away. One short call on the cheapest model,
+   * written from the table's own notes; nothing in the story changes.
+   */
+  async recap(game: Game, forPlayer: string): Promise<string | null> {
+    const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address the party as "ihr")' : 'English';
+    const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className})`).join(', ');
+    const prompt = `A player named ${forPlayer} sits down again at an ongoing Dungeons & Dragons table after hours away. Write the "Previously on…" recap that the narrator reads aloud to them, from these notes.
+
+Heroes: ${heroes || 'none yet'}.
+${recapDigest(game)}
+
+- Write in ${lang}, in a warm storyteller's voice, like the start of a television episode: "Previously…" is already the card's title, so begin straight with what happened.
+- Three to five sentences, one short paragraph, 90 words at most. The most important turns of the story first, then where the party stands and what is open now.
+- Only what the notes say. Invent nothing, name no secrets the notes do not show, say nothing about what happens next.
+- Plain text. No markdown, no heading, no list, no emoji, no quotation marks around the whole thing.`;
+    try {
+      const call = this.converse(game, 'recap', 'background', prompt, [], async () => null, 'You are the narrator of a Dungeons & Dragons game. You answer with exactly the text you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 30_000).unref?.())]);
+      const text = (out?.text ?? '').replace(/\*\*|^#+\s*/gm, '').trim();
+      return text.length >= 20 ? text.slice(0, 900) : null;
+    } catch (err) {
+      this.report(err);
+      return null;
     }
   }
 
