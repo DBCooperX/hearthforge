@@ -15,6 +15,7 @@ import type { Connection } from '../net';
 import { useLang, useT } from '../i18n';
 import { Rich, dice, signed } from './Guide';
 import { Hint } from '../ui/Hint';
+import { ItemIcon } from '../ui/ItemIcon';
 import { usePrefs } from '../ui/prefs';
 import { usePhone } from '../ui/phone';
 import { AbilityGlyph, Glyph, UiGlyph } from '../ui/Glyph';
@@ -63,7 +64,7 @@ export function TurnBar({ state, unseen, onHover }: { state: GameState; unseen?:
               <span className="init-face">{face ? <img src={face} alt="" /> : <b aria-hidden>?</b>}</span>
               {!hidden && <span className={pct <= 25 ? 'init-hp low' : 'init-hp'}><i style={{ width: `${pct}%` }} /></span>}
               <span className="init-name">{name}</span>
-              {o.ambush && <span className="init-mark" aria-hidden><UiGlyph id="ambush" emoji="🗡" /></span>}
+              {o.ambush && <span className="init-mark" aria-hidden><UiGlyph id="ambush" /></span>}
               {o.surprised && <span className="init-mark surprised" aria-label={t('Caught unawares')}>!</span>}
             </li>
           );
@@ -244,7 +245,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     const used = ab.bonusAction ? combat!.bonusUsed : actionUsed;
     const facts = [t('Cast at level {n}', { n: cast.level }), ab.range > 5 ? t('Range {n} ft', { n: ab.range }) : '', figuresLine(c, ab, cast.level, true)].filter(Boolean).join(' · ');
     return {
-      ref: itemRef(uid), name: t(def.name), icon: def.icon, cost, uses: left,
+      ref: itemRef(uid), name: t(def.name), icon: <ItemIcon def={def} />, cost, uses: left,
       why: general || (left <= 0 ? t('No charges left until a long rest.') : used ? spentWhy(cost) : ''),
       on: targeting?.kind === 'ability' && targeting.item === uid,
       tip: <>{t(ab.name)}: <Rich text={t(ab.description)} /><em>{facts}</em></>,
@@ -284,14 +285,14 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
   const twoWeapons = isLightWeapon(itemDef(state.items, c.equipment.mainHand?.defId ?? '')) && isLightWeapon(itemDef(state.items, c.equipment.offHand?.defId ?? '')) && !c.form;
   const common: Entry[] = [
     {
-      ref: 'attack', name: t('Attack'), icon: <Glyph keys={['action:attack']} emoji="⚔️" />, cost: 'action',
+      ref: 'attack', name: t('Attack'), icon: <Glyph keys={['action:attack']} />, cost: 'action',
       why: general || (actionUsed && combat.attacksLeft <= 0 ? spentWhy('action') : ''),
       on: targeting?.kind === 'attack',
       tip: <>{t('Attack with your main-hand weapon. You can also just click an enemy.')}<em>{weaponLine}</em>{combat.attacksLeft > 0 && actionUsed && <em>{t('one more attack')}</em>}</>,
       run: () => toggle({ kind: 'attack' }),
     },
     ...(twoWeapons ? [{
-      ref: 'offhand', name: t('Off-hand attack'), icon: <Glyph keys={['action:attack']} emoji="🗡️" />, cost: 'bonus' as Cost,
+      ref: 'offhand', name: t('Off-hand attack'), icon: <Glyph keys={['action:attack']} />, cost: 'bonus' as Cost,
       why: general || (!combat.attacked ? t('Attack with your main hand first.') : combat.bonusUsed ? spentWhy('bonus') : ''),
       on: targeting?.kind === 'offhand',
       tip: <>{t('Two-weapon fighting: after attacking with a light weapon, a bonus action attacks with the light weapon in your other hand. Its damage adds no ability modifier.')}</>,
@@ -299,26 +300,26 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     }] : []),
     ...COMMON_IDS.filter((id) => c.abilityIds.includes(id)).map(abilityEntry),
     {
-      ref: 'disengage', name: t('Disengage'), icon: <Glyph keys={['action:disengage']} emoji="🏃" />, cost: cunning ? 'bonus' : 'action',
+      ref: 'disengage', name: t('Disengage'), icon: <Glyph keys={['action:disengage']} />, cost: cunning ? 'bonus' : 'action',
       why: general || (combat.disengaged ? t('Already active.') : (cunning ? combat.bonusUsed && actionUsed : actionUsed) ? spentWhy(cunning ? 'bonus' : 'action') : ''),
       on: !!combat.disengaged,
       tip: <>{t('Until the end of your turn, leaving an enemy\'s reach invites no opportunity attack.')}{cunning && <em>{t('Bonus action (Cunning Action)')}</em>}</>,
       run: () => conn.send({ t: 'disengage', characterId: c.id }),
     },
     ...(potion ? [{
-      ref: 'potion', name: t('Potion'), icon: <Glyph keys={['action:potion']} emoji="🧪" />, cost: 'action' as Cost, uses: potions,
+      ref: 'potion', name: t('Potion'), icon: <Glyph keys={['action:potion']} />, cost: 'action' as Cost, uses: potions,
       why: general || (actionUsed ? spentWhy('action') : ''), on: targeting?.kind === 'item',
       tip: t('Drink a healing potion, or feed it to an adjacent ally.'),
       run: () => toggle({ kind: 'item', uid: potion.uid }),
     }] : []),
     ...(held ? [{
-      ref: 'escape', name: t('Break free'), icon: <Glyph keys={['action:escape']} emoji="💪" />, cost: 'action' as Cost,
+      ref: 'escape', name: t('Break free'), icon: <Glyph keys={['action:escape']} />, cost: 'action' as Cost,
       why: general || (actionUsed ? spentWhy('action') : ''),
       tip: t('Wrestle out of the grip: a Strength (Athletics) or Dexterity (Acrobatics) check against DC {dc}. Until you are free you cannot move.', { dc: held.escapeDc ?? 0 }),
       run: () => conn.send({ t: 'escape', characterId: c.id }),
     }] : []),
     ...(state.light?.ambient !== 'bright' && (c.light || hasLight) ? [{
-      ref: 'light', name: c.light ? t('Put out the light') : t('Light a torch'), icon: <Glyph keys={['action:light']} emoji={c.light ? '🌑' : '🔥'} />,
+      ref: 'light', name: c.light ? t('Put out the light') : t('Light a torch'), icon: <Glyph keys={['action:light']} />,
       cost: (c.light ? 'free' : 'bonus') as Cost, on: !!c.light,
       why: general || (!c.light && combat.bonusUsed ? spentWhy('bonus') : ''),
       tip: c.light ? t('Darkness hides you from enemies without darkvision, but you cannot see them either. Free.') : t('Bright light for 20 ft and dim light 20 ft beyond (a lantern: 30 and 30). Enemies see you too. Bonus action.'),
@@ -390,13 +391,13 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
   );
 
   const bookSlot: Entry = {
-    ref: 'book', name: t('Spellbook'), icon: <Glyph keys={['action:spellbook']} emoji="📖" />, cost: 'free', why: '', on: book,
+    ref: 'book', name: t('Spellbook'), icon: <Glyph keys={['action:spellbook']} />, cost: 'free', why: '', on: book,
     tip: t('All your spells and features, grouped by level. Drag them onto the hotbar, and pick a higher level to cast a spell more strongly.'),
     run: () => setBook(!book),
   };
   const endTurn = (
     <button className={nudge ? 'hb-endturn nudge' : 'hb-endturn'} aria-disabled={!canAct} onClick={() => canAct && conn.send({ t: 'end_turn', characterId: c.id })}>
-      <Glyph keys={['action:end_turn']} emoji="⏭️" />
+      <Glyph keys={['action:end_turn']} />
       <span>{t('End turn')}</span>
     </button>
   );
@@ -447,7 +448,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
         <div className="hb-phonebar">
           <Economy state={state} hero={c} active={canAct} />
           <button className={sheet ? 'hb-actions on' : 'hb-actions'} aria-expanded={sheet} onClick={() => (sheet ? close() : setSheet(true))}>
-            <Glyph keys={['action:attack']} emoji="⚔️" />
+            <Glyph keys={['action:attack']} />
             <span>{t('Actions')}</span>
           </button>
           {endTurn}
@@ -634,7 +635,7 @@ function OpportunitySwitch({ actor, conn }: { actor: Character; conn: Connection
   return (
     <Hint title={t('Opportunity attacks')} text={t('When an enemy {name} can see leaves their reach, they may strike at it with their reaction, once per round. Ask me: you decide each time. Always strike or Never: the game decides for you. Click to switch.', { name: actor.name })}>
       <button className="act small oa-mode" onClick={() => conn.send({ t: 'set_opportunity', characterId: actor.id, mode: next })}>
-        <span className="icon"><UiGlyph id="action:opportunity" emoji="🛡️" /></span>{t(MODE_LABELS[mode])}
+        <span className="icon"><UiGlyph id="action:opportunity" /></span>{t(MODE_LABELS[mode])}
       </button>
     </Hint>
   );
@@ -676,7 +677,7 @@ export function ReactionPrompt({ state, playable, conn }: { state: GameState; pl
   return (
     <div className={mine ? 'reaction-prompt panel mine' : 'reaction-prompt panel'} role={mine ? 'alertdialog' : 'status'} aria-live="assertive">
       <div className="rp-head">
-        <span className="icon"><UiGlyph id="reaction" emoji="⚔️" /></span>
+        <span className="icon"><UiGlyph id="reaction" /></span>
         <b>{t('{monster} is leaving the reach of {hero}!', { monster: foe.name, hero: hero.name })}</b>
       </div>
       {mine ? (

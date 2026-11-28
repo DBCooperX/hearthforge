@@ -254,7 +254,7 @@ function TablesTab({ conn, who, me, link, ready, onOpen }: TablesProps) {
               <input value={tableName} onChange={(e) => setTableName(e.target.value)} maxLength={40} placeholder={t("{name}'s table", { name: me })} aria-label={t('Name of the table')} autoFocus />
               <b>{t('How many players?')}</b>
               <span className="pick" role="group" aria-label={t('Players')}>
-                {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} title={n === 1 ? undefined : t('{n} players', { n })} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : `👥 ${n}`}</button>)}
+                {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} title={n === 1 ? undefined : t('{n} players', { n })} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : <><UiGlyph id="party" /> {n}</>}</button>)}
               </span>
               <small className="muted">{seats === 1 ? t('Only you sit at a solo table. You can still play up to four heroes.') : t('Friends join with the invite link or code.')}</small>
               <span className="row">
@@ -300,7 +300,7 @@ function TablesTab({ conn, who, me, link, ready, onOpen }: TablesProps) {
                     return (
                       <li key={tb.id} className={['table-card', mine && 'mine', tb.id === link.room && 'invited'].filter(Boolean).join(' ')}>
                         <div className="table-main">
-                          <b className="table-title">{tb.locked && <span title={t('Needs an invite code')}>🔒 </span>}
+                          <b className="table-title">{tb.locked && <span title={t('Needs an invite code')}><UiGlyph id="lock" /> </span>}
                             {mayManage(tb) ? (
                               <button type="button" className="table-name" disabled={!conn.connected} title={t('Click to rename this table')} aria-label={`${t('Rename')}: ${tb.title}`}
                                 onClick={() => { setManageOpen(tb.id); setEditing({ id: tb.id, mode: 'rename', text: tb.title }); }}>
@@ -318,7 +318,7 @@ function TablesTab({ conn, who, me, link, ready, onOpen }: TablesProps) {
                         <div className="table-players">
                           {tb.players.map((p) => (
                             <span key={p.id} className={p.connected ? 'who here' : 'who'} title={p.connected ? t('At the table') : t('Away')}>
-                              {p.id === tb.hostId && <span title={t('Host')}>👑 </span>}{p.name}
+                              {p.id === tb.hostId && <span title={t('Host')}><UiGlyph id="crown" /> </span>}{p.name}
                             </span>
                           ))}
                           {tb.players.length === 0 && <span className="muted">{t('Nobody sits here.')}</span>}
@@ -355,7 +355,7 @@ function TablesTab({ conn, who, me, link, ready, onOpen }: TablesProps) {
                               </form>
                             ) : (
                               <span className="row">
-                                <button type="button" className="link" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'rename', text: tb.title })}><UiGlyph id="edit" emoji="✏️" /> {t('Rename')}</button>
+                                <button type="button" className="link" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'rename', text: tb.title })}><UiGlyph id="edit" /> {t('Rename')}</button>
                                 <button type="button" className="link danger" disabled={!conn.connected} onClick={() => setEditing({ id: tb.id, mode: 'delete', text: '' })}>{t('Delete the table')}</button>
                               </span>
                             )}
@@ -439,12 +439,12 @@ export function Players({ state, conn, pregame }: { state: GameState; conn: Conn
             <span className="who-name">
               <b>{p.name}</b>{p.id === playerId && <small> ({t('you')})</small>}
               <small>
-                {isHost && <>👑 {t('Host')} · </>}
+                {isHost && <><UiGlyph id="crown" /> {t('Host')} · </>}
                 {!p.connected ? t('Away') : typing ? t('is typing…') : heroes.length ? heroes.map((c) => c.name).join(', ') : t('no hero yet')}
               </small>
             </span>
             {pregame && state.players.length > 1 && !isHost && (
-              <span className={state.ready.includes(p.id) ? 'ready yes' : 'ready'}>{state.ready.includes(p.id) ? `✔ ${t('Ready')}` : t('Not ready')}</span>
+              <span className={state.ready.includes(p.id) ? 'ready yes' : 'ready'}>{state.ready.includes(p.id) ? <>✓ {t('Ready')}</> : t('Not ready')}</span>
             )}
             {host && p.id !== playerId && (
               <span className="host-tools">
@@ -533,10 +533,10 @@ export function PartySetup({ state, conn, onMenu }: { state: GameState; conn: Co
               <h2>{t('Choose a hero')}</h2>
               <div className="hero-strip">
                 <Hint text={t('Choose class, species, background, abilities, skills and gear, with an explanation and a recommendation for every choice.')}>
-                  <button type="button" className="hero-tile make" disabled={full} onClick={() => setCreating({})}><span className="tile-icon"><UiGlyph id="edit" emoji="✒️" /></span><b>{t('Create your own')}</b></button>
+                  <button type="button" className="hero-tile make" disabled={full} onClick={() => setCreating({})}><span className="tile-icon"><UiGlyph id="edit" /></span><b>{t('Create your own')}</b></button>
                 </Hint>
                 <Hint text={t('Adds one of the ready-made heroes that is still free.')}>
-                  <button type="button" className="hero-tile make" disabled={full || !free.length} onClick={addRandom}><span className="tile-icon"><UiGlyph id="dice" emoji="🎲" /></span><b>{t('Random hero')}</b></button>
+                  <button type="button" className="hero-tile make" disabled={full || !free.length} onClick={addRandom}><span className="tile-icon"><UiGlyph id="dice" /></span><b>{t('Random hero')}</b></button>
                 </Hint>
                 {PREMADES.map((p) => {
                   const taken = state.characters.some((c) => c.premadeId === p.id);
@@ -576,7 +576,7 @@ export function PartySetup({ state, conn, onMenu }: { state: GameState; conn: Co
           {host ? (
             <>
               <Hint text={state.characters.length ? '' : t('Picks a hero for you and begins right away with the settings above.')}>
-                <button className="primary" onClick={() => void begin()}>{state.characters.length ? t('Begin the adventure') : `⚡ ${t('Quick start')}`}</button>
+                <button className="primary" onClick={() => void begin()}>{state.characters.length ? t('Begin the adventure') : <><UiGlyph id="bolt" /> {t('Quick start')}</>}</button>
               </Hint>
               {many && <small className="muted">{waiting.length ? t('Still getting ready: {names}', { names: waiting.map((p) => p.name).join(', ') }) : t('Everyone is ready.')}</small>}
             </>

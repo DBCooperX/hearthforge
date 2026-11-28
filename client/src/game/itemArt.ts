@@ -1,5 +1,4 @@
-// Item icons: the server's own painted icons. Items keep their emoji until an icon is painted, and
-// get it back the moment the icon is switched off.
+// Item icons: the server's own painted icons. Items show a neutral mark until an icon is painted.
 import { useSyncExternalStore } from 'react';
 import { iconSlotsOf, type ArtRef } from '../../../shared/art';
 import { keyOut } from './chromaKey';

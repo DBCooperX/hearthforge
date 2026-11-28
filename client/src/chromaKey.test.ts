@@ -45,4 +45,25 @@ describe('taking the key colour out of a painted figure', () => {
     const d = picture(8, 8, [255, 0, 255], [255, 0, 255], { x: 0, y: 0, w: 0, h: 0 });
     expect(keyOut(d, 8, 8)).toBeNull();
   });
+
+  it('clears a backdrop that fades towards the edges, and a hole it only half reaches, but keeps purple parts of a figure', () => {
+    const w = 60, h = 60;
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      // A vignette: pure magenta in the middle, a duller violet pink at the border (far beyond the plain distance limit).
+      const r = Math.min(1, Math.hypot(x - 30, y - 30) / 42);
+      d.set([255 - 70 * r, 20 * r + 30 * r * r, 255 - 60 * r, 255], (y * w + x) * 4);
+    }
+    // A figure: a brown ring (hole in the middle shows backdrop) with a purple gem.
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - 30, y - 30);
+      if (r > 14 && r < 22) d.set([110, 70, 40, 255], (y * w + x) * 4);
+      if (Math.abs(x - 30) < 3 && Math.abs(y - 8) < 2) d.set([120, 50, 190, 255], (y * w + x) * 4);
+    }
+    keyOut(d, w, h);
+    expect(d[3]).toBe(0);
+    expect(d[(0 * w + 59) * 4 + 3]).toBe(0);
+    expect(d[(30 * w + 30) * 4 + 3]).toBe(0);
+    expect(d[(30 * w + 30 + 18) * 4 + 3]).toBe(255);
+  });
 });

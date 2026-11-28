@@ -95,7 +95,7 @@ export function CharacterSheet({ state, character: c, onSelect, onClose, onLevel
             <div className="fill" style={{ width: `${pct}%` }} />
             <span>{next ? t('{xp} / {next} XP to level {level}', { xp: c.xp, next, level: c.level + 1 }) : t('{xp} XP · highest level', { xp: c.xp })}</span>
           </div>
-          {mine && c.pending.length > 0 && onLevelUp && <button className="primary levelup-btn" onClick={() => onLevelUp(c)}><UiGlyph id="level_up" emoji="⬆" /> {t('Level-up choice waiting')}</button>}
+          {mine && c.pending.length > 0 && onLevelUp && <button className="primary levelup-btn" onClick={() => onLevelUp(c)}><UiGlyph id="level_up" /> {t('Level-up choice waiting')}</button>}
           <div className="cs-vitals">
             {vitals.map((v) => (
               <Hint key={v.key} title={v.label} text={v.hint}>
@@ -105,7 +105,7 @@ export function CharacterSheet({ state, character: c, onSelect, onClose, onLevel
           </div>
           {uses.length > 0 && (
             <div className="sheet-uses">
-              {uses.map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={t(r.def.rest === 'short' ? 'Comes back after a short rest.' : 'Comes back after a long rest.')}><FeatureGlyph id={r.def.id} emoji={r.def.icon} /> {t(r.def.name)} {r.left}/{r.max}</span>)}
+              {uses.map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={t(r.def.rest === 'short' ? 'Comes back after a short rest.' : 'Comes back after a long rest.')}><FeatureGlyph id={r.def.id} /> {t(r.def.name)} {r.left}/{r.max}</span>)}
             </div>
           )}
           {c.conditions.length > 0 && <div className="conditions">{c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}</div>}

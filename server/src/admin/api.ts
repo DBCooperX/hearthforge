@@ -181,7 +181,7 @@ export class AdminApi {
         case '/https': return ctx.updater.https();
         case '/usage': return { ...ctx.usage.report((id) => ctx.rooms.get(id)?.game.s.table.title
           // Reading a campaign book when it arrives is booked under the book, not a table.
-          ?? (id.startsWith('campaign:') ? `📖 ${campaignShelf()?.info(id.slice(9))?.title ?? id.slice(9)}` : id)), money: this.money() };
+          ?? (id.startsWith('campaign:') ? `${campaignShelf()?.info(id.slice(9))?.title ?? id.slice(9)}` : id)), money: this.money() };
         case '/credits': return this.credits();
         case '/logs': return { lines: ctx.logs.since(Number(url.searchParams.get('after')) || 0) };
         case '/backups': return { backups: this.backups() };

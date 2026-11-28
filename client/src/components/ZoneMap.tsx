@@ -1,6 +1,7 @@
+import { SvgGlyph } from '../ui/Glyph';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
-import { SPOT_ICON, ZONE_H, ZONE_W, zonePaths, zoneRng, type ZoneSpot, type ZoneView } from '../../../shared/zone';
+import { ZONE_H, ZONE_W, zonePaths, zoneRng, type ZoneSpot, type ZoneView } from '../../../shared/zone';
 import type { Weather } from '../../../shared/weather';
 import { Sky } from './Sky';
 
@@ -176,10 +177,10 @@ export function ZoneMap({ zone, onGo, placeId, big, weather, minutes }: Props) {
               <title>{`${s.name} · ${status(s)}`}</title>
               {here && <circle r={6.4} className="zspot-ring" />}
               <circle r={4.2} className="zspot-disc" />
-              <text y={1.55} className="zspot-icon">{s.visited || here ? SPOT_ICON[s.kind] : '?'}</text>
+              {s.visited || here ? <SvgGlyph keys={[`spot:${s.kind}`]} x={0} y={0} size={5.6} className="zspot-icon" /> : <text y={1.55} className="zspot-icon">?</text>}
               {s.cleared && <text x={3.4} y={-2.6} className="zspot-badge">✓</text>}
               {(() => { const l = labels.get(s.id); return l && <text x={l.x} y={l.y} style={{ textAnchor: l.anchor }} className={`zspot-name${l.hidden ? ' hidden' : ''}`}>{l.text}</text>; })()}
-              {here && <text x={4.2} y={-3.4} className="zspot-flag">🚩</text>}
+              {here && <SvgGlyph keys={['ui:flag']} x={4.2} y={-3.4} size={4.4} className="zspot-flag" />}
             </g>
           );
         })}

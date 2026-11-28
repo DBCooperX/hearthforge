@@ -189,7 +189,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
         <div className="hero-panel-acts">
           <button type="button" className="primary" onClick={() => setPlaying(true)}>{t('Play at a table…')}</button>
           <span className="row">
-            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}><UiGlyph id="edit" emoji="✏️" /> {t('Edit')}</button>
+            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}><UiGlyph id="edit" /> {t('Edit')}</button>
             <button type="button" className="link" onClick={onCopy} disabled={full} title={t('Keep a second hero with the same choices')}>⧉ {t('Copy')}</button>
             <button type="button" className="link danger" onClick={onDelete}>{t('Delete')}</button>
           </span>
@@ -217,7 +217,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
             <span>{t('A new table')}</span>
             <input value={tableName} onChange={(e) => setTableName(e.target.value)} maxLength={40} placeholder={t('Name of the table')} aria-label={t('Name of the table')} />
             <span className="pick" role="group" aria-label={t('Players')}>
-              {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : `👥 ${n}`}</button>)}
+              {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : <><UiGlyph id="party" /> {n}</>}</button>)}
             </span>
             <button type="button" className="primary" disabled={!ready} onClick={() => take(() => onOpen(seats, tableName))}>{t('Open the table')}</button>
           </div>

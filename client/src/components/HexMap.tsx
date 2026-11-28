@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { TERRAIN, UNKNOWN, hexCenter, hexKey, sameHex, type Hex, type TerrainCode } from '../../../shared/hex';
-import type { Location, LocationKind, WorldView } from '../../../shared/types';
+import type { Location, WorldView } from '../../../shared/types';
 import { Sky } from './Sky';
-
-export const KIND_ICON: Record<LocationKind, string> = {
-  town: '🏘️', village: '🏡', tavern: '🍺', shop: '🛒', temple: '⛪', shrine: '🕯️', camp: '⛺', dungeon: '💀', ruin: '🏚️', cave: '🕳️', landmark: '🗿',
-};
+import { SvgGlyph } from '../ui/Glyph';
 
 const SIZE = 24;
 const W = SIZE * Math.sqrt(3);
@@ -83,7 +80,7 @@ export function HexMap({ world, target, route, onPick, local }: Props) {
           return (
             <g key={hexKey(h)} className={reachable ? 'hex pick' : 'hex'} onMouseEnter={() => setHover(h)} onClick={() => { setHover(h); if (reachable) onPick(h); }}>
               <polygon points={points} fill={known ? TERRAIN[code as TerrainCode].color : '#1a1613'} stroke={known ? 'rgba(0,0,0,0.28)' : '#241e19'} strokeWidth={1} />
-              {known && TERRAIN[code as TerrainCode].icon && !byHex.has(hexKey(h)) && <text x={c.x} y={c.y + 5} className="terrain-icon">{TERRAIN[code as TerrainCode].icon}</text>}
+              {known && TERRAIN[code as TerrainCode].icon && !byHex.has(hexKey(h)) && <SvgGlyph keys={[`terrain:${code}`]} x={c.x} y={c.y} size={17} className="terrain-icon" />}
             </g>
           );
         })}
@@ -95,14 +92,14 @@ export function HexMap({ world, target, route, onPick, local }: Props) {
           return (
             <g key={l.id} className={l.visited ? 'place visited' : 'place'} pointerEvents="none">
               <circle cx={c.x} cy={c.y} r={SIZE * 0.62} />
-              <text x={c.x} y={c.y + 6} className="place-icon">{KIND_ICON[l.kind]}</text>
+              <SvgGlyph keys={[`place:${l.kind}`]} x={c.x} y={c.y} size={24} className="place-icon" />
               <text x={c.x} y={c.y + SIZE + 9} className="place-name">{l.name}</text>
             </g>
           );
         })}
         <g className="party-marker" style={{ transform: `translate(${party.x}px, ${party.y}px)` }} pointerEvents="none">
           <circle r={SIZE * 0.78} />
-          <text y={6}>🚩</text>
+          <SvgGlyph keys={['ui:flag']} x={0} y={0} size={24} />
         </g>
       </svg>
       <Sky weather={world.weather} minutes={world.minutes} />

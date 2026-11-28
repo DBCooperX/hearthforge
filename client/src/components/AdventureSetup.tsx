@@ -13,6 +13,7 @@ import { playerId, type Connection } from '../net';
 import { accountSession } from '../account';
 import { Window } from '../ui/Window';
 import { sfx } from '../ui/sound';
+import { UiGlyph } from '../ui/Glyph';
 import { WherePicker } from './CampaignShelf';
 import { copyText } from '../ui/clipboard';
 
@@ -20,7 +21,7 @@ type Pick = 'where' | 'begin' | 'tone' | 'challenge' | 'rating' | 'flavour' | 'l
 
 interface Option { id: string; icon: string; label: string; blurb: string }
 
-const CHALLENGE_ICONS = ['🕯️', '🌿', '⚖️', '🗡️', '💀'];
+const challengeKey = (i: number) => `rules_${i}`;
 
 /** The cards. `world` adds where and how the story begins, which only matter before it starts. */
 export function AdventureCards({ state, conn, world }: { state: GameState; conn: Connection; world: boolean }) {
@@ -33,25 +34,25 @@ export function AdventureCards({ state, conn, world }: { state: GameState; conn:
   const setStart = (patch: Partial<StartOptions>) => conn.send({ t: 'set_start', start: patch });
 
   const where: Option[] = [
-    { id: 'random', icon: '🎲', label: t('A new region'), blurb: t('Its own country, towns, people and troubles, rolled from the seed. Nobody at the table knows it yet.') },
-    { id: 'classic', icon: '🔥', label: t('Classic: the Emberfall Vale'), blurb: t('The handcrafted valley around Emberfall and the Old Hearthforge. Only its wilderness changes with the seed.') },
+    { id: 'random', icon: 'random', label: t('A new region'), blurb: t('Its own country, towns, people and troubles, rolled from the seed. Nobody at the table knows it yet.') },
+    { id: 'classic', icon: 'classic', label: t('Classic: the Emberfall Vale'), blurb: t('The handcrafted valley around Emberfall and the Old Hearthforge. Only its wilderness changes with the seed.') },
   ];
   const begin: Option[] = [
-    { id: SURPRISE, icon: '✨', label: t('Surprise us'), blurb: t('The seed picks one of the openings. You find out when the story begins.') },
-    ...PREMISES.map((p) => ({ id: p.id, icon: p.icon, label: loc(p.label, lang), blurb: loc(p.blurb, lang) })),
-    { id: CUSTOM, icon: '✒️', label: t('Our own idea'), blurb: t('Describe in a sentence or two how the story opens. The Dungeon Master builds the first scene around it.') },
+    { id: SURPRISE, icon: 'surprise', label: t('Surprise us'), blurb: t('The seed picks one of the openings. You find out when the story begins.') },
+    ...PREMISES.map((p) => ({ id: p.id, icon: p.id, label: loc(p.label, lang), blurb: loc(p.blurb, lang) })),
+    { id: CUSTOM, icon: 'custom', label: t('Our own idea'), blurb: t('Describe in a sentence or two how the story opens. The Dungeon Master builds the first scene around it.') },
   ];
-  const tones: Option[] = TONE_INFO.map((x) => ({ id: x.id, icon: x.icon, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
-  const ratings: Option[] = RATING_INFO.map((x) => ({ id: x.id, icon: x.icon, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
-  const flavours: Option[] = FLAVOUR_INFO.map((x) => ({ id: x.id, icon: x.icon, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
-  const levels: Option[] = RULES_INFO.map((x, i) => ({ id: String(x.value), icon: CHALLENGE_ICONS[i], label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
-  const languages: Option[] = LANGS.map((l) => ({ id: l.id, icon: '💬', label: l.label, blurb: t('The Dungeon Master tells the story in {lang}. Everyone picks their own interface language.', { lang: l.label }) }));
+  const tones: Option[] = TONE_INFO.map((x) => ({ id: x.id, icon: x.id, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
+  const ratings: Option[] = RATING_INFO.map((x) => ({ id: x.id, icon: x.id, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
+  const flavours: Option[] = FLAVOUR_INFO.map((x) => ({ id: x.id, icon: x.id, label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
+  const levels: Option[] = RULES_INFO.map((x, i) => ({ id: String(x.value), icon: challengeKey(i), label: loc(x.label, lang), blurb: loc(x.blurb, lang) }));
+  const languages: Option[] = LANGS.map((l) => ({ id: l.id, icon: 'language', label: l.label, blurb: t('The Dungeon Master tells the story in {lang}. Everyone picks their own interface language.', { lang: l.label }) }));
 
   const pick = <T extends Option>(list: T[], id: string) => list.find((o) => o.id === id) ?? list[0];
   const premise = pick(begin, start.premise);
   const book = start.campaign ?? null;
-  const bookWhere: Option | null = book ? { id: 'campaign', icon: '📖', label: book.title, blurb: t('A campaign book. Its places, people and plot shape the world.') } : null;
-  const bookBegin: Option = { id: 'campaign', icon: '📖', label: t('As the book begins'), blurb: t('The Dungeon Master opens the story the way the book does.') };
+  const bookWhere: Option | null = book ? { id: 'campaign', icon: 'campaign', label: book.title, blurb: t('A campaign book. Its places, people and plot shape the world.') } : null;
+  const bookBegin: Option = { id: 'campaign', icon: 'campaign', label: t('As the book begins'), blurb: t('The Dungeon Master opens the story the way the book does.') };
   const cards: { id: Pick; label: string; o: Option; line?: string; fixed?: boolean }[] = [
     ...(world ? [
       { id: 'where' as const, label: t('Where'), o: bookWhere ?? pick(where, start.region) },
@@ -73,7 +74,7 @@ export function AdventureCards({ state, conn, world }: { state: GameState; conn:
           <li key={c.id}>
             <button type="button" className="adv-card" onClick={() => { setOpen(c.id); sfx('open'); }} aria-haspopup="dialog">
               <span className="adv-label">{c.label}</span>
-              <span className="adv-value"><span className="adv-icon" aria-hidden>{c.o.icon}</span>{c.o.label}</span>
+              <span className="adv-value"><span className="adv-icon" aria-hidden><UiGlyph id={`choice:${c.o.icon}`} /></span>{c.o.label}</span>
               <span className="adv-line">{c.line ?? c.o.blurb}</span>
               <span className="adv-change">{host && !c.fixed ? t('Change') : t('Details')}</span>
             </button>
@@ -130,7 +131,7 @@ function Choice({ title, options, value, host, wide, onPick, onClose, keepOpen, 
         {options.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className={o.id === value ? 'choice on' : 'choice'} disabled={!host && o.id !== value}
             onClick={() => { if (!host) return; onPick(o.id); sfx('tab'); if (!keepOpen?.(o.id)) onClose(); }}>
-            <span className="choice-icon" aria-hidden>{o.icon}</span>
+            <span className="choice-icon" aria-hidden><UiGlyph id={`choice:${o.icon}`} /></span>
             <b>{o.label}</b>
             <span>{o.blurb}</span>
           </button>
@@ -166,7 +167,7 @@ export function ChallengePicker({ value, host, onPick, onClose }: { value: numbe
         {RULES_INFO.map((r, i) => (
           <button key={r.value} type="button" role="radio" aria-checked={r.value === value} className={r.value === value ? 'step on' : 'step'} disabled={!host && r.value !== value}
             onClick={() => { if (host) { onPick(r.value); sfx('tab'); } }}>
-            <span aria-hidden>{CHALLENGE_ICONS[i]}</span>{loc(r.label, lang)}
+            <span aria-hidden><UiGlyph id={`choice:${challengeKey(i)}`} /></span>{loc(r.label, lang)}
           </button>
         ))}
       </div>
@@ -231,7 +232,7 @@ function TableDetails({ state, conn, onClose }: { state: GameState; conn: Connec
               onChange={(e) => setSeed(e.target.value.toUpperCase())}
               onBlur={() => { if (normalizeSeed(seed) !== start.seed) conn.send({ t: 'set_start', start: { seed } }); else setSeed(start.seed); }}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-            {host && <button type="button" onClick={() => conn.send({ t: 'set_start', start: { seed: '' } })}>🎲 {t('New seed')}</button>}
+            {host && <button type="button" onClick={() => conn.send({ t: 'set_start', start: { seed: '' } })}><UiGlyph id="dice" /> {t('New seed')}</button>}
             <button type="button" onClick={() => { setCopied(copyText(start.seed, seedField.current)); setTimeout(() => setCopied(false), 2000); }}>{copied ? t('Copied') : t('Copy')}</button>
           </span>
           <small className="muted">{t('The same seed with the same region and opening builds the same map, places, people and quests again. Type in a seed a friend gave you, or share yours. The Dungeon Master still tells the story anew each time.')}</small>

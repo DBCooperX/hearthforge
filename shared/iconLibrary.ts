@@ -32,7 +32,7 @@ export const ICON_SUBJECT_BY_ID = new Map(ICON_SUBJECTS.map((s) => [s.id, s]));
 /** A slot in words for the painter: "spell:fire_bolt" is "the spell fire bolt", "longsword" is "the item longsword". */
 export function slotWords(slot: string): string {
   const [kind, id] = slot.includes(':') ? slot.split(':') : ['item', slot];
-  const what: Record<string, string> = { spell: 'the spell', skill: 'the skill', feat: 'the feat', feature: 'the class feature', class: 'the class', species: 'the species', background: 'the background', kit: 'the starting kit', ability: 'the ability', school: 'the school of magic', condition: 'the condition', action: 'the action', place: 'a place:', shop: 'a merchant:', ui: 'the button', item: 'the item' };
+  const what: Record<string, string> = { spell: 'the spell', skill: 'the skill', feat: 'the feat', feature: 'the class feature', class: 'the class', species: 'the species', background: 'the background', kit: 'the starting kit', ability: 'the ability', school: 'the school of magic', condition: 'the condition', action: 'the action', place: 'a place:', shop: 'a merchant:', ui: 'the button', trophy: 'the trophy', choice: 'the choice card', terrain: 'the terrain', weather: 'the weather', spot: 'a spot on a zone map:', item: 'the item' };
   return `${what[kind] ?? kind} ${humanize(id.replace(/^(style|trait)_/, ''))}`;
 }
 

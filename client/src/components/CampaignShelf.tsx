@@ -1,6 +1,7 @@
 // "Where": a rolled region, the classic vale, or a campaign book. Books live on the server's
 // shelf: a host drops a PDF or text file here, or fetches a free one from the list straight from
 // its source. The server reads each book once; while it reads, the shelf shows how far it got.
+import { UiGlyph } from '../ui/Glyph';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { CAMPAIGN_SOURCES, type CampaignInfo, type CampaignSource } from '../../../shared/campaign';
 import { loc } from '../../../shared/rules';
@@ -82,7 +83,7 @@ export function WherePicker({ options, region, campaign, host, onRegion, onCampa
             return (
               <button key={o.id} type="button" role="radio" aria-checked={on} className={on ? 'choice on' : 'choice'} disabled={!host && !on}
                 onClick={() => { if (!host) return; onRegion(o.id); sfx('tab'); onClose(); }}>
-                <span className="choice-icon" aria-hidden>{o.icon}</span><b>{o.label}</b><span>{o.blurb}</span>
+                <span className="choice-icon" aria-hidden><UiGlyph id={`choice:${o.icon}`} /></span><b>{o.label}</b><span>{o.blurb}</span>
               </button>
             );
           })}
@@ -127,7 +128,7 @@ function BookRow({ book, on, busy, onPick, onRemove, onRetry }: { book: Campaign
   const facts = [book.levels ? t('Levels {n}', { n: book.levels }) : '', book.pages ? t('{n} pages', { n: book.pages }) : '', book.owner ? '' : t('for everyone on this server')].filter(Boolean).join(' · ');
   return (
     <li className={on ? 'shelf-book on' : 'shelf-book'}>
-      <span className="choice-icon" aria-hidden>📖</span>
+      <span className="choice-icon" aria-hidden><UiGlyph id="choice:campaign" /></span>
       <span className="shelf-text">
         <b>{book.title}</b>
         {book.status === 'ready' && <span className="muted small">{[facts, book.blurb].filter(Boolean).join(' — ')}</span>}

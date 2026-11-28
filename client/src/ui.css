@@ -758,3 +758,6 @@
 .hint-tip.pinned { box-shadow: 0 0 0 2px rgba(240, 190, 100, 0.75), 0 8px 24px rgba(0, 0, 0, 0.55); }
 .float .term-tip { z-index: 80; }
 @media (hover: none) { .hint-tip .pin-note { display: none !important; } }
+
+/* A picture that is not painted yet shows this quiet mark instead of an emoji. */
+.glyph-mark { opacity: 0.45; font-size: 0.8em; line-height: 1; }
