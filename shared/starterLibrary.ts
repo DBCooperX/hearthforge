@@ -221,6 +221,22 @@ export const STARTER_SET: StarterSound[] = [
   song('wonder', 'A place of wonder', 'Awe and wonder, celesta, harp and soft choir pads, magical discovery', ['wonder', 'magic', 'awe']),
   song('suspense', 'Something is wrong', 'Suspense, low pulsing strings and tense silence, creeping danger', ['suspense', 'danger', 'tense']),
   song('eerie-forest', 'Haunted woods', 'Haunted forest, dissonant woodwinds and creaking textures, unsettling', ['haunted', 'forest', 'eerie']),
+  // Mood music: plays when the story has that mood (night from the clock, camp from a long rest, the rest from the Dungeon
+  // Master), instead of the place's music. No scene: it fits every place under the open sky.
+  song('mood-night-1', 'Moonlit road', 'Calm nocturnal music, soft harp and distant flute over slow strings, moonlight and quiet stars, gentle', ['night', 'mood:night', 'calm'], undefined),
+  song('mood-night-2', 'Sleeping lands', 'Hushed nighttime music, celesta and warm pads, owls far away, dreamy and peaceful', ['night', 'mood:night', 'dreamy'], undefined),
+  song('mood-tension-1', 'Held breath', 'Tense suspense music, low pulsing strings, muted timpani heartbeat, rising dread, no melody', ['tension', 'mood:tension', 'dread'], undefined),
+  song('mood-tension-2', 'Closing in', 'Ominous stalking music, scraping cellos and distant brass swells, something dangerous is near', ['tension', 'mood:tension', 'danger'], undefined),
+  song('mood-mystery-1', 'Whispers in stone', 'Mysterious music, glass harmonica, soft harp and breathy choir, uncanny and curious', ['mystery', 'mood:mystery', 'eerie'], undefined),
+  song('mood-mystery-2', 'The strange door', 'Enigmatic music, plucked strings, music box and low drone, wonder mixed with unease', ['mystery', 'mood:mystery', 'strange'], undefined),
+  song('mood-camp', 'Embers and stars', 'Warm campfire music, fingerpicked acoustic guitar and soft low whistle, safe and resting', ['camp', 'mood:camp', 'rest'], undefined),
+  song('mood-grief', 'What was lost', 'Mournful music, solo cello and soft piano, slow, grief and tender remembrance', ['grief', 'mood:grief', 'sad'], undefined),
+  // Stings: a few seconds laid over the music at big moments. The shortest the music maker gives is ten seconds; the player fades them out early.
+  song('sting-crit', 'Critical strike', 'Dramatic orchestral hit, a single powerful brass and timpani blow with a bright cymbal shimmer, then silence', ['sting', 'sting:crit'], undefined, 10),
+  song('sting-down', 'A hero falls', 'Sorrowful short orchestral phrase, low strings and a single tolling bell, falling, then silence', ['sting', 'sting:down'], undefined, 10),
+  song('sting-level', 'Level up', 'Bright rising orchestral flourish, harp glissando and horns, triumphant and short, then silence', ['sting', 'sting:level'], undefined, 10),
+  song('sting-reveal', 'The great reveal', 'Awe-inspiring orchestral swell, shimmering strings and a deep brass chord, a stunning revelation, then silence', ['sting', 'sting:reveal'], undefined, 10),
+  song('sting-victory', 'Victory fanfare', 'Short triumphant fantasy fanfare, trumpets and timpani, heroic and joyful, resolves on a big final chord', ['sting', 'sting:victory'], undefined, 15),
 ];
 
 /** What a set of starter sounds costs at the list prices, in dollars. */

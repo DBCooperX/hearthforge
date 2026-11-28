@@ -26,7 +26,7 @@ import { readCampaign } from '../campaign/digest';
 import type { Book } from '../campaign/read';
 import type { CampaignDigest } from '../campaign/library';
 import { askPicture, pictureState, placePictureHint } from '../game/pictures';
-import { findSound, orderSound, playSound, soundState } from '../game/sounds';
+import { findSound, moodSound, orderSound, playSound, soundState } from '../game/sounds';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
 type Tool = Anthropic.Beta.BetaTool;
@@ -296,10 +296,10 @@ const STORY_TOOLS: Tool[] = [
     who: str('The heroes and people in the picture by name, comma separated, so the server draws them as they look. Empty string for the whole party.'),
   }),
   // Loose, like every tool added since the grammar limit: plain strings that the server checks.
-  looseTool('sound', 'The sound library. do "find": look for sounds by words; returns up to five with id, title and what they sound like. do "play": put one on for everyone at the table (music and ambient hold until the party moves on to another kind of scene; an effect plays once). do "order": have a new one made when nothing fits a moment that deserves its own; it costs real money, so only for a scene that will last or come back. Music takes about a minute and takes over by itself; the closest match named in id plays meanwhile. A new effect is only kept for next time.', {
-    do: str('"find", "play" or "order".'),
+  looseTool('sound', 'The sound library. do "find": look for sounds by words; returns up to five with id, title and what they sound like. do "play": put one on for everyone at the table (music and ambient hold until the party moves on to another kind of scene; an effect plays once). do "order": have a new one made when nothing fits a moment that deserves its own; it costs real money, so only for a scene that will last or come back. Music takes about a minute and takes over by itself; the closest match named in id plays meanwhile. A new effect is only kept for next time. do "mood": the music follows the story. words is "tension" (danger is near), "mystery" (something strange or wondrous), "grief" (loss, a farewell), "reveal" (one short sting for a big reveal) or "clear" (the mood has passed). Night and camp fires are handled by the server. Use it sparingly, for moments that matter; it holds for a few hours or until the party moves on.', {
+    do: str('"find", "play", "order" or "mood".'),
     kind: str('"music", "ambient" (a loop under the music: a crowd, rain, a cave) or "effect" (a short sound, played once). Not needed for play.'),
-    words: str('find: a few English words, for example "misty harbour night" or "heavy door creak". order: what it should sound like, in English, for example "slow fiddle and low strings, misty harbour at night, a little eerie".'),
+    words: str('mood: the mood word. find: a few English words, for example "misty harbour night" or "heavy door creak". order: what it should sound like, in English, for example "slow fiddle and low strings, misty harbour at night, a little eerie".'),
     id: str('play: the id from find. order: the id of the closest sound to play meanwhile, or an empty string.'),
   }),
   CAMPAIGN_TOOL,
@@ -543,7 +543,8 @@ export class ClaudeDM implements DungeonMaster {
             if (what === 'find') return findSound(game, { kind: i.kind, words: i.words });
             if (what === 'play') return playSound(game, { id: i.id });
             if (what === 'order') return orderSound(game, { kind: i.kind, description: i.words, meanwhile: i.id });
-            throw new Error('do must be "find", "play" or "order".');
+            if (what === 'mood') return moodSound(game, { words: i.words });
+            throw new Error('do must be "find", "play", "order" or "mood".');
           }
           case 'fact':
             return settleFact(game, { about: String(i.about ?? ''), truth: String(i.truth ?? ''), toldBy: String(i.told_by ?? ''), told: String(i.told ?? ''), by: 'dm' });

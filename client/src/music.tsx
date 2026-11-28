@@ -2,10 +2,11 @@
 // crossfades between tracks, and remembers each player's mute and volume in the browser.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SoundPick, Soundtrack } from '../../shared/types';
-import { MUSIC_CONTEXTS, MUSIC_FALLBACK, ambientFor, type MusicContext, type MusicManifest, type MusicTrack } from '../../shared/music';
+import { MUSIC_CONTEXTS, MUSIC_FALLBACK, ambientFor, moodNow, type MusicContext, type MusicManifest, type MusicMood, type MusicTrack, type Sting } from '../../shared/music';
 import type { Weather } from '../../shared/weather';
 import { useT } from './i18n';
 import { sfx } from './sfx';
+import { STING_DOM_EVENT, type SfxEvent } from '../../shared/sfx';
 import { narrator, useNarratorState } from './narrator';
 import { masterLevel, onMasterChange, setPrefs, usePrefs } from './ui/prefs';
 import { sfx as uiSound } from './ui/sound';
@@ -18,11 +19,22 @@ const MANIFEST_REFRESH_MS = 30_000;
 const FADE_FIGHT = 0.9;
 /** Leaving a fight: the battle music resolves slowly into the scene's music instead of cutting. */
 const FADE_AFTER_FIGHT = 4;
-/** How loud music and ambient sound stay while the narrator reads. */
+/** How loud music and ambient sound stay while the narrator reads or a sting plays. */
 const DUCK = 0.35;
+/** Moods drift in and out; a mood never cuts. */
+const FADE_MOOD = 4;
+/** A sting plays at most this long, then fades over the last moment of it. */
+const STING_MAX = 8;
+const STING_TAIL = 1.5;
+/** The same sting is not played twice within this many milliseconds. */
+const STING_GAP_MS = 3000;
+/** After a sting the music comes back slowly. */
+const DUCK_RELEASE_STING = 1.2;
 
 interface Settings { muted: boolean; volume: number; ambient: number; ambientMuted: boolean }
-interface Voice { track: MusicTrack; context: MusicContext; el: HTMLAudioElement; gain: GainNode }
+interface Voice { track: MusicTrack; context: MusicContext; mood: MusicMood | null; el: HTMLAudioElement; gain: GainNode }
+/** Where a piece was left is kept per scene and mood, so the tavern tune resumes after a mood has passed. */
+const slot = (context: MusicContext, mood: MusicMood | null) => (mood ? `${context}:${mood}` : context);
 export interface MusicSnapshot extends Settings {
   /** The server has music switched on. */
   enabled: boolean;
@@ -56,8 +68,8 @@ export class MusicPlayer {
   private ambientMaster: GainNode | null = null;
   private ambientVoice: Voice | null = null;
   /** Where each context's music was interrupted, so the tavern tune resumes after a fight. */
-  private resume = new Map<MusicContext, { id: string; time: number }>();
-  private lastPlayed = new Map<MusicContext, string>();
+  private resume = new Map<string, { id: string; time: number }>();
+  private lastPlayed = new Map<string, string>();
   private listeners = new Set<() => void>();
   private snap: MusicSnapshot;
   private started = false;
@@ -133,6 +145,19 @@ export class MusicPlayer {
     if (sky.weather === this.sky.weather && sky.night === this.sky.night) return;
     this.sky = sky;
     if (this.context !== 'combat' && this.context !== 'boss') this.syncAmbient();
+    this.sync();
+  }
+
+  private story: { mood: MusicMood; context: string } | null = null;
+  private moodNow(): MusicMood | null { return moodNow(this.context, this.sky.night, this.story); }
+
+  /** The mood the story put on (the Dungeon Master, a camp): it holds for one kind of scene, like a pick. */
+  setStoryMood(m: { mood: MusicMood; context: string } | null | undefined) {
+    const next = m ? { mood: m.mood, context: m.context } : null;
+    if (next?.mood === this.story?.mood && next?.context === this.story?.context) return;
+    this.story = next;
+    this.sync();
+    this.emit();
   }
 
   setContext(context: MusicContext) {
@@ -156,21 +181,60 @@ export class MusicPlayer {
   }
 
   /** While the narrator reads, music and ambient sound step back so the voice is easy to follow. */
-  private ducked = false;
+  private duckers = new Set<string>();
+  private get ducked() { return this.duckers.size > 0; }
   private musicLevel(s: Settings) { return (s.muted ? 0 : s.volume) * masterLevel() * (this.ducked ? DUCK : 1); }
   private ambientLevel(s: Settings) { return (s.ambientMuted ? 0 : s.ambient) * masterLevel() * (this.ducked ? DUCK : 1); }
 
-  /** Lower the music while the narrator speaks, and bring it back afterwards. */
-  duck(on: boolean) {
-    if (on === this.ducked) return;
-    this.ducked = on;
-    if (!this.ctx) return;
+  /** Lower the music while the narrator speaks (or a sting plays), and bring it back afterwards. */
+  duck(on: boolean, who = 'narrator', release = 0.6) {
+    const was = this.ducked;
+    if (on) this.duckers.add(who); else this.duckers.delete(who);
+    if (was === this.ducked || !this.ctx) return;
     const now = this.ctx.currentTime;
     for (const [node, level] of [[this.master, this.musicLevel(this.settings)], [this.ambientMaster, this.ambientLevel(this.settings)]] as const) {
       if (!node) continue;
       node.gain.cancelScheduledValues(now);
-      node.gain.setTargetAtTime(level, now, on ? 0.25 : 0.6);
+      node.gain.setTargetAtTime(level, now, this.ducked ? 0.25 : release);
     }
+  }
+
+  private lastSting = new Map<Sting, number>();
+  private stingPlaying = false;
+
+  /** A short piece for a big moment, over the music, which steps back under it. Nothing happens without one in the library. */
+  sting(name: Sting) {
+    const ctx = this.ctx;
+    const srcs = this.manifest.stings?.[name];
+    if (!ctx || !this.master || ctx.state !== 'running' || !this.manifest.enabled || !srcs?.length || this.stingPlaying) return;
+    if (this.settings.muted || this.settings.volume <= 0 || masterLevel() <= 0) return;
+    const at = performance.now();
+    if (at - (this.lastSting.get(name) ?? -1e9) < STING_GAP_MS) return;
+    this.lastSting.set(name, at);
+    const el = new Audio(srcs[Math.floor(Math.random() * srcs.length)]);
+    el.preload = 'auto';
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    try { ctx.createMediaElementSource(el).connect(gain).connect(ctx.destination); } catch { return; }
+    this.stingPlaying = true;
+    const done = () => {
+      if (!this.stingPlaying) return;
+      this.stingPlaying = false;
+      this.duck(false, 'sting', DUCK_RELEASE_STING);
+      el.pause(); el.removeAttribute('src'); el.load(); gain.disconnect();
+    };
+    el.addEventListener('error', done);
+    el.addEventListener('ended', done);
+    el.play().then(() => {
+      const now = ctx.currentTime;
+      const length = Math.min(STING_MAX, Number.isFinite(el.duration) && el.duration > 0 ? el.duration : STING_MAX);
+      this.duck(true, 'sting');
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(this.settings.volume * masterLevel(), now + 0.05);
+      gain.gain.setValueAtTime(this.settings.volume * masterLevel(), now + Math.max(0.1, length - STING_TAIL));
+      gain.gain.linearRampToValueAtTime(0, now + length);
+      setTimeout(done, length * 1000 + 100);
+    }).catch(done);
   }
 
   setMuted(muted: boolean) { this.save({ ...this.settings, muted }); }
@@ -198,12 +262,16 @@ export class MusicPlayer {
   }
 
   private musicTracks() { return this.manifest.tracks.filter((t) => t.layer !== 'ambient'); }
+  /** A scene's everyday music: mood pieces never stand in for it. */
+  private sceneTracks() { return this.musicTracks().filter((t) => !t.mood); }
   private ambientTracks() { return this.manifest.tracks.filter((t) => t.layer === 'ambient'); }
 
-  private candidates(context: MusicContext): MusicTrack[] {
+  private candidates(context: MusicContext, mood: MusicMood | null): MusicTrack[] {
+    const moody = mood ? this.musicTracks().filter((t) => t.mood === mood) : [];
+    if (moody.length) return moody;
     if (this.picks.music?.context === context) return [this.picks.music];
     for (const c of [context, ...MUSIC_FALLBACK[context]]) {
-      const found = this.musicTracks().filter((t) => t.context === c);
+      const found = this.sceneTracks().filter((t) => t.context === c);
       if (found.length) return found;
     }
     return [];
@@ -213,16 +281,20 @@ export class MusicPlayer {
   private sync() {
     if (!this.ctx || !this.master || this.ctx.state !== 'running') return;
     this.syncAmbient();
-    const options = this.settings.muted ? [] : this.candidates(this.context);
-    if (this.voice && this.voice.context === this.context && options.some((t) => t.id === this.voice!.track.id)) return;
+    const mood = this.moodNow();
+    const options = this.settings.muted ? [] : this.candidates(this.context, mood);
+    // The mood actually playing: none when the library has no piece for it.
+    const playing = options.length && options[0].mood ? mood : null;
+    if (this.voice && this.voice.context === this.context && this.voice.mood === playing && options.some((t) => t.id === this.voice!.track.id)) return;
     const fight = this.context === 'combat' || this.context === 'boss';
     const fromFight = !fight && !!this.voice && (this.voice.context === 'combat' || this.voice.context === 'boss');
-    const fade = fight ? FADE_FIGHT : fromFight ? FADE_AFTER_FIGHT : FADE;
+    const moody = !!playing || !!this.voice?.mood;
+    const fade = fight ? FADE_FIGHT : fromFight ? FADE_AFTER_FIGHT : moody ? FADE_MOOD : FADE;
     this.fadeOut(fade);
     if (!options.length) return;
-    const saved = this.resume.get(this.context);
+    const saved = this.resume.get(slot(this.context, playing));
     const resumed = !fight && saved ? options.find((t) => t.id === saved.id) : undefined;
-    this.play(resumed ?? this.pick(options), resumed ? saved!.time : 0, fade);
+    this.play(resumed ?? this.pick(options, playing), resumed ? saved!.time : 0, fade, playing);
   }
 
   /** The ambient loop belongs to the scene. Fights keep the loop of the scene they started in. */
@@ -245,7 +317,7 @@ export class MusicPlayer {
     const gain = ctx.createGain();
     gain.gain.value = 0;
     try { ctx.createMediaElementSource(el).connect(gain).connect(this.ambientMaster); } catch { return; }
-    const voice: Voice = { track, context: this.context, el, gain };
+    const voice: Voice = { track, context: this.context, mood: null, el, gain };
     this.ambientVoice = voice;
     el.addEventListener('error', () => {
       if (this.ambientVoice !== voice) return;
@@ -272,26 +344,26 @@ export class MusicPlayer {
     setTimeout(() => this.drop(voice), FADE * 1000 + 100);
   }
 
-  private pick(options: MusicTrack[]): MusicTrack {
-    const last = this.lastPlayed.get(this.context);
+  private pick(options: MusicTrack[], mood: MusicMood | null): MusicTrack {
+    const last = this.lastPlayed.get(slot(this.context, mood));
     const fresh = options.length > 1 ? options.filter((t) => t.id !== last) : options;
     return fresh[Math.floor(Math.random() * fresh.length)];
   }
 
-  private play(track: MusicTrack, at: number, fade: number) {
+  private play(track: MusicTrack, at: number, fade: number, mood: MusicMood | null) {
     const ctx = this.ctx!;
     const el = new Audio(track.src);
     el.preload = 'auto';
     const gain = ctx.createGain();
     gain.gain.value = 0;
     try { ctx.createMediaElementSource(el).connect(gain).connect(this.master!); } catch { return; }
-    const voice: Voice = { track, context: this.context, el, gain };
+    const voice: Voice = { track, context: this.context, mood, el, gain };
     this.voice = voice;
-    this.lastPlayed.set(this.context, track.id);
+    this.lastPlayed.set(slot(this.context, mood), track.id);
     if (at > 0) el.addEventListener('loadedmetadata', () => { if (at < el.duration - 5) el.currentTime = at; }, { once: true });
     const next = () => {
       if (this.voice !== voice) return;
-      this.resume.delete(voice.context);
+      this.resume.delete(slot(voice.context, voice.mood));
       this.drop(voice);
       this.voice = null;
       this.sync();
@@ -315,7 +387,7 @@ export class MusicPlayer {
     const voice = this.voice;
     if (!voice || !this.ctx) return;
     this.voice = null;
-    this.resume.set(voice.context, { id: voice.track.id, time: voice.el.currentTime });
+    this.resume.set(slot(voice.context, voice.mood), { id: voice.track.id, time: voice.el.currentTime });
     const now = this.ctx.currentTime;
     voice.gain.gain.cancelScheduledValues(now);
     voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
@@ -335,8 +407,14 @@ const isMusicContext = (x: string): x is MusicContext => (MUSIC_CONTEXTS as read
 
 export const music = new MusicPlayer();
 
+/** Which game moments get a piece of their own over the music. */
+const STING_FOR: Partial<Record<SfxEvent, Sting>> = { hit_crit: 'crit', hero_down: 'down', level_up: 'level', victory: 'victory' };
+sfx.onMoment((e) => { const s = STING_FOR[e]; if (s) music.sting(s); });
+if (typeof window !== 'undefined') window.addEventListener(STING_DOM_EVENT, (e) => { if ((e as CustomEvent).detail === 'reveal') music.sting('reveal'); });
+
 /** Keep the music in step with the game. Call once, near the top of the app. */
 export function useMusic(context: MusicContext, soundtrack?: Soundtrack | null, sky?: { weather?: Weather | null; night: boolean }) {
+  useEffect(() => { music.setStoryMood(soundtrack?.mood); }, [soundtrack?.mood?.mood, soundtrack?.mood?.context]);
   useEffect(() => { music.start(); }, []);
   useEffect(() => { music.setSky(sky ?? { night: false }); }, [sky?.weather, sky?.night]);
   useEffect(() => { music.setContext(context); }, [context]);
