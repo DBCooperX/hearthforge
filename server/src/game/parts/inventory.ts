@@ -297,10 +297,11 @@ export class InventoryPart {
       return;
     }
     const camp = wild ? buildCamp(this, plan) : undefined;
+    const from = w.minutes;
     this.advanceTime(8 * 60);
     this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest', ...(camp ? { camp } : {}) } });
     if (camp?.talks.length) this.campAsk = this.s.logSeq;
-    this.beats.push({ kind: 'rest', long: true });
+    this.beats.push({ kind: 'rest', long: true, from, to: w.minutes });
     campMood(this);
   }
 

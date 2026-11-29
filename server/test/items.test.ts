@@ -206,3 +206,37 @@ describe('strict tool schemas', () => {
     expect(got.quantity).toBe(1);
   });
 });
+
+describe('things left lying about', () => {
+  it('remembers an item put down here, lists it in the world and takes it off the ground when it is picked up again', () => {
+    const g = game();
+    const hero = g.s.characters[0];
+    const def = ITEMS.potion_healing;
+    g.grantItem(hero.id, def.id, 1);
+    const out = g.takeItem({ characterId: hero.id, item: def.id, left: true });
+    expect(out).toMatchObject({ removed: 1 });
+    expect(g.lyingHere().map((x) => x.defId)).toEqual([def.id]);
+    expect(describeWorld(g)).toMatch(/Left lying here/);
+    g.grantItem(hero.id, def.id, 1);
+    expect(g.lyingHere()).toEqual([]);
+  });
+
+  it('does not list what was used up rather than left', () => {
+    const g = game();
+    const hero = g.s.characters[0];
+    g.grantItem(hero.id, ITEMS.potion_healing.id, 1);
+    g.takeItem({ characterId: hero.id, item: ITEMS.potion_healing.id });
+    expect(g.lyingHere()).toEqual([]);
+  });
+});
+
+describe('the long rest', () => {
+  it('tells the Dungeon Master when the party lay down and when they woke', () => {
+    const g = game();
+    g.takeBeats();
+    g.longRest();
+    const beat = g.takeBeats().find((b) => b.kind === 'rest');
+    expect(beat).toMatchObject({ kind: 'rest', long: true });
+    expect((beat as { to: number }).to - (beat as { from: number }).from).toBe(8 * 60);
+  });
+});

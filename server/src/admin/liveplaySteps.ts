@@ -118,7 +118,7 @@ async function weather({ t }: StepEnv) {
   const errors = await t.toolbox({ op: 'weather', kind: 'fog', hours: 4 });
   if (errors.length) return o.fail(`The toolbox would not set the weather: ${errors.join(' ')}`);
   o.expect(g.weather() === 'fog', 'The toolbox set fog.', `The weather is "${g.weather()}" after setting fog.`);
-  const entries = await t.say(say(t, 'Während wir weiterziehen, braut sich über den Hügeln ein schwerer Sturm zusammen.', 'As we walk on, a heavy storm gathers over the hills.'));
+  const entries = await t.say(say(t, 'Plötzlich bricht über der Stadt ein schwerer Sturm los: Regen prasselt, es donnert.', 'Suddenly a heavy storm breaks over the town: rain hammers down and thunder rolls.'));
   o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
   const called = t.toolCount('weather');
   o.hope(called > 0, `The Dungeon Master called the weather tool ${called} time${called === 1 ? '' : 's'}.`, 'The Dungeon Master narrated a storm without calling the weather tool.');
@@ -134,6 +134,8 @@ async function travel({ t }: StepEnv) {
   const places = (view?.locations ?? []).filter((l) => l.id !== view?.placeId && !l.parentId && l.kind !== 'tavern' && l.kind !== 'shop');
   if (!here || !places.length) return o.skip('No other place is known to walk to.');
   const target = places.sort((a, b) => hexDist(here, a) - hexDist(here, b))[0];
+  // Story travel only reaches a few hexes; a farther place would fail for a reason that has nothing to do with the Dungeon Master.
+  if (hexDist(here, target) > 4) return o.skip(`The nearest other place (${target.name}) is ${hexDist(here, target)} hexes away, more than a story trip covers.`);
   const minutes = g.world.minutes;
   const entries = await t.say(say(t, `Wir machen uns auf den Weg nach ${target.name}.`, `We set out for ${target.name}.`));
   // The Dungeon Master may propose the trip and wait for the table to say yes.
@@ -301,9 +303,9 @@ async function fight({ t }: StepEnv) {
   if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
   await t.toolbox({ op: 'weather', kind: 'fog', hours: 6 }, true);
   const mark = t.mark();
-  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 2 }], opening: 'ambush' }, true);
+  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 4 }], opening: 'ambush' }, true);
   if (errors.length || phase0() !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${phase0()}"`}`); }
-  o.pass('The toolbox started a fight with two goblins who ambush the party (so they move first).');
+  o.pass('The toolbox started a fight with goblins who ambush the party (so they move first). Fights are scaled to the party, so four goblins make two against two heroes.');
   o.hope(g.fieldWeather() === 'fog', 'The battle map is foggy.', `The battle weather is "${g.fieldWeather()}", not fog.`);
   const log: string[] = [];
   let stalls = 0;
@@ -367,12 +369,12 @@ async function sound({ t }: StepEnv) {
   if (size === 0) return o.skip('The sound library is empty, so there is nothing to find. (Nothing is ordered.)');
   const entries = await t.say(say(t, 'Könnte die Musik bitte zur Stimmung dieses Ortes passen?', 'Could the music please fit the mood of this place?'));
   o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
-  const found = t.toolCount('find_sound') + t.toolCount('play_sound');
-  o.hope(found > 0, `The Dungeon Master looked in the library or played from it (${found} call${found === 1 ? '' : 's'}).`, 'The Dungeon Master did not use the sound tools.');
+  const found = t.toolCount('sound:find'), played = t.toolCount('sound:play');
+  o.hope(found + played > 0, `The Dungeon Master used the library: ${found} search${found === 1 ? '' : 'es'}, ${played} play${played === 1 ? '' : 's'}.`, 'The Dungeon Master did not use the sound tool.');
   const pick = g.s.soundtrack?.music;
   o.info(pick ? `Music now: "${pick.title}" (from the library).` : 'No music is set by the Dungeon Master.');
   o.expect(t.library.size() === size, `The library did not grow (${size} entries).`, `THE LIBRARY GREW from ${size} to ${t.library.size()} entries.`);
-  o.info(`New sounds the Dungeon Master tried to order: ${t.refusedOrders} (all refused).`);
+  o.info(`New sounds the Dungeon Master asked to have made: ${t.meter.orders} (all refused).`);
   o.quote('The answer', dmText(entries));
 }
 

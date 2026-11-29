@@ -104,7 +104,18 @@ export class Meter {
     this.byModel.set(sample.model, m);
   }
 
-  tool(name: string) { this.tools.set(name, (this.tools.get(name) ?? 0) + 1); }
+  /** Actual orders for new sounds the model asked for with the sound tool (each one was refused). */
+  orders = 0;
+
+  tool(name: string, input: Record<string, unknown> = {}) {
+    this.tools.set(name, (this.tools.get(name) ?? 0) + 1);
+    // The sound tool does several things; count them apart so the report can say what the model did.
+    if (name === 'sound' && typeof input.do === 'string') {
+      const key = `sound:${input.do}`;
+      this.tools.set(key, (this.tools.get(key) ?? 0) + 1);
+      if (input.do === 'order') this.orders++;
+    }
+  }
 }
 
 /**
@@ -196,7 +207,7 @@ export interface LivePlayDeps {
   /** The sound library, for reading only. */
   library: { find: NonNullable<RoomHooks['sounds']>['find']; get: NonNullable<RoomHooks['sounds']>['get']; size(): number };
   /** The real Dungeon Master for one run, reporting its usage and tool calls. Null when there is no API key. */
-  makeDm(on: { usage: (s: UsageSample) => void; tool: (table: string, name: string) => void }, cheap: boolean): DungeonMaster | null;
+  makeDm(on: { usage: (s: UsageSample) => void; tool: (table: string, name: string, input: Record<string, unknown>) => void }, cheap: boolean): DungeonMaster | null;
   models(cheap: boolean): ModelConfig;
   pace?: Pace;
   /** A hook for tests to see the table. */
@@ -207,8 +218,8 @@ export class Table {
   bot = new Bot();
   readonly hostId = 'playtest-host';
   readonly room: Room;
-  /** Orders for new sounds the Dungeon Master tried to make, which the table refused. */
-  refusedOrders = 0;
+  /** How often the table was asked whether a sound may be ordered (the state of every turn asks); not the same as orders. */
+  gateChecks = 0;
   /** The step in progress, for notes and quotes. */
   out = new Outcome();
   /** Set when the run must stop. */
@@ -227,7 +238,7 @@ export class Table {
       sounds: {
         find: (k, w) => lib.find(k, w),
         get: (i) => lib.get(i),
-        orderGate: () => { this.refusedOrders++; return 'this is a playtest, which never orders new sounds'; },
+        orderGate: () => { this.gateChecks++; return 'this is a playtest, which never orders new sounds'; },
         order: () => { throw new Error('a playtest never orders sounds'); },
       },
     };
@@ -379,7 +390,7 @@ export class LivePlay {
     const table = (): Table => this.table!;
     const real = this.deps.makeDm({
       usage: (s) => { this.deps.usage.record(s); meter.add(s); },
-      tool: (_t, name) => meter.tool(name),
+      tool: (_t, name, input) => meter.tool(name, input),
     }, cheap);
     if (!real) throw new PlaytestError('no_dm');
     const models = this.modelsOf(cheap);
@@ -515,7 +526,7 @@ export class LivePlay {
     out.push(`- Models: background ${models.background}, standard ${models.standard}, key moments ${models.key}${cheap ? ' (key moments were run on the standard model on purpose)' : ''}`);
     out.push(`- Cost: **${usd(meter.spent)}** actual, ${usd(view.estimate)} estimated, ${usd(view.cap)} cap; ${meter.calls} AI calls`);
     out.push('- Nothing was made: no music, sound effects, ambient loops, icons, pictures or voice. '
-      + `${t.refusedOrders ? `The Dungeon Master tried to order ${t.refusedOrders} new sound${t.refusedOrders === 1 ? '' : 's'} and was refused.` : 'The Dungeon Master did not try to order a sound.'}`);
+      + `${meter.orders ? `The Dungeon Master tried to order ${meter.orders} new sound${meter.orders === 1 ? '' : 's'} and was refused.` : 'The Dungeon Master did not try to order a sound.'}`);
     out.push(`- Sound library: ${library[0]} entries before, ${library[1]} after${library[0] === library[1] ? ' (unchanged)' : ' (CHANGED: something was added or removed)'}.`);
     if (t.dm.swapped) out.push('- The cap was reached, so the rest of the run was played by the scripted Dungeon Master: results after that point say nothing about the AI.');
     out.push('');
