@@ -90,7 +90,7 @@ export function NarratorLibrary() {
             <fieldset key={lang} className="narrator-voices">
               <legend>{lang === 'de' ? t('German story') : t('English story')}</legend>
               <ul className="art-packs">
-                {lib.piper.filter((v) => v.lang === lang).map((v) => (
+                {lib.piper.filter((v) => v.lang === lang && !v.people).map((v) => (
                   <li key={v.id} className={c.piper[lang] === v.id ? 'art-pack on' : 'art-pack'}>
                     <label>
                       <input type="radio" name={`piper-${lang}`} checked={c.piper[lang] === v.id} disabled={busy || !lib.piperReady} onChange={() => choose({ piper: { ...c.piper, [lang]: v.id } })} />
@@ -136,6 +136,47 @@ export function NarratorLibrary() {
           </select>
         </div>
       )}
+
+      {c.provider !== 'off' && (
+        <div className="setting">
+          <span>{t('Own voices for people')}<br /><span className="muted small">{t('Important people of the story read their quoted lines in a voice of their own, chosen to fit them and kept for good. The narrator reads the rest. Heroes are never voiced.')}</span></span>
+          <input type="checkbox" checked={c.npcVoices} disabled={busy} onChange={(e) => choose({ npcVoices: e.target.checked })} aria-label={t('Own voices for people')} />
+        </div>
+      )}
+      {c.provider === 'elevenlabs' && c.npcVoices && (
+        <p className="muted small">{t('People speak in the other voices of your ElevenLabs account: {n} right now. Add voices to the account to have more.', { n: lib.npcPool.en })}</p>
+      )}
+      {c.provider === 'piper' && c.npcVoices && lib.piperReady && (['en', 'de'] as Lang[]).map((lang) => {
+        const voices = lib.piper.filter((v) => v.lang === lang && v.id !== c.piper[lang]);
+        const missing = voices.filter((v) => !v.installed);
+        return (
+          <fieldset key={`people-${lang}`} className="narrator-voices">
+            <legend>{lang === 'de' ? t('Voices for people, German story') : t('Voices for people, English story')}</legend>
+            <p className="muted small">
+              {t('{n} voices ready for people.', { n: lib.npcPool[lang] })}{' '}
+              {missing.length > 0 && <button type="button" className="link" disabled={busy || missing.every((v) => v.downloading)} onClick={() => void act({ do: 'download_people', lang })}>{t('Download all (about {n} MB)', { n: missing.reduce((sum, v) => sum + v.mb, 0) })}</button>}
+            </p>
+            <ul className="art-packs">
+              {voices.filter((v) => v.people).map((v) => (
+                <li key={v.id} className={v.installed ? 'art-pack on' : 'art-pack'}>
+                  <label>
+                    <span>
+                    <b>{t(v.label)}</b>
+                    <small>{[v.speakers ? t('{n} speakers', { n: v.speakers.length }) : '', v.installed ? t('On the server') : v.downloading ? t('Downloading…') : t('About {n} MB to download', { n: v.mb })].filter(Boolean).join(' · ')}</small>
+                    </span>
+                  </label>
+                  <span className="art-pack-actions">
+                    {!v.installed && !v.downloading && <button type="button" className="link" disabled={busy} onClick={() => void act({ do: 'download', voice: v.id })}>{t('Download')}</button>}
+                    <a href={v.card} target="_blank" rel="noreferrer noopener">{t('Licence')}</a>
+                    {v.installed && <button type="button" className="link danger" disabled={busy} onClick={() => void act({ do: 'remove', voice: v.id })}>{t('Remove')}</button>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="muted small">{t('The other narrator voices above also speak for people once they are on the server.')}</p>
+          </fieldset>
+        );
+      })}
 
       {c.provider === 'piper' && (
         <div className="setting">

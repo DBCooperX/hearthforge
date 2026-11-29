@@ -1,4 +1,5 @@
 import { CLASS_INFO } from '../../../shared/content';
+import { levelUpWaiting } from './LevelUp';
 import { BEAST_FORMS, shownResources } from '../../../shared/classes';
 import { MAX_LEVEL, XP_THRESHOLDS, type Character, type CompanionStance, type GameState, type InvLoc } from '../../../shared/types';
 import { artOfCharacter, companionFace, heroPortraitUrl } from '../game/heroArt';
@@ -104,7 +105,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
               <div className="xpbar" title={c.level < MAX_LEVEL ? t('{xp} / {next} XP to level {level}', { xp: c.xp, next: XP_THRESHOLDS[c.level], level: c.level + 1 }) : `${c.xp} XP`}>
                 <div style={{ width: `${c.level < MAX_LEVEL ? Math.min(100, ((c.xp - XP_THRESHOLDS[c.level - 1]) / (XP_THRESHOLDS[c.level] - XP_THRESHOLDS[c.level - 1])) * 100) : 100}%` }} />
               </div>
-              {mine && c.pending.length > 0 && <button className="levelup-badge" onClick={(e) => { e.stopPropagation(); onLevelUp(c); }}><UiGlyph id="level_up" /> {t('Level up')}</button>}
+              {mine && levelUpWaiting(c) && <button className="levelup-badge" onClick={(e) => { e.stopPropagation(); onLevelUp(c); }}><UiGlyph id="level_up" /> {t('Level up')}</button>}
               {shownResources(c).length > 0 && (
                 <div className="uses">
                   {shownResources(c).map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={`${t(r.def.name)}: ${r.left} / ${r.max}`}><FeatureGlyph id={r.def.id} /> {r.left}</span>)}

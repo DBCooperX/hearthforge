@@ -19,7 +19,7 @@ import { Variety } from './Variety';
 import { Campaign } from './Campaign';
 import type { BinItem } from '../../../shared/accounts';
 import { Icon, type IconName } from './icons';
-import { inn, innDownload, InnError } from './innkeeperApi';
+import { inn, innArchive, innDownload, InnError } from './innkeeperApi';
 import { signedOut } from '../account';
 import type { AccountRow, AccountView, InviteView, LegacySeat, Role } from '../../../shared/accounts';
 import { playTime } from './Profile';
@@ -935,24 +935,25 @@ function BackupsPane({ fail, say }: PaneProps) {
     <div className="inn-stack">
       <div className="inn-row">
         <button type="button" className="primary" disabled={busy} onClick={() => void run(() => inn('/backup', { method: 'POST' }), () => t('Backup made.'))}>{t('Back up now')}</button>
-        <button type="button" disabled={busy} onClick={() => innDownload('/backup').catch(fail)}>{t('Download a backup')}</button>
+        <button type="button" disabled={busy} onClick={() => innArchive().catch(fail)}>{t('Download a backup')}</button>
         <button type="button" disabled={busy} onClick={() => file.current?.click()}>{t('Restore from a file')}</button>
-        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?${q}`, { raw: f }), restored); }); }} />
+        <input ref={file} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?${q}`, { raw: f }), restored); }); }} />
       </div>
       <label className="inn-check"><input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} />{t('When restoring, also take the settings and bans of the backup')}</label>
-      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings, the bans and the lists of sounds and icons. It never holds the API key or passwords, nor the audio files and icon sheets (download those under Sound and voice → Library and Art → Icons). The server makes one by itself every day and keeps the newest {n}.', { n: 14 })}</p>
+      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings, bans, accounts and credits, and every file: the sounds, the icons and the painted pictures. It never holds the API key or passwords. The server makes one by itself every day and keeps the newest {n}. The files are kept only once however many backups name them, so a new day only adds what is new. A download is one zip, and restoring takes that zip (or an older .json).', { n: 14 })}</p>
       {list.length === 0 ? <p className="muted">{t('No backup on the server yet.')}</p> : (
         <table className="inn-table">
-          <thead><tr><th>{t('Backup')}</th><th>{t('Made')}</th><th className="num">{t('Tables')}</th><th className="num">{t('Size')}</th><th /></tr></thead>
+          <thead><tr><th>{t('Backup')}</th><th>{t('Made')}</th><th className="num">{t('Tables')}</th><th className="num">{t('Files')}</th><th className="num">{t('Size')}</th><th /></tr></thead>
           <tbody>
             {list.map((b) => (
               <tr key={b.name}>
                 <td className="mono">{b.name.replace(/^hearthforge-|\.json$/g, '')}</td>
                 <td>{new Date(b.at).toLocaleString(lang)}</td>
                 <td className="num">{b.tables}</td>
+                <td className="num">{b.files}</td>
                 <td className="num">{b.sizeKb} kB</td>
                 <td className="inn-actions">
-                  <button type="button" disabled={busy} onClick={() => innDownload(`/backup?name=${encodeURIComponent(b.name)}`).catch(fail)}>{t('Download')}</button>
+                  <button type="button" disabled={busy} onClick={() => innArchive(b.name).catch(fail)}>{t('Download')}</button>
                   <button type="button" disabled={busy} onClick={() => { void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?name=${encodeURIComponent(b.name)}${q}`, { method: 'POST' }), restored); }); }}>{t('Restore')}</button>
                   <button type="button" className="link danger" disabled={busy} onClick={() => { void ask(t('Delete this backup?'), { danger: true }).then((yes) => { if (yes) void run(() => inn('/backup/delete', { body: { name: b.name } })); }); }}>{t('Delete')}</button>
                 </td>

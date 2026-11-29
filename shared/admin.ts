@@ -230,7 +230,7 @@ export interface AdminCampaign {
   secrets: { id: string; text: string; after: string; revealedDay: number | null }[];
   /** Questions of the story the Dungeon Master has settled, with what people told the party. `truth` is empty while unsettled. */
   facts: { id: string; about: string; truth: string; day: number; told: { who: string; text: string; day: number }[] }[];
-  npcs: { id: string; name: string; role: string; disposition: string; met: boolean; place: string; notes: string[] }[];
+  npcs: { id: string; name: string; role: string; disposition: string; met: boolean; place: string; notes: string[]; /** Their voice per narrator setup, see shared/npcVoices.ts. */ voices: Record<string, { key: string; name?: string }> }[];
   places: { id: string; name: string; kind: string; discovered: boolean; visited: boolean; origin: 'seed' | 'dm'; cleared: number | null; total: number | null }[];
   factions: { id: string; name: string; standing: number }[];
   /** Newest last. `day` is the world day (1 is the first). Negative days came before the adventure. */
@@ -287,4 +287,5 @@ export interface UsageReport {
 
 export interface LogLine { id: number; at: number; level: 'info' | 'warn' | 'error'; text: string }
 
-export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number }
+/** `files` is how many audio, icon and picture files the backup names; they are kept beside the backup, not in it. */
+export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number; files: number }

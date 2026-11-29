@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Guided level up
+- **A step-by-step level-up guide.** When a hero levels up, the guide opens by itself once nothing else is going on (never in a fight or while a check waits for its roll); the Level up badge on the party panel and the button on the character sheet open it again. Steps across the top: *New at this level*, one step per choice, *Done*.
+- **New at this level** shows exactly what each new level brought: hit points gained, the new hit die, a higher proficiency bonus, more mana, the spell slot table with the new slots marked, spells of a new grade within reach, stronger cantrips at 5, 11 and 17, the subclass at level 3 with its text, every new or improved class feature (and whether the engine or the Dungeon Master plays it), abilities learned without a choice, the choices still ahead, and a peek at the next level. The hero card beside it shows old and new numbers.
+- **Choices** (feat or ability scores, epic boons, spells, cantrips, fighting styles, expertise and other class options) are the same pickers as before, one step each; the server checks and applies each one. **Done** lists what was picked. Several levels at once show level by level. The SRD has one subclass per class, so the subclass is shown, not picked.
+- The server keeps what each level brought (`Character.levelNews`) until the player finishes the guide (`level_seen`). English and German.
+
+### Back up and restore all art and sound
+- **Backups now hold every file.** The daily backup, **Back up now** and **Download a backup** (Innkeeper → Backups) used to keep only the lists of sounds and icons. They now also cover the audio files, the icon sheets and every painted picture (scene pictures, portraits, battle figures). **Restore** brings tables, lists and files back together, also on a server that lost its data folder.
+- **Disk use stays small.** The files never change once written, so they are copied once into `backups/media` and shared by all kept backups (14 by default). A new day only copies what is new, and files no kept backup names any more are removed. The backup list shows how many files each backup names.
+- **One zip.** A downloaded backup is a zip with `backup.json` and the files; restoring takes that zip (older `.json` backups still work). It streams from the server, so big libraries do not fill the browser's memory.
+- **Pictures zip.** Innkeeper → Art → Illustrations → Latest pictures has **Download all pictures** and **Restore from a zip**, like the sound and icon libraries. Restoring skips pictures that are already there.
+- **Fix: same-named heroes at different tables.** Pictures, figures and facts were already kept per table (portraits by picture id, never by name). One shortcut was not: a refused or running portrait of hero `pc1` at one table could hold back the portrait of the `pc1` of another table. Those checks now include the table.
+
+### Party overview
 - Party overview: a window (key P, People button in the top bar) showing every hero and companion with hit points, spell points, concentration, conditions and spell effects, class resources, death saves and who plays whom.
 
 ### Previously on... and handouts

@@ -18,7 +18,7 @@ import { BattleReady } from './components/BattleReady';
 import { PartyPanel } from './components/PartyPanel';
 import { PartyOverview } from './components/PartyOverview';
 import { EntityProvider, StoryFeed } from './components/Story';
-import { LevelUp } from './components/LevelUp';
+import { LevelUp, levelUpWaiting } from './components/LevelUp';
 import { Journal } from './components/Journal';
 import { MobileTabs, type Pane } from './components/MobileTabs';
 import { Trade } from './components/Trade';
@@ -219,6 +219,17 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
 
   // A planned move only holds while nothing else changes.
   useEffect(() => { setRisky(null); setPlanned(null); }, [state?.combat?.turnIndex, state?.combat?.movementLeft, state?.combat?.disengaged, actor?.id, targeting]);
+
+  // A new level opens the level-up guide by itself, once, when nothing else is going on: never in a fight
+  // or while a check waits to be rolled. Later the party panel and the character sheet open it.
+  const guided = useRef(new Set<string>());
+  const newLevel = mine.find((c) => c.levelNews?.length && !guided.current.has(`${c.id}:${c.level}`));
+  useEffect(() => {
+    if (!newLevel || fighting || overlay || state?.check) return;
+    guided.current.add(`${newLevel.id}:${newLevel.level}`);
+    setSelectedId(newLevel.id);
+    setOverlay('levelup');
+  }, [newLevel?.id, newLevel?.level, fighting, overlay, !!state?.check]);
 
   // Leaving a fight or the map drops whatever was being aimed or planned.
   useEffect(() => { if (!combat) setTargeting(null); else { setTravelTarget(null); setOverlay((o) => (o === 'map' ? null : o)); } }, [!!combat]);
@@ -491,7 +502,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           onClose={() => { setOverlay(null); setGearOf(null); }} />}
         {overlay === 'sheet' && focus && <CharacterSheet state={state} character={focus} onSelect={setSelectedId} onClose={() => setOverlay(null)} mine={focus.ownerId === playerId} onLevelUp={() => setOverlay('levelup')}
           onCast={focus.ownerId === playerId ? (abilityId, targetId, level) => send({ t: 'ability', characterId: focus.id, abilityId, ...(targetId ? { targetId } : {}), ...(level ? { level } : {}) }) : undefined} />}
-        {overlay === 'levelup' && focus && focus.ownerId === playerId && focus.pending.length > 0 && <LevelUp key={focus.pending[0].id} character={focus} items={state.items} conn={conn} onClose={() => setOverlay(null)} />}
+        {overlay === 'levelup' && focus && focus.ownerId === playerId && levelUpWaiting(focus) && <LevelUp key={focus.id} character={focus} items={state.items} conn={conn} onClose={() => setOverlay(null)} />}
         {overlay === 'party' && <PartyOverview state={state} activeId={activeId} onClose={() => setOverlay(null)}
           onSheet={(c) => { setSelectedId(c.id); setOverlay('sheet'); }} onCompanion={(c) => { setGearOf(c.id); setOverlay('inventory'); }} />}
         {overlay === 'journal' && <Journal state={state} onClose={() => setOverlay(null)} onShowMap={combat ? undefined : (hex) => { setTravelTarget(sameHex(hex, state.world!.party) ? null : hex); setOverlay('map'); }} />}

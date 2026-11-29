@@ -36,6 +36,8 @@ export function PictureLibrary({ onKeys }: { onKeys: () => void }) {
   const [busy, setBusy] = useState<'save' | 'sample' | null>(null);
   const [sample, setSample] = useState<(PictureInfo & { kind: 'scene' | 'portrait' | 'figure' }) | null>(null);
   const [allAsks, setAllAsks] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [putting, setPutting] = useState(false);
 
   useEffect(() => { api<Library>('/api/pictures/library').then(setLib).catch(() => setError('failed')); }, []);
 
@@ -50,6 +52,28 @@ export function PictureLibrary({ onKeys }: { onKeys: () => void }) {
       setError(err instanceof Error ? err.message : 'failed');
       return false;
     } finally { setBusy(null); }
+  };
+
+  const download = async () => {
+    try {
+      const { url } = await api<{ url: string }>('/api/library/download', { kind: 'pictures' });
+      const a = document.createElement('a');
+      a.href = url; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch { setError('failed'); }
+  };
+
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    setPutting(true); setError(null); setNote(null);
+    try {
+      const res = await fetch('/api/pictures/restore', { method: 'POST', cache: 'no-store', headers: { [INNKEEPER_HEADER]: innkeeperSession(), 'content-type': 'application/zip' }, body: file });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(String(out?.error ?? 'failed'));
+      setLib(out as Library);
+      setNote(t('Put back {added} pictures, skipped {skipped} that were already here or not usable.', { added: out.restored.added, skipped: out.restored.skipped }));
+    } catch (err) { setError(err instanceof Error ? err.message : 'failed'); }
+    finally { setPutting(false); }
   };
 
   if (!lib) return <div className="settings-body"><p className="muted">{error ? t(PICTURE_ERRORS.failed) : t('Loading…')}</p></div>;
@@ -196,6 +220,15 @@ export function PictureLibrary({ onKeys }: { onKeys: () => void }) {
 
       <section>
         <h3>{t('Latest pictures')}</h3>
+        <p className="muted small">{t('Every painted picture (scenes, portraits and battle figures) can be kept as one zip and put back from it. The daily backup under Backups keeps them as well.')}</p>
+        {note && <p className="art-note" role="status">{note}</p>}
+        <span className="lib-download">
+          <button type="button" disabled={!lib.recent.length} onClick={() => void download()}>{t('Download all pictures')}</button>
+          <label className="link-button" title={t('Put back a pictures zip you downloaded earlier. Pictures that are already here are skipped.')}>
+            <input type="file" accept=".zip,application/zip" hidden disabled={putting} onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
+            {putting ? t('Putting back…') : t('Restore from a zip')}
+          </label>
+        </span>
         <PictureGallery pictures={lib.recent} canRepaint={hasKey} busy={!!busy} act={act} />
       </section>
     </div>
