@@ -178,30 +178,20 @@ function texFill(ctx: CanvasRenderingContext2D, g: Ctx, img: HTMLCanvasElement, 
   }
 }
 
-/** A thing painted from above (tree, boulder, crate) on its square, a little larger, with a soft shadow. */
-function paintedThing(ctx: CanvasRenderingContext2D, g: Ctx, x: number, y: number, list: HTMLCanvasElement[], scale: number) {
-  const S = g.S, rnd = g.rnd;
-  const img = list[Math.floor(rnd() * list.length)];
-  const k = (S * scale * (0.92 + rnd() * 0.16)) / Math.max(img.width, img.height);
-  const w = img.width * k, h = img.height * k;
-  const cx = (x + 0.5) * S + (rnd() - 0.5) * S * 0.1, cy = (y + 0.5) * S + (rnd() - 0.5) * S * 0.1;
-  // The shadow: the thing's own outline, dark and soft, thrown down and to the right.
-  const sh = canvas(Math.ceil(w + S * 0.4), Math.ceil(h + S * 0.4));
-  const sctx = sh.getContext('2d')!;
-  sctx.filter = `blur(${Math.max(2, S * 0.06)}px)`;
-  sctx.drawImage(img, S * 0.2, S * 0.2, w, h);
-  sctx.filter = 'none';
-  sctx.globalCompositeOperation = 'source-in';
-  sctx.fillStyle = '#0c080a';
-  sctx.fillRect(0, 0, sh.width, sh.height);
-  ctx.globalAlpha = 0.55;
-  ctx.drawImage(sh, cx - w / 2 - S * 0.2 + S * 0.12, cy - h / 2 - S * 0.2 + S * 0.16);
-  ctx.globalAlpha = 1;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate((rnd() - 0.5) * 0.3);
-  ctx.drawImage(img, -w / 2, -h / 2, w, h);
-  ctx.restore();
+/**
+ * Where a painted tree, boulder or piece of furniture stands up on the board (the browser draws it upright on top):
+ * a soft dark patch on its square, thrown a little down and to the right, so it sits on the ground and does not float.
+ */
+function footShadow(ctx: CanvasRenderingContext2D, g: Ctx, x: number, y: number, r: number) {
+  const S = g.S, cx = (x + 0.58) * S, cy = (y + 0.66) * S, R = S * r;
+  const grad = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R);
+  grad.addColorStop(0, 'rgba(10,7,6,0.55)');
+  grad.addColorStop(0.6, 'rgba(10,7,6,0.3)');
+  grad.addColorStop(1, 'rgba(10,7,6,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, R * 1.15, R * 0.85, 0.25, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 const each = (g: Ctx, test: Test, fn: (x: number, y: number, ch: string) => void) => {
@@ -626,10 +616,11 @@ export function paintedGround(rows: string[], biome: Biome, size = 64, art: Grou
   }
 
   // Trees, boulders and furniture, each with its shadow and ink.
-  // Trees first from the back, so a crown further down the board overlaps the one above it.
-  each(g, (c) => c === 'T', (x, y) => (things.tree?.length ? paintedThing(ctx, g, x, y, things.tree, 1.35) : tree(ctx, g, x, y)));
-  each(g, (c) => c === 'o', (x, y) => (things.rock?.length ? paintedThing(ctx, g, x, y, things.rock, 0.95) : boulder(ctx, g, x, y)));
-  each(g, (c) => c === 't', (x, y) => (things.prop?.length ? paintedThing(ctx, g, x, y, things.prop, 0.95) : prop(ctx, g, x, y)));
+  // Trees, boulders and furniture: painted ones stand up on the board (the renderer draws them), so only their shadow
+  // goes on the ground; otherwise they are inked flat, from above.
+  each(g, (c) => c === 'T', (x, y) => (things.tree?.length ? footShadow(ctx, g, x, y, 0.62) : tree(ctx, g, x, y)));
+  each(g, (c) => c === 'o', (x, y) => (things.rock?.length ? footShadow(ctx, g, x, y, 0.5) : boulder(ctx, g, x, y)));
+  each(g, (c) => c === 't', (x, y) => (things.prop?.length ? footShadow(ctx, g, x, y, 0.5) : prop(ctx, g, x, y)));
 
   // Light: the middle of the board a little brighter, the rim falling into shade, like a lamp over the table.
   {

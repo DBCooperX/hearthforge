@@ -240,6 +240,7 @@ const icons = new IconLibrary(env.ICONS_DIR ?? join(DATA_DIR, 'icons'), {
     if (iconsChanged) return;
     iconsChanged = setTimeout(() => { iconsChanged = null; announceAssets({ icons: true }); }, 500);
   },
+  onBoardChange: () => announceAssets({ ground: true }),
 });
 
 /** The icons players see: the server's own first, then the icon pack in use, then the emoji. */
@@ -629,6 +630,11 @@ function handleRequest(req: IncomingMessage, res: ServerResponse) {
   }
   if (url.pathname.startsWith('/api/admin/')) {
     void admin.handle(req, res, url);
+    return;
+  }
+  if (url.pathname === '/api/ground') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ biomes: icons.boardRefs() }));
     return;
   }
   if (url.pathname === '/api/art') {

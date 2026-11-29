@@ -10,6 +10,8 @@ import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import type { ArtRef } from '../../shared/art';
 import { ICON_SUBJECTS, ICON_SUBJECT_BY_ID, iconSheetPrompt, type IconLibraryView, type IconSubject, type IconView } from '../../shared/iconLibrary';
 import { dayOf } from './day';
+import { BIOMES, type Biome } from '../../shared/battlemap';
+import { BOARD_LAYERS, BOARD_PLACE, BOARD_SUBJECTS, BOARD_THINGS, boardSubject, groundSheetPrompt, parseBoardSubject, thingsSheetPrompt, type BoardLibraryView, type BoardPart, type BoardSet } from '../../shared/groundLibrary';
 
 export interface IconPainter {
   /** "gemini gemini-3.1-flash-image", for the Innkeeper. */
@@ -25,6 +27,8 @@ interface IconHooks {
   onCost?: (usd: number, payer: IconPayer) => void;
   /** Icons players see changed. */
   onChange?: () => void;
+  /** A painted battle board players see changed. */
+  onBoardChange?: () => void;
 }
 
 export class IconError extends Error {
@@ -80,6 +84,8 @@ function kindOf(s: IconSubject) { const f = s.slots[0]; return f.includes(':') ?
 
 /** Icons used to be named "author/name" after the set they were first chosen from; the name alone is the id now. */
 const bare = (id: string) => id.split('/').pop() ?? id;
+/** A subject this library knows: an icon, or a part of a battle board. */
+const known = (id: string) => ICON_SUBJECT_BY_ID.has(id) || !!parseBoardSubject(id);
 
 function cleanSaved(v: Partial<Saved>): Saved {
   const sheets = (Array.isArray(v.sheets) ? v.sheets : []).filter((x) => x && typeof x.id === 'string' && /^[0-9a-f]{20}\.(png|jpg|webp)$/.test(String(x.file)) && Array.isArray(x.subjects))
@@ -197,6 +203,74 @@ export class IconLibrary {
     this.hooks.onChange?.();
   }
 
+  // ---- Battle boards: per kind of place, a sheet of ground textures and a sheet of standing things ----
+
+  /** Every place's battle board as the Innkeeper sees it. */
+  boardView(): BoardLibraryView {
+    const p = this.hooks.painter();
+    const places = BIOMES.map((biome) => {
+      const parts = (['ground', 'things'] as BoardPart[]).filter((part) => part === 'ground' || BOARD_THINGS[biome].length > 0).map((part) => {
+        const id = boardSubject(biome, part), use = this.s.use[id], sh = use && this.sheet(use.sheet);
+        return { part, painting: this.painting(id), ...(sh ? { src: this.src(sh) } : {}), ...(this.s.errors[id] ? { error: this.s.errors[id] } : {}) };
+      });
+      return { biome, place: BOARD_PLACE[biome], parts, ...(this.s.off.includes(boardSubject(biome, 'ground')) ? { disabled: true } : {}) };
+    });
+    return {
+      canPaint: !!p, painter: p?.label ?? '', usdPerSheet: p?.usd ?? 0, places,
+      missing: BOARD_SUBJECTS.filter((id) => !this.s.use[id]).length,
+      queued: [...this.queue, ...this.running].filter((j) => parseBoardSubject(j.subjects[0] ?? '')).length,
+    };
+  }
+
+  /** The painted boards for the game: per place that is switched on, its textures by layer and its things by kind. */
+  boardRefs(): Partial<Record<Biome, BoardSet>> {
+    const out: Partial<Record<Biome, BoardSet>> = {};
+    for (const biome of BIOMES) {
+      if (this.s.off.includes(boardSubject(biome, 'ground'))) continue;
+      const set: BoardSet = {};
+      const g = this.s.use[boardSubject(biome, 'ground')], gs = g && this.sheet(g.sheet);
+      if (gs) set.layers = Object.fromEntries(BOARD_LAYERS[biome].map((layer, cell) => [layer, { src: this.src(gs), rect: cellRect(gs, cell) }]));
+      const t = this.s.use[boardSubject(biome, 'things')], ts = t && this.sheet(t.sheet);
+      if (ts) {
+        const things: NonNullable<BoardSet['things']> = {};
+        BOARD_THINGS[biome].forEach((thing, cell) => { (things[thing] ??= []).push({ src: this.src(ts), rect: cellRect(ts, cell) }); });
+        set.things = things;
+      }
+      if (set.layers || set.things) out[biome] = set;
+    }
+    return out;
+  }
+
+  /** Paint every board sheet that is missing, one picture each. Returns how many were queued. */
+  makeBoards(payer: IconPayer = {}): number {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const todo = BOARD_SUBJECTS.filter((id) => !this.s.use[id] && !this.painting(id));
+    for (const id of todo) this.queue.push({ subjects: [id], takes: false, hint: '', payer });
+    this.pump();
+    return todo.length;
+  }
+
+  /** Paint one part of a place's board again; the new sheet replaces the old one when it arrives. */
+  repaintBoard(biome: unknown, part: unknown, hint: unknown, payer: IconPayer = {}) {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const id = typeof biome === 'string' && (part === 'ground' || part === 'things') ? `board:${biome}:${part}` : '';
+    if (!BOARD_SUBJECTS.includes(id)) throw new IconError('not_found');
+    if (this.painting(id)) throw new IconError('busy');
+    const words = String(hint ?? '').split('').filter((ch) => ch >= ' ').join('').replace(/\s+/g, ' ').trim().slice(0, 200);
+    this.queue.push({ subjects: [id], takes: false, hint: words, payer });
+    this.pump();
+  }
+
+  /** Switch a place's painted board off (the board is then painted in the browser, as before) or on again. */
+  setBoardEnabled(biome: unknown, on: boolean) {
+    const id = typeof biome === 'string' ? `board:${biome}:ground` : '';
+    if (!BOARD_SUBJECTS.includes(id)) throw new IconError('not_found');
+    this.s.off = this.s.off.filter((x) => x !== id);
+    if (!on) this.s.off.push(id);
+    this.save();
+    this.hooks.onBoardChange?.();
+  }
+
   whenIdle(): Promise<void> {
     if (!this.running.length && !this.queue.length) return Promise.resolve();
     return new Promise((r) => this.idle.push(r));
@@ -216,7 +290,10 @@ export class IconLibrary {
 
   private async paint(job: Job) {
     const painter = this.hooks.painter();
-    const subjects = job.subjects.map((id) => ICON_SUBJECT_BY_ID.get(id)).filter((x): x is IconSubject => !!x);
+    const board = parseBoardSubject(job.subjects[0] ?? '');
+    const subjects: IconSubject[] = board
+      ? [{ id: job.subjects[0], name: `battle ${board.part} for ${BOARD_PLACE[board.biome]}`, slots: [] }]
+      : job.subjects.map((id) => ICON_SUBJECT_BY_ID.get(id)).filter((x): x is IconSubject => !!x);
     const fail = (why: string) => {
       for (const id of job.subjects) this.s.errors[id] = why.slice(0, 300);
       this.save();
@@ -225,7 +302,8 @@ export class IconLibrary {
     if (!painter) { fail('no picture service with a key'); return; }
     let painted;
     try {
-      painted = await painter.paint(iconSheetPrompt(subjects, job.hint));
+      const prompt = !board ? iconSheetPrompt(subjects, job.hint) : board.part === 'ground' ? groundSheetPrompt(board.biome, job.hint) : thingsSheetPrompt(board.biome, job.hint);
+      painted = await painter.paint(prompt);
     } catch (err) {
       fail(err instanceof Error ? err.message : String(err));
       return;
@@ -242,11 +320,14 @@ export class IconLibrary {
     job.subjects.forEach((id, i) => {
       delete this.s.errors[id];
       // A repaint leaves the icon in use alone; a new icon takes its quarter.
-      if (!job.takes || !this.s.use[id]) this.s.use[id] = { sheet: sheet.id, cell: job.takes ? 0 : i };
+      // A battle board always takes its newest sheet.
+      if (board) this.s.use[id] = { sheet: sheet.id, cell: 0 };
+      else if (!job.takes || !this.s.use[id]) this.s.use[id] = { sheet: sheet.id, cell: job.takes ? 0 : i };
     });
     this.save();
     console.log(`[icons] Painted ${job.takes ? `four takes of ${subjects[0]?.name}` : subjects.map((x) => x.name).join(', ')} ($${painter.usd.toFixed(3)}).`);
-    this.hooks.onChange?.();
+    if (board) this.hooks.onBoardChange?.();
+    else this.hooks.onChange?.();
   }
 
   /** The sheet files that exist, as backup paths ("icons/<name>") with where they are. */
@@ -275,8 +356,8 @@ export class IconLibrary {
       this.s.sheets.push(sh);
       added++;
     }
-    for (const [id, u] of Object.entries(v.use)) if (!this.s.use[id] && this.sheet(u.sheet) && ICON_SUBJECT_BY_ID.has(id)) this.s.use[id] = u;
-    for (const id of v.off) if (!this.s.off.includes(id) && ICON_SUBJECT_BY_ID.has(id)) this.s.off.push(id);
+    for (const [id, u] of Object.entries(v.use)) if (!this.s.use[id] && this.sheet(u.sheet) && known(id)) this.s.use[id] = u;
+    for (const id of v.off) if (!this.s.off.includes(id) && known(id)) this.s.off.push(id);
     if (added) { this.save(); this.hooks.onChange?.(); }
     return added;
   }

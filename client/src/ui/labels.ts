@@ -75,7 +75,7 @@ export const INN_TABS = {
   sound: 'Sound and voice', art: 'Art', server: 'Server',
 } as const;
 export const SOUND_TABS = { library: 'Library', narrator: 'Narrator', settings: 'Switches and keys' } as const;
-export const ART_TABS = { icons: 'Icons', pictures: 'Illustrations', settings: 'Switches and keys' } as const;
+export const ART_TABS = { icons: 'Icons', boards: 'Battle boards', pictures: 'Illustrations', settings: 'Switches and keys' } as const;
 export const ICON_ERRORS: Record<string, string> = {
   no_key: 'Set up a picture service with a key under Illustrations first. Icons are painted with the same one.',
   busy: 'That icon is being painted already.',
@@ -83,6 +83,11 @@ export const ICON_ERRORS: Record<string, string> = {
   too_big: 'This file is too large (600 MB at most).',
   bad_request: 'That is not a zip you downloaded from this page.',
 };
+export const BOARD_PLACES: Record<string, string> = {
+  dungeon: 'Dungeon', cave: 'Cave', ruin: 'Ruins', tavern: 'Tavern', town: 'Town streets', road: 'Road', bridge: 'Bridge',
+  camp: 'Camp', plains: 'Plains', forest: 'Forest', hills: 'Hills', mountains: 'Mountains', swamp: 'Swamp',
+};
+export const BOARD_PARTS: Record<'ground' | 'things', string> = { ground: 'Ground', things: 'Trees, rocks and furniture' };
 export const SERVER_TABS = { server: 'Updates and restart', backups: 'Backups', logs: 'Log', playtest: 'Playtest' } as const;
 export const PLAYTEST_RESULTS: Record<PlaytestResult, string> = { wait: 'Waiting', running: 'Running', pass: 'Passed', review: 'Read it', warn: 'Warning', fail: 'Failed', skipped: 'Skipped' };
 export const PLAYTEST_STATES: Record<PlaytestRunView['state'], string> = { running: 'In progress', done: 'Finished', stopped: 'Stopped', capped: 'Stopped at the spending limit', failed: 'Broke down' };
@@ -116,7 +121,7 @@ export const ALL_LABELS: string[] = [
   ...Object.values(SHOP_NAMES), ...Object.values(SHOP_BLURBS), ...TRADE_MOODS,
   ...Object.values(LOG_FILTERS), ...Object.values(CLOSED_REASONS), ...Object.values(INN_MISC), ...Object.values(INN_TABS), ...Object.values(SOUND_TABS), ...Object.values(ART_TABS), ...Object.values(SERVER_TABS), ...Object.values(PLAYTEST_RESULTS), ...Object.values(PLAYTEST_STATES), ...PLAYTEST_STEPS.flatMap((x) => [x.title, x.blurb]), ...Object.values(INN_SECTIONS), ...Object.values(SOURCE_LABELS), ...Object.values(PHASE_LABELS), ...Object.values(UPDATER_STATES), ...Object.values(KEY_RESULTS),
   ...Object.values(ADMIN_ERRORS), ...Object.values(ACCOUNT_ERRORS), ...Object.values(SETTING_GROUPS), ...SETTINGS.flatMap((d) => [d.label, d.help]),
-  ...Object.values(VOICE_ERRORS), ...Object.values(PROVIDER_LABELS), ...PIPER_VOICES.map((v) => v.label), ...Object.values(SCENE_LABELS), ...Object.values(SFX_EVENT_LABELS), ...Object.values(LIBRARY_KIND_LABELS), ...Object.values(LIBRARY_ERRORS), ...Object.values(ICON_ERRORS),
+  ...Object.values(VOICE_ERRORS), ...Object.values(PROVIDER_LABELS), ...PIPER_VOICES.map((v) => v.label), ...Object.values(SCENE_LABELS), ...Object.values(SFX_EVENT_LABELS), ...Object.values(LIBRARY_KIND_LABELS), ...Object.values(LIBRARY_ERRORS), ...Object.values(ICON_ERRORS), ...Object.values(BOARD_PLACES), ...Object.values(BOARD_PARTS),
   ...Object.values(FILTER_LABELS), ...Object.values(SORT_LABELS), ...Object.values(STAT_LABELS), ...Object.values(ITEM_KIND_LABELS), ...Object.values(NAV_LABELS),
   ...Object.values(TIER_LABELS), ...Object.values(TIER_TEXT), ...FACTIONS.map((f) => f.blurb), ...TROPHIES.flatMap((x) => [x.name, x.text]),
   ...Object.values(JOURNAL_TABS), ...Object.values(QUEST_HEADS), ...Object.values(JOURNAL_EMPTY), ...Object.values(SIZE_LABELS), ...SHORTCUTS.map((s) => s.text),
