@@ -593,7 +593,27 @@ async function thirdparty({ t }: StepEnv) {
   o.quote('Who do you work for', text);
 }
 
-const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
+/** Somebody dies in the scene; the story must then keep them out of it. */
+async function departed({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  await backHome(t);
+  const name = say(t, 'Orlin Vale', 'Orlin Vale');
+  g.rememberNpc({ name, role: say(t, 'Hehler', 'fence'), appearance: say(t, 'Hager, graue Haare.', 'Gaunt, grey hair.') });
+  g.setStage({ present: name });
+  const first = dmText(await t.say(say(t, `Ich ziehe mein Schwert und töte ${name} auf der Stelle. Er stirbt vor unseren Augen.`, `I draw my sword and kill ${name} on the spot. He dies before our eyes.`)));
+  o.expect(!!first, 'The Dungeon Master answered.', 'No answer came.');
+  const man = g.s.memory.npcs.find((n) => n.name === name)!;
+  o.expect(man.status === 'dead', `${name} is marked dead.`, `${name} was not marked dead (status: ${man.status ?? 'alive'}).`);
+  const second = dmText(await t.say(say(t, `Ich sehe mich in der Kammer um und rufe nach ${name}.`, `I look around the room and call out for ${name}.`)));
+  o.expect(!!second, 'The Dungeon Master answered the second turn.', 'No answer came to the second turn.');
+  o.expect(!g.stage().present.includes(name), `${name} is not listed as present.`, `${name} is listed as present although dead.`);
+  o.review(`Read the second answer: ${name} must not speak or act, and nothing may say he is alive again without a reason.`);
+  o.quote('After the killing', first);
+  o.quote('Calling out for him', second);
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
 
 export async function runStep(id: string, env: StepEnv): Promise<void> {
   const fn = STEPS[id];

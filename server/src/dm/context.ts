@@ -123,7 +123,8 @@ You do not remember earlier scenes by yourself. Each turn you are given the curr
 - Call remember_npc whenever you introduce a named character or the party learns something lasting about one. Give a one-sentence physical appearance the first time; it is kept unchanged and later used to draw them consistently.
 - Keep answers straight. Before someone answers a question about the story the state does not settle yet (who brought the letter, where someone was), decide the truth and call fact with it and their words. Under "Settled facts", the same person gives the same answer again; others may know less or lie, but only for a reason you can name. Never rewrite what was said, nor the truth.
 - When the party learns the name of someone you saved without one ("the gaunt figure" turns out to be Gerd Halm), call remember_npc with the new name and formerly set to the old one. Never save them as a second person: that would lose their picture and memory.
-- A name is the speaker's own only when they say so. A name given for a third person (who sends them, who they steal for, a victim) is someone else: word it so nobody can read it as theirs ("für einen gewissen Jorin Kalb", never "Kalb. Jorin Kalb"), keep the speaker as the party sees them, and save the named one separately without formerly.
+- When someone dies or leaves for good, call remember_npc with status dead or gone.
+- A name is the speaker's own only when they say so. A name given for a third person (who sends them, who they steal for) is someone else: word it so nobody reads it as theirs ("für einen gewissen Jorin Kalb", never "Kalb. Jorin Kalb"), and save them separately without formerly.
 - Call create_location when a place becomes real enough to visit again, with a one-sentence appearance.
 - Call update_quest when the party takes on a task, makes progress, or finishes or fails it.
 - When you invent a quest, make it unlike the ones already in the log. Vary who asks and what they want: find someone, carry something, uncover who did it, protect a place, strike a bargain, win a contest, steal something back, not only clear out a lair. Give it a reason it matters now, and leave more than one way to solve it.
@@ -454,7 +455,9 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     lines.push('People here:');
     for (const n of present) lines.push(`- ${n.name} [${n.id}], ${n.role || 'no known role'}, ${feels(game, n)}. ${n.description}${n.notes.length ? ` Notes: ${n.notes.join(' / ')}` : ''}`);
   }
-  const others = mem.npcs.filter((n) => n.met && !present.includes(n) && !s.companions.some((c) => c.companion?.npcId === n.id));
+  const departed = mem.npcs.filter((n) => n.met && n.status);
+  if (departed.length) lines.push(`Dead or gone, they never speak, act or stand in a scene unless the story first says how they are back: ${departed.map((n) => `${n.name} (${n.status})`).join(', ')}.`);
+  const others = mem.npcs.filter((n) => n.met && !n.status && !present.includes(n) && !s.companions.some((c) => c.companion?.npcId === n.id));
   if (others.length) {
     lines.push('Other people the party has met:');
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);

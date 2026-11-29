@@ -8,6 +8,10 @@
 - Innkeeper → Tables → Story: **Rename** a person (picture, memory and what they told the party stay) and **Reopen** a closed question, to repair a table that already went wrong.
 - New playtest step "A name for somebody else".
 
+### The dead stay dead
+- People of the story now have a status: dead or gone. They are taken out of the scene header and the "who is here" list, the Dungeon Master is told so every turn, and a scene cannot bring them back. Coming back needs `remember_npc` with status alive and a reason in note. The after-reply check marks a person who died or left in the text, and a person killed in a fight is marked dead.
+- New playtest step "The dead stay dead".
+
 ### Live playtest from the Innkeeper
 - **Innkeeper → Server → Playtest** plays the checks of docs/PLAYTEST.md against the live Dungeon Master and writes one downloadable Markdown report: results per step, what the Dungeon Master said, the log lines that matter, the tools it used and what it cost, by model.
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.

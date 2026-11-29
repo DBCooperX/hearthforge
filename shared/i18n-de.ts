@@ -1495,6 +1495,8 @@ export const DE: Record<string, string> = {
   'One goblin, a spell and a class feature, then a long rest: mana and counters must come back.': 'Ein Goblin, ein Zauber und ein Klassenmerkmal, dann eine lange Rast: Mana und Zähler müssen zurückkommen.',
   'Companion and the same question twice': 'Begleiter und dieselbe Frage zweimal',
   'A name for somebody else': 'Ein Name für jemand anderen',
+  'The dead stay dead': 'Die Toten bleiben tot',
+  'A person of the story is killed in the scene, then the party looks around and asks after them. They must not speak, act or be listed as present.': 'Eine Figur der Geschichte wird in der Szene getötet, dann sieht sich die Gruppe um und fragt nach ihr. Sie darf nicht sprechen, handeln oder als anwesend geführt werden.',
   'Asks a nameless person who they work for. The name they give belongs to somebody else: the speaker must stay nameless, and the question must stay open.': 'Fragt eine namenlose Person, für wen sie arbeitet. Der genannte Name gehört einer anderen Person: der Sprecher muss namenlos bleiben, und die Frage muss offen bleiben.',
   'A companion speaks in a scene, and the same person is asked the same thing three hours later.': 'Ein Begleiter spricht in einer Szene, und dieselbe Person wird drei Stunden später dasselbe gefragt.',
   'Hands the party a sample letter. Costs nothing.': 'Übergibt der Gruppe einen Beispielbrief. Kostet nichts.',

@@ -808,6 +808,8 @@ export interface Npc {
   disposition: Disposition;
   /** Where the party last saw them. */
   locationId: string | null;
+  /** Missing: alive and around. "gone": left the story for now. "dead": dead, and stays dead unless the story says why not. */
+  status?: 'gone' | 'dead';
   notes: string[];
   origin: 'seed' | 'dm';
   visual: VisualBible;

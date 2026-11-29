@@ -165,6 +165,23 @@ describe('the battle figure of a person who fights', () => {
     expect(g.s.memory.mysteries[0].solved).toBe(false);
   });
 
+  it('keeps the dead and the departed out of the scene until the story says how they are back', () => {
+    const g = newGame();
+    g.rememberNpc({ name: 'Orlin Vale', appearance: 'A pale man.' });
+    g.rememberNpc({ name: 'Mara Quill', appearance: 'A tall woman.' });
+    g.setStage({ present: 'Orlin Vale, Mara Quill' });
+    expect(g.rememberNpc({ name: 'Orlin Vale', status: 'dead' })).toMatchObject({ status: 'dead' });
+    expect(g.stage().present).toEqual(['Mara Quill']);
+    expect(g.presentNpcs().map((n) => n.name)).not.toContain('Orlin Vale');
+    // The scene header cannot bring him back.
+    expect(g.setStage({ present: 'Orlin Vale, Mara Quill' })).toMatchObject({ removed: ['Orlin Vale'] });
+    expect(g.stage().present).toEqual(['Mara Quill']);
+    // A return needs a reason.
+    expect(() => g.rememberNpc({ name: 'Orlin Vale', status: 'alive' })).toThrow(/reason/);
+    expect(g.rememberNpc({ name: 'Orlin Vale', status: 'alive', note: 'The priest raised him.' })).not.toHaveProperty('status');
+    expect(g.setStage({ present: 'Orlin Vale' }).present).toEqual(['Orlin Vale']);
+  });
+
   it('lets the Innkeeper correct a wrong name and keeps picture, memory and what was told', () => {
     const g = newGame();
     g.rememberNpc({ name: 'Orlin Vale', appearance: 'A pale man.' });

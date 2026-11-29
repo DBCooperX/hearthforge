@@ -225,11 +225,14 @@ export class DmToolsPart {
     const raw = (input.present ?? '').trim();
     const heroes = new Set(this.s.characters.map((c) => c.name.toLowerCase()));
     const present = !raw ? now.present : /^(none|nobody|niemand|keine?r?)$/i.test(raw) ? [] : [...new Set(raw.split(/[,;\n]+/).map((x) => x.trim().slice(0, 40)).filter((x) => x && !heroes.has(x.toLowerCase())))].slice(0, 8);
+    // The dead and the departed cannot stand in a scene, whatever the text says.
+    const out = present.filter((x) => this.npcNamed(x)?.status);
+    if (out.length) present.splice(0, present.length, ...present.filter((x) => !out.includes(x)));
     this.s.stage = { at: this.stageKey(), where, present };
     // People the party knows who are in the scene were last seen here, not where they were before.
     const placeId = this.world.placeId;
     if (placeId) for (const name of present) { const n = this.npcNamed(name); if (n) n.locationId = placeId; }
-    return { where, present: present.length ? present : 'nobody but the party', ...(zone ? { zone_map: zone } : {}) };
+    return { where, present: present.length ? present : 'nobody but the party', ...(out.length ? { removed: out, note: `${out.join(', ')} cannot be in the scene: dead or gone. Do not have them speak or act unless you bring them back with remember_npc status alive and a reason in note.` } : {}), ...(zone ? { zone_map: zone } : {}) };
   }
 
   /**
@@ -289,7 +292,7 @@ export class DmToolsPart {
   }
 
   /** Create or update someone the party has met. */
-  rememberNpc(this: Game, input: { name: string; role?: string; description?: string; appearance?: string; disposition?: Disposition; locationId?: string; note?: string; formerly?: string }) {
+  rememberNpc(this: Game, input: { name: string; role?: string; description?: string; appearance?: string; disposition?: Disposition; locationId?: string; note?: string; formerly?: string; status?: string }) {
     const name = input.name.trim().slice(0, 60);
     if (!name) throw new GameError(this.t`An NPC needs a name`);
     const mem = this.s.memory;
@@ -321,6 +324,15 @@ export class DmToolsPart {
     const unnamed = created && !input.formerly?.trim()
       ? this.presentNpcs().filter((n) => /^\p{Ll}/u.test(n.name) || /^(the|a|an|der|die|das|ein|eine)\s/i.test(n.name))
       : [];
+    const wanted = (input.status ?? '').trim().toLowerCase();
+    let statusNote: string | undefined;
+    if (wanted === 'dead' || wanted === 'gone') this.setNpcStatus(npc, wanted);
+    else if ((wanted === 'alive' || wanted === 'here') && npc.status) {
+      // Back from the dead or from far away needs a reason the story gives, kept as a note.
+      if (!input.note?.trim()) throw new GameError(`${npc.name} is ${npc.status === 'dead' ? 'dead' : 'gone'}. To bring them back, give the reason in note (how they survived, who raised them, why they returned).`);
+      npc.status = undefined;
+      statusNote = 'Back in the story.';
+    }
     npc.met = true;
     if (input.role?.trim()) npc.role = input.role.trim().slice(0, 80);
     if (input.description?.trim()) npc.description = input.description.trim().slice(0, 400);
@@ -331,7 +343,14 @@ export class DmToolsPart {
     if (loc && this.location(loc)) npc.locationId = loc;
     else if (created || loc === '') npc.locationId = this.s.world?.placeId ?? npc.locationId;
     if (input.note?.trim()) { npc.notes.push(input.note.trim().slice(0, 200)); if (npc.notes.length > 12) npc.notes.shift(); }
-    return { id: npc.id, name: npc.name, created, location_id: npc.locationId, ...(renamedFrom ? { renamed_from: renamedFrom, note: 'Same person as before: portrait and memory are kept.' } : {}), ...(unnamed.length ? { check: `A new person was saved. If ${name} is in fact ${unnamed.map((n) => `"${n.name}"`).join(' or ')} (they just said their own name), call remember_npc again with formerly set to that name. If ${name} is somebody they only spoke of, nothing more to do.` } : {}) };
+    return { id: npc.id, name: npc.name, created, location_id: npc.locationId, ...(renamedFrom ? { renamed_from: renamedFrom, note: 'Same person as before: portrait and memory are kept.' } : {}), ...(npc.status ? { status: npc.status } : {}), ...(statusNote ? { note: statusNote } : {}), ...(unnamed.length ? { check: `A new person was saved. If ${name} is in fact ${unnamed.map((n) => `"${n.name}"`).join(' or ')} (they just said their own name), call remember_npc again with formerly set to that name. If ${name} is somebody they only spoke of, nothing more to do.` } : {}) };
+  }
+
+  /** Someone died or left the story: they leave the scene and the places where they were last seen. */
+  setNpcStatus(this: Game, npc: NpcState, status: 'gone' | 'dead') {
+    npc.status = status;
+    const st = this.s.stage;
+    if (st) st.present = st.present.filter((p) => p.toLowerCase() !== npc.name.toLowerCase());
   }
 
   /** The Innkeeper corrects a wrong name. Keeps the picture, the memory, and what the person told the party. */
