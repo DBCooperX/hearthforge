@@ -66,6 +66,32 @@ Hearthforge is built to feel like a pen-and-paper evening, not a video game with
   </tr>
 </table>
 
+## The look
+
+Everything you see is made on your own server with your own keys, in one house style: charcoal sketches for the story, oil-painted portraits for people, painted figures for the battle map and a painted icon set for the interface. The pictures below were generated with Hearthforge itself (Google Gemini).
+
+<p align="center">
+  <img src="docs/gallery/scene-tavern.webp" alt="A charcoal sketch of a tavern: the innkeeper hands a sealed parcel to a bearded dwarf in chain mail while a ragged man looks on" width="31%">
+  <img src="docs/gallery/scene-letter.webp" alt="A charcoal sketch of an elven archer reading a sealed letter by candlelight while a stranger watches from the rainy window" width="31%">
+  <img src="docs/gallery/scene-vault.webp" alt="A charcoal sketch of an elven archer pressing a rose seal on a vault door beside an old woman and a bound prisoner" width="31%">
+</p>
+<p align="center"><sub>Story pictures: a charcoal sketch at the big moments, drawn stroke by stroke on the page.</sub></p>
+
+<p align="center">
+  <img src="docs/gallery/portraits.webp" alt="Eight painted portraits: an elven archer, a red-bearded dwarf, a tiefling mage, a bald innkeeper, an old fisherman, a scarred spearman, a halfling cook and a dragonborn with a bowl" width="860">
+</p>
+<p align="center"><sub>Portraits for heroes and for every named person you meet.</sub></p>
+
+<p align="center">
+  <img src="docs/gallery/figures.webp" alt="Painted battle figures on a dark ground: an orc with an axe, a giant toad, a ranger, a cleric, a rogue, a dragonborn knight and a white dragon" width="860">
+</p>
+<p align="center"><sub>Battle figures: heroes painted from their portraits, monsters once per kind for the whole server.</sub></p>
+
+<p align="center">
+  <img src="docs/gallery/icons.webp" alt="A grid of 68 painted icons: spells, class features, weapons, armour, places, conditions and items" width="860">
+</p>
+<p align="center"><sub>The painted icon set for spells, features, items and places.</sub></p>
+
 ## Features
 
 | | |
