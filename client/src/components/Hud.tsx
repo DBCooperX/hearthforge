@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { VitalRing } from './PartyPanel';
+import { artOfCharacter, heroPortraitUrl } from '../game/heroArt';
 import { partyOf } from '../game/util';
 import { combatantFace } from '../game/faces';
 import { onFigureLoaded } from '../game/paintedFigures';
@@ -332,6 +334,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     if (!raw || !layout) return;
     e.preventDefault();
     const d = JSON.parse(raw) as HotbarDrag;
+    setDragging(false);
     if (available.includes(d.ref)) setLayout(placeOnHotbar(layout, d.ref, to, d.from));
   };
   const dragStart = (ref: string, from?: number) => (e: DragEvent) => {
@@ -458,13 +461,20 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
   }
 
   return (
-    <div className={['actionbar', 'hotbar', dragging && 'dragging'].filter(Boolean).join(' ')} onDragEnd={() => setDragging(false)}>
+    <div className={['actionbar', 'hotbar', dragging && 'dragging'].filter(Boolean).join(' ')} onDragEnd={() => setDragging(false)}
+      // A spell dragged in from the character sheet: open the empty slots while it is over the bar.
+      onDragEnter={(e) => { if (e.dataTransfer.types.includes(HOTBAR_DRAG)) setDragging(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}>
       {book && bookEl}
       <div className="hb-top">
         <Economy state={state} hero={c} active={canAct} />
         {hint && <div className="hint">{hint}</div>}
       </div>
       <div className="hb-main">
+        <div className="hb-hero" aria-hidden="true">
+          <VitalRing c={c} />
+          <img className="hero-art" src={heroPortraitUrl(artOfCharacter(c, state.items))} alt="" />
+        </div>
         <div className="hb-common">
           {common.map((en) => <Slot key={en.ref} entry={en} />)}
           <Slot entry={bookSlot} />

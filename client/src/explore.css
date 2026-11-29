@@ -9,7 +9,7 @@
 
 @media (min-width: 1001px) {
   .game.explore { position: relative; grid-template-columns: 104px minmax(0, 1fr) 272px; }
-  .game.explore > .topbar, .game.explore > .party, .game.explore > .stage, .game.explore > .worldpanel { position: relative; z-index: 1; }
+  .game.explore > .topbar, :is(.game.explore, .game.battle) > .party, .game.explore > .stage, .game.explore > .worldpanel { position: relative; z-index: 1; }
 
   /* ---- the room ---- */
   .game.explore > .scene-backdrop { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0a08; }
@@ -30,35 +30,35 @@
   .game.explore > .topbar { background: linear-gradient(rgba(8, 6, 4, 0.82), rgba(8, 6, 4, 0)); border-bottom: none; box-shadow: none; }
 
   /* ---- party: a strip of portrait rings ---- */
-  .game.explore > .party { z-index: 3; background: none; border: none; box-shadow: none; padding: 22px 0 16px; align-items: center; gap: 16px; overflow: visible; }
-  .game.explore > .party > h2 { display: none; }
-  .game.explore .party .card { width: 72px; padding: 0; background: none; border: none; box-shadow: none; justify-content: center; }
-  .game.explore .party .card .portrait { width: 72px; height: 72px; border: none !important; background: none; box-shadow: none; }
-  .game.explore .party .card .portrait .hero-art { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
-  .game.explore .party .card .portrait .ac { display: none; }
-  .game.explore .party .vital-ring { display: block; position: absolute; inset: 0; width: 72px; height: 72px; pointer-events: auto; }
+  :is(.game.explore, .game.battle) > .party { z-index: 3; background: none; border: none; box-shadow: none; padding: 22px 0 16px; align-items: center; gap: 16px; overflow: visible; }
+  :is(.game.explore, .game.battle) > .party > h2 { display: none; }
+  :is(.game.explore, .game.battle) .party .card { width: 72px; padding: 0; background: none; border: none; box-shadow: none; justify-content: center; }
+  :is(.game.explore, .game.battle) .party .card .portrait { width: 72px; height: 72px; border: none !important; background: none; box-shadow: none; }
+  :is(.game.explore, .game.battle) .party .card .portrait .hero-art { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
+  :is(.game.explore, .game.battle) .party .card .portrait .ac { display: none; }
+  :is(.game.explore, .game.battle) .party .vital-ring { display: block; position: absolute; inset: 0; width: 72px; height: 72px; pointer-events: auto; }
   .vital-ring circle { fill: none; stroke-width: 4; stroke-linecap: round; }
   .vital-ring .vr-track { stroke: rgba(0, 0, 0, 0.55); }
   .vital-ring .vr-hp { stroke: var(--blood-hi); transition: stroke-dasharray 0.5s ease; }
   .vital-ring .vr-mana { stroke: var(--arcane-hi); transition: stroke-dasharray 0.5s ease; }
-  .game.explore .party .card.selected .portrait .hero-art { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(243, 207, 136, 0.4); }
-  .game.explore .party .card.can-level .portrait::after,
-  .game.explore .party .card.has-conditions .portrait::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; z-index: 2; box-shadow: 0 0 0 2px #0d0a08; }
-  .game.explore .party .card.can-level .portrait::after { right: 4px; top: 4px; background: var(--gold-hi); animation: pulse 1.6s infinite; }
-  .game.explore .party .card.has-conditions .portrait::before { left: 4px; top: 4px; background: #e6a06e; }
+  :is(.game.explore, .game.battle) .party .card.selected .portrait .hero-art { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(243, 207, 136, 0.4); }
+  :is(.game.explore, .game.battle) .party .card.can-level .portrait::after,
+  :is(.game.explore, .game.battle) .party .card.has-conditions .portrait::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; z-index: 2; box-shadow: 0 0 0 2px #0d0a08; }
+  :is(.game.explore, .game.battle) .party .card.can-level .portrait::after { right: 4px; top: 4px; background: var(--gold-hi); animation: pulse 1.6s infinite; }
+  :is(.game.explore, .game.battle) .party .card.has-conditions .portrait::before { left: 4px; top: 4px; background: #e6a06e; }
   /* Details float beside the ring on hover or keyboard focus. */
-  .game.explore .party .card .info {
+  :is(.game.explore, .game.battle) .party .card .info {
     display: none; position: absolute; left: 76px; top: -6px; width: 232px; z-index: 30; padding: 10px 12px;
     background: rgba(16, 12, 9, 0.94); border-radius: 6px; box-shadow: 0 0 0 1px rgba(217, 168, 91, 0.28), 0 16px 34px rgba(0, 0, 0, 0.7);
   }
-  .game.explore .party .card:hover .info, .game.explore .party .card:focus-within .info { display: block; }
-  .game.explore .party .companions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .game.explore .party .companions h3 { display: none; }
-  .game.explore .party .card.companion { width: 56px; border-style: none; }
-  .game.explore .party .card.companion .portrait { width: 52px; height: 52px; }
-  .game.explore .party .card.companion .portrait.small img.face { width: 46px; height: 46px; border: 2px dashed rgba(201, 164, 106, 0.6); }
-  .game.explore .party .card.companion .info { left: 64px; }
-  .game.explore > .party .gold { margin-top: auto; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-story); font-size: var(--fs-sm); text-align: center; }
+  :is(.game.explore, .game.battle) .party .card:hover .info, :is(.game.explore, .game.battle) .party .card:focus-within .info { display: block; }
+  :is(.game.explore, .game.battle) .party .companions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  :is(.game.explore, .game.battle) .party .companions h3 { display: none; }
+  :is(.game.explore, .game.battle) .party .card.companion { width: 56px; border-style: none; }
+  :is(.game.explore, .game.battle) .party .card.companion .portrait { width: 52px; height: 52px; }
+  :is(.game.explore, .game.battle) .party .card.companion .portrait.small img.face { width: 46px; height: 46px; border: 2px dashed rgba(201, 164, 106, 0.6); }
+  :is(.game.explore, .game.battle) .party .card.companion .info { left: 64px; }
+  :is(.game.explore, .game.battle) > .party .gold { margin-top: auto; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-story); font-size: var(--fs-sm); text-align: center; }
 
   /* ---- the page ---- */
   .game.explore .stage > .story { background: none; }

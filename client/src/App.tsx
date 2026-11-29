@@ -425,7 +425,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
 
   return (
     <EntityProvider state={state}>
-      <div className={combat ? 'game fighting' : afterFight?.arriving ? 'game explore after-fight' : fightEnd ? 'game' : 'game explore'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
+      <div className={combat ? 'game fighting battle' : afterFight?.arriving ? 'game explore after-fight' : fightEnd ? 'game battle' : 'game explore'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
         {!combat && !fightEnd && <SceneBackdrop state={state} />}
         <header className="topbar">
           <Wordmark />

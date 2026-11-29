@@ -72,7 +72,7 @@ export function TurnPips({ state, c, active }: { state: GameState; c: Character;
  * Hit points (and mana, where the hero has it) as arcs around the portrait: the slim party strip beside
  * the story page shows only these. Hidden by CSS wherever the full cards are shown.
  */
-function VitalRing({ c }: { c: Character }) {
+export function VitalRing({ c }: { c: Character }) {
   const t = useT();
   const R = 33, C = 2 * Math.PI * R;
   const hp = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));

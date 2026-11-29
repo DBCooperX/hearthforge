@@ -1,0 +1,85 @@
+/* ---------- the battle screen (look review, after phase 3) ----------
+   The board is the focal point: black around the table, the party as the same portrait rings as the
+   story screen, the log as light text fading in at the right edge, and everything you act with in one
+   floating bar. Desktop and tablet in landscape only; the phone layout is untouched. Loaded after explore.css. */
+
+@media (min-width: 1001px) {
+  .game.battle { grid-template-columns: 104px minmax(0, 1fr) 340px; background: #000; }
+  .game.battle > .topbar { background: linear-gradient(#0b0907, #000); border-bottom: none; box-shadow: none; }
+
+  /* ---- party: rings (shared with the story screen) ---- */
+  .game.battle > .party { background: #000; z-index: 6; }
+
+  /* ---- turn order: bigger faces centred over the board ---- */
+  .game.battle .stage > .turnbar {
+    position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 24px);
+    background: none; border: none; box-shadow: none; min-height: 0; padding: 4px 10px;
+  }
+  .game.battle .turnbar .phase.combat { font-family: var(--font-head); font-size: var(--fs-sm); letter-spacing: 0.16em; color: var(--gold); text-shadow: 0 1px 4px #000; }
+  .game.battle .turnbar .init { width: 58px; }
+  .game.battle .turnbar .init-face { width: 46px; height: 46px; border-width: 2px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85); }
+  .game.battle .turnbar .init.now .init-face { width: 62px; height: 62px; border-color: var(--gold-hi); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 22px rgba(243, 207, 136, 0.5); }
+  .game.battle .turnbar .init-name { text-shadow: 0 1px 3px #000; }
+  .game.battle .turnbar .thinking { color: var(--muted); text-shadow: 0 1px 3px #000; }
+
+  /* ---- the board's own controls: quiet until you reach for them ---- */
+  .game.battle .map-controls { opacity: 0.35; transition: opacity 0.2s; top: 108px; right: 14px; }
+  .game.battle .map-controls:hover, .game.battle .map-controls:focus-within { opacity: 1; }
+  .game.battle .map-legend {
+    left: 50%; right: auto; top: auto; bottom: 128px; transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100% - 40px)); text-align: center;
+    padding: 0; background: none; border: none; display: block; pointer-events: none;
+    font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); color: #cbbda3; text-shadow: 0 1px 4px #000, 0 0 12px #000;
+  }
+  .game.battle .map-legend strong { display: inline; margin-right: 8px; font-style: normal; font-size: var(--fs-micro); letter-spacing: 0.16em; text-transform: uppercase; }
+  .game.battle .map-legend span { display: inline; }
+  .game.battle .map-legend span + span::before { content: ' '; }
+
+  /* ---- one floating bar ---- */
+  .game.battle .actionbar.hotbar {
+    container-type: normal; --hb: 50px;
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; width: max-content; max-width: calc(100% - 24px);
+    padding: 8px 14px 10px 10px; border: none; border-radius: 40px;
+    background: linear-gradient(rgba(24, 18, 13, 0.94), rgba(12, 9, 7, 0.96));
+    box-shadow: 0 0 0 1px rgba(217, 168, 91, 0.3), 0 18px 40px rgba(0, 0, 0, 0.85);
+  }
+  .game.battle .hotbar .hb-top { justify-content: center; padding: 0 8px 0 86px; min-height: 18px; }
+  .game.battle .hotbar .hb-top .hint { margin-left: 12px; }
+  .game.battle .hotbar .hb-main { align-items: center; gap: 12px; }
+  .game.battle .hotbar .hb-common, .game.battle .hotbar .hb-slots { background: none; box-shadow: none; padding: 0; gap: 6px; }
+  .game.battle .hotbar .hb-common { grid-template-rows: var(--hb); }
+  /* Only the filled slots, in one row; the whole grid opens while something is dragged onto it. */
+  .game.battle .hotbar:not(.dragging) .hb-slots { grid-template-columns: none; grid-template-rows: var(--hb); grid-auto-flow: column; grid-auto-columns: var(--hb); }
+  .game.battle .hotbar:not(.dragging) .hb-slots .hb-slot.empty { display: none; }
+  .game.battle .hotbar .hb-slots:empty, .game.battle .hotbar:not(.dragging) .hb-slots:not(:has(.hb-slot:not(.empty))) { display: none; }
+  .game.battle .hotbar .hb-slot { border-radius: 10px; }
+
+  .game.battle .hb-hero { position: relative; flex: none; width: 76px; height: 76px; margin: -34px 0 -6px; }
+  .game.battle .hb-hero .vital-ring { display: block; position: absolute; inset: 0; width: 76px; height: 76px; }
+  .game.battle .hb-hero .hero-art { position: absolute; inset: 8px; width: 60px; height: 60px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--gold-hi), 0 6px 18px rgba(0, 0, 0, 0.8); }
+
+  .game.battle .hotbar .hb-end { flex-direction: row; align-items: center; gap: 10px; margin-left: 4px; }
+  .game.battle .hotbar .hb-endturn {
+    flex: none; width: 74px; height: 74px; min-width: 0; padding: 0; margin: -4px -4px -6px 0; border-radius: 50%; border: none; gap: 0;
+    font-family: var(--font-head); font-size: var(--fs-micro); letter-spacing: 0.08em; color: #2a1a0a; line-height: 1.1;
+    background: radial-gradient(circle at 50% 30%, #ffe2a0, #e7a84a 55%, #a95a1c);
+    box-shadow: 0 0 0 2px #3a2410, 0 0 24px rgba(240, 160, 60, 0.45);
+  }
+  .game.battle .hotbar .hb-endturn > :not(span) { display: none; }
+  .game.battle .hotbar .hb-endturn span { display: block; max-width: 58px; white-space: normal; text-align: center; }
+  .game.battle .hotbar .hb-endturn[aria-disabled='true'] { filter: grayscale(0.7) brightness(0.55); box-shadow: 0 0 0 2px #3a2410; }
+
+  /* ---- the log: light text fading in at the right edge ---- */
+  .game.battle > .story.compact { background: linear-gradient(90deg, #000, #050403); border-left: none; box-shadow: none; }
+  .game.battle .story.compact .feed { padding: 14px 18px 10px 8px; }
+  .game.battle .story.compact .line, .game.battle .story.compact .line.roll { font-family: var(--font-story); font-size: var(--fs-md); color: #d8ccb4; }
+  .game.battle .story.compact .scene { background: none; border: none; box-shadow: none; padding: 0; color: #d8ccb4; }
+  .game.battle .story.compact .scene header { color: var(--gold); border-bottom: none; }
+  .game.battle .story.compact .scene .entity.npc, .game.battle .story.compact .scene .entity.hero { color: var(--gold-hi); }
+  .game.battle .story.compact .scene .entity.monster { color: #e08a7c; }
+  .game.battle .story.compact .scene .speech-name { color: var(--gold); }
+  .game.battle .story.compact .dice { background: rgba(255, 240, 210, 0.04); border-color: rgba(217, 168, 91, 0.18); }
+  .game.battle .story.compact .said { background: none; border: none; border-left: 2px solid rgba(217, 168, 91, 0.35); border-radius: 0; box-shadow: none; padding: 2px 0 2px 12px; }
+  .game.battle .story.compact .composer { flex-wrap: wrap; border-top: none; }
+  .game.battle .story.compact .composer input { flex: 1 1 100%; border-radius: 20px; background: rgba(10, 8, 6, 0.8); }
+  .game.battle .story.compact .composer > :not(input) { flex: 1 1 auto; }
+}
