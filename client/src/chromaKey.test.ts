@@ -66,4 +66,27 @@ describe('taking the key colour out of a painted figure', () => {
     expect(d[(30 * w + 30) * 4 + 3]).toBe(0);
     expect(d[(30 * w + 30 + 18) * 4 + 3]).toBe(255);
   });
+
+  it('clears a dark magenta vignette and the shaded magenta inside a ring, but keeps pink and violet', () => {
+    const w = 60, h = 60;
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      // Bright magenta in the middle, nearly black-purple at the border: the vignette image models add.
+      const r = Math.min(1, Math.hypot(x - 30, y - 30) / 42);
+      d.set([255 - 160 * r, 8, 250 - 150 * r, 255], (y * w + x) * 4);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - 30, y - 30);
+      if (r > 10 && r < 22) d.set([110, 70, 40, 255], (y * w + x) * 4); // the ring
+      if (r <= 10) d.set([168, 18, 166, 255], (y * w + x) * 4); // its hole, magenta in shadow
+    }
+    d.set([230, 80, 200, 255], (30 * w + 13) * 4); // a pink gem on the ring
+    d.set([140, 20, 175, 255], (30 * w + 47) * 4); // a violet one
+    keyOut(d, w, h);
+    expect(d[3]).toBe(0);
+    expect(d[(59 * w + 59) * 4 + 3]).toBe(0);
+    expect(d[(30 * w + 30) * 4 + 3]).toBe(0);
+    expect(d[(30 * w + 13) * 4 + 3]).toBeGreaterThan(0);
+    expect(d[(30 * w + 47) * 4 + 3]).toBeGreaterThan(0);
+  });
 });

@@ -22,8 +22,24 @@ function cast(d: Uint8ClampedArray, i: number, key: RGB): number {
   const hs = high.map((c) => d[i + c]);
   // The cast must sit on all the high channels alike: pink and orange have it on one only.
   if (Math.max(...hs) - Math.min(...hs) > 90 || Math.min(...hs) < 110) return 0;
+  // Pink has a cast too, but with far more of the low channel in it than the key colour ever has.
+  if (Math.max(...low.map((c) => d[i + c])) > Math.min(...hs) * 0.35) return 0;
   return Math.min(...hs) - Math.max(...low.map((c) => d[i + c]));
 }
+
+/**
+ * Whether a pixel is magenta in hue whatever its brightness: red and blue alike, green far below both. The plain
+ * distance and cast tests miss the darker magenta an image model paints into a vignette or the shaded inside of a
+ * ring, a handle or a chain link, and those stayed on the icons. Pink (more green) and violet (more blue) do not count.
+ * `strict` is for pixels the figure encloses, which must be clearly key colour before they go.
+ */
+function magentaish(d: Uint8ClampedArray, i: number, strict: boolean): boolean {
+  const r = d[i], g = d[i + 1], b = d[i + 2];
+  const hi = Math.max(r, b), lo = Math.min(r, b);
+  if (hi < (strict ? 90 : 60)) return false;
+  return Math.abs(r - b) < hi * (strict ? 0.15 : 0.2) && g < lo * (strict ? 0.2 : 0.3);
+}
+const isMagentaKey = (key: RGB) => key[0] >= 128 && key[2] >= 128 && key[1] < 128;
 
 /** The cast of the key colour itself. */
 const castOf = (key: RGB) => cast(new Uint8ClampedArray([...key, 255]), 0, key);
@@ -71,7 +87,19 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
     const bg = new Uint8Array(w * h);
     const stack: number[] = [];
     const kc = castOf(key);
-    const looksKey = (p: number) => dist(d, p * 4, key) < HARD || (kc > 0 && cast(d, p * 4, key) > kc * 0.55);
+    const mk = isMagentaKey(key);
+    // Darker magenta counts only inside a patch of it, never as the one- or two-pixel rim where an outline meets the
+    // backdrop: that rim is softened and cleaned below instead of cut away.
+    const deep = (p: number, strict = false) => {
+      if (!magentaish(d, p * 4, strict)) return false;
+      const x = p % w;
+      for (const q of [p - 1, p + 1, p - w, p + w, p - 2, p + 2, p - 2 * w, p + 2 * w]) {
+        if (q < 0 || q >= w * h || Math.abs((q % w) - x) > 2) continue;
+        if (!magentaish(d, q * 4, false) && dist(d, q * 4, key) >= HARD) return false;
+      }
+      return true;
+    };
+    const looksKey = (p: number) => dist(d, p * 4, key) < HARD || (kc > 0 && cast(d, p * 4, key) > Math.max(kc * 0.55, 130)) || (mk && deep(p));
     const seed = (p: number) => { if (!bg[p] && looksKey(p)) { bg[p] = 1; stack.push(p); } };
     for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
     for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
@@ -84,7 +112,7 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
       if (y < h - 1) seed(p + w);
     }
     // 2. Enclosed holes of almost exactly the key colour.
-    for (let p = 0; p < w * h; p++) if (!bg[p] && (dist(d, p * 4, key) < ENCLOSED || (kc > 0 && cast(d, p * 4, key) > kc * 0.85))) bg[p] = 1;
+    for (let p = 0; p < w * h; p++) if (!bg[p] && (dist(d, p * 4, key) < ENCLOSED || (kc > 0 && cast(d, p * 4, key) > Math.max(kc * 0.85, 170)) || (mk && deep(p, true)))) bg[p] = 1;
     for (let p = 0; p < w * h; p++) if (bg[p]) d[p * 4 + 3] = 0;
     // 3. The outline: pixels next to the background are part key colour. Soften them and take the key colour out.
     for (let p = 0; p < w * h; p++) {
@@ -107,7 +135,9 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
       despill(d, i, key);
     }
   }
-  // 4. The box around the figure.
+  // 4. A magenta glow further in than the outline (an image model's rim light) loses its cast too.
+  if (key && isMagentaKey(key)) for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 0 && magentaish(d, p * 4, false)) despill(d, p * 4, key);
+  // 5. The box around the figure.
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
