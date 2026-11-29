@@ -18,6 +18,21 @@ function played(room: string, names: { npcs?: string[]; place?: string; quest?: 
 describe('story ledger', () => {
   afterEach(() => setLedger(null));
 
+  it('notices story devices that several tables leaned on, in English and German, and nudges away from them', () => {
+    const store = new MemoryStore();
+    const ledger = new StoryLedger(store);
+    setLedger(ledger);
+    const mark = (room: string, line: string) => { const g = played(room, { npcs: [`Person ${room}`] }); g.s.memory.journal.push({ day: 1, text: line }); ledger.record(room, g.s); };
+    mark('a', 'Under the lid they found a carved symbol of a tower over waves.');
+    // One table alone is not a pattern.
+    expect(ledger.note()).not.toContain('Story devices');
+    mark('b', 'Unter dem Deckel war ein eingeritztes Zeichen, ein Turm über Wogenlinien.');
+    mark('c', 'The innkeeper sold them bread.');
+    expect(ledger.note()).toContain('mysterious carved or stamped symbol');
+    expect(ledger.note()).not.toContain('secret society');
+    expect(played('new').s.setting?.avoid ?? '').toContain('Leave them out unless');
+  });
+
   it('keeps what a table made up after the table is gone, and nudges a new table away from it', () => {
     const store = new MemoryStore();
     const ledger = new StoryLedger(store);

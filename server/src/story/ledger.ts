@@ -5,7 +5,7 @@
 import type { InternalState } from '../game/engine';
 
 /** One table's contribution: what the Dungeon Master made up there. */
-interface LedgerEntry { npcs: string[]; places: string[]; quests: string[] }
+interface LedgerEntry { npcs: string[]; places: string[]; quests: string[]; /** Story devices the table leaned on (see MOTIFS). Missing in rows from before. */ motifs?: string[] }
 interface LedgerRow extends LedgerEntry { room: string; savedAt: number }
 
 /** The part of the store the ledger needs. */
@@ -33,6 +33,22 @@ goblin goblins orc orcs kobold kobolds skeleton skeletons zombie zombies wolf wo
 gold silver iron stone ancient lost hidden forgotten dark black red white grey gray green blue golden silent broken sunken
 quest rumour rumor mystery missing stolen`.split(/\s+/));
 
+/** Story devices that become predictable when every table uses them. Found by word, in English and German, in what the table wrote down. */
+export const MOTIFS: { id: string; label: string; re: RegExp }[] = [
+  { id: 'symbol', label: 'a mysterious carved or stamped symbol on an object (anchor, tower, eye, wave lines)', re: /\b(sigil|emblem|insignia|carved (?:mark|symbol|sign)|symbol|mysterious (?:mark|sign)|engraved (?:mark|sign|symbol))\b|\b(wappen|siegel|eingeritzt\w*|eingravier\w*|symbol\w*|(?:geheimnisvolle|seltsame)\w* zeichen)\b/i },
+  { id: 'society', label: 'a secret society, order or brotherhood behind it all', re: /\b(secret (?:society|order|brotherhood|circle)|brotherhood|hidden order|shadow (?:hand|guild))\b|\b(geheimbund|geheimorden|bruderschaft|schattenhand|orden des)\b/i },
+  { id: 'cult', label: 'a cult with a ritual or an awakening', re: /\b(cult|cultists?|ritual)\b|\b(kult|kultisten?|ritual\w*)\b/i },
+  { id: 'hooded', label: 'a hooded or cloaked stranger who watches them', re: /\b(hooded|cloaked) (?:stranger|figure|man|woman)\b|\b(vermummt\w*|gestalt im umhang|kapuzenträger\w*|fremde[rn]? mit kapuze)\b/i },
+  { id: 'letter', label: 'a sealed or anonymous letter that sets things in motion', re: /\b(anonymous|sealed|unsigned) (?:letter|note|message)\b|\b(anonyme[rn]? brief|versiegelte[rn]? brief|ungezeichnete[rn]? brief)\b/i },
+  { id: 'relic', label: 'an ancient relic or artefact that everybody wants', re: /\b(ancient (?:relic|artefact|artifact|amulet)|relic|artefact|artifact)\b|\b(relikt\w*|artefakt\w*|uralte[rn]? amulett)\b/i },
+];
+/** Which devices a table's own notes show. Cheap: no model call. */
+export function motifsOf(s: InternalState): string[] {
+  const m = s.memory;
+  const text = [m.chronicle, ...m.journal.map((j) => j.text), ...m.quests.map((q) => `${q.title} ${q.summary}`), ...(m.mysteries ?? []).flatMap((x) => [x.question, ...x.clues.map((c) => c.text)]), ...m.npcs.map((n) => `${n.description} ${n.notes.join(' ')}`)].join('\n');
+  return MOTIFS.filter((x) => x.re.test(text)).map((x) => x.id);
+}
+
 const words = (s: string) => s.toLowerCase().split(/[^a-zäöüéèàß']+/).filter(Boolean);
 /** True when a name is just everyday words and so says nothing about the story it came from. */
 export const isCommonName = (name: string) => words(name).every((w) => COMMON.has(w));
@@ -57,6 +73,7 @@ export function entryOf(s: InternalState): LedgerEntry | null {
     places: clean((s.world?.locations ?? []).filter((l) => l.origin === 'dm').map((l) => l.name), 30, true),
     // 'main' and 'side' are the rolled opening quests, which come from varied templates already.
     quests: clean(s.memory.quests.filter((q) => q.id !== 'main' && q.id !== 'side').map((q) => q.title), 20, false),
+    motifs: motifsOf(s),
   };
 }
 
@@ -68,7 +85,7 @@ export class StoryLedger {
   /** Note what a table has made up. Cheap to call on every save: nothing is written when it did not change. */
   record(room: string, s: InternalState) {
     const entry = entryOf(s);
-    if (!entry || (!entry.npcs.length && !entry.places.length && !entry.quests.length)) return;
+    if (!entry || (!entry.npcs.length && !entry.places.length && !entry.quests.length && !entry.motifs?.length)) return;
     const data = JSON.stringify(entry);
     if (this.last.get(room) === data) return;
     this.last.set(room, data);
@@ -87,11 +104,16 @@ export class StoryLedger {
     return out;
   }
 
+  /** Story devices that at least two of the remembered tables leaned on, labelled. */
+  private usedMotifs(rows: LedgerRow[]): string[] {
+    return MOTIFS.filter((x) => rows.filter((r) => r.motifs?.includes(x.id)).length >= 2).map((x) => x.label);
+  }
+
   /** What the Innkeeper sees, and the note is made from: the remembered names, newest tables first. */
-  summary(except?: string): { tables: number; npcs: string[]; places: string[]; quests: string[] } {
+  summary(except?: string): { tables: number; npcs: string[]; places: string[]; quests: string[]; motifs: string[] } {
     const rows = this.rows(except);
     const pile = (pick: (r: LedgerRow) => string[], max: number) => clean(rows.flatMap(pick), max, false);
-    return { tables: rows.length, npcs: pile((r) => r.npcs, MAX_NPCS), places: pile((r) => r.places, MAX_PLACES), quests: pile((r) => r.quests, MAX_QUESTS) };
+    return { tables: rows.length, npcs: pile((r) => r.npcs, MAX_NPCS), places: pile((r) => r.places, MAX_PLACES), quests: pile((r) => r.quests, MAX_QUESTS), motifs: this.usedMotifs(rows) };
   }
 
   /**
@@ -103,10 +125,11 @@ export class StoryLedger {
     const lines: string[] = [];
     if (m.npcs.length) lines.push(`people: ${m.npcs.join(', ')}`);
     if (m.places.length) lines.push(`places: ${m.places.join(', ')}`);
-    if (!lines.length && !m.quests.length) return '';
+    if (!lines.length && !m.quests.length && !m.motifs.length) return '';
     return [
       'Fresh names, a nudge and not a rule: other tables of this server already used these, so when you invent someone or somewhere new, give it a different name and a different feel.',
       ...lines,
+      m.motifs.length ? `Story devices that other tables on this server already lean on, so players expect them: ${m.motifs.join('; ')}. Leave them out unless this story truly needs one, and find a different kind of secret, clue and threat.` : '',
       m.quests.length ? `Quests already told elsewhere (give new ones another shape, patron and reason): ${m.quests.join('; ')}.` : '',
       'Everyday things stay allowed (taverns, goblins, a missing child). If a name or hook fits the story better than anything fresh, use it: the story comes first.',
     ].filter(Boolean).join('\n');

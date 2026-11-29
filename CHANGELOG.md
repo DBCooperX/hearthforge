@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fewer mysterious symbols
+- Inspecting an object no longer ends in a carved symbol that leads to a secret society at every table. The prompt asks for mostly mundane, useful details, with a symbol or a secret group as the rare exception.
+- The memory of earlier stories (Innkeeper → Tables → Fresh stories) now also notices story devices: a mysterious symbol, a secret society, a cult, a hooded stranger, an anonymous letter, an ancient relic. A device that two or more recent tables used goes into a new table's avoid note, so the Dungeon Master looks for a different kind of secret. Found by plain word matching in English and German, with no AI call.
+
 ### More guardrails: promises, silent changes, language, rewards
 - Promises, debts, threats and deadlines between a named person and the party are kept as open promises, shown to the Dungeon Master every turn, and dropped when the story keeps, pays or breaks them.
 - The check notices when the tools gave or took something (an item, gold) that the reply never shows, and a reply in the wrong language (a cheap word count, no extra call). Both come back as a correction next turn.
