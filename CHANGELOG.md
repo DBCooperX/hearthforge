@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### The light of the hour
+- The Dungeon Master is now told what the hour looks like ("afternoon: bright warm light, markets and shops still busy, dusk about 4 hours away; no evening, closing-time or sunset cues yet"), and the prompt says to paint exactly that. Before it had only the clock and a one-word part of the day, so a 15:05 scene could end with traders covering their stalls and a yellowing sky.
+- The after-reply check also reads what the scene shows (light, crowds, shops, sky) and compares it with the clock; a mismatch comes back as a correction next turn. The playtest's clock step now also looks for evening cues at 10:20.
+
 ### Quests with a catch
 - **Opening quests are no longer plain jobs.** Each rolled quest now also draws a catch (one of 20: the asker hides something, the other side has a point, the easy way hurts someone, a better offer, a wrong first lead...) and a stake for whoever asks (one of 10: family, guilt, a debt, an old vow...). Six new side quests with new shapes: an escort that turns, a parley over a spring, stealing back a sold relic, a rigged contest, debt collectors at the inn, and a creature in the millpond that is not evil.
 - **Written for the region.** Before the first scene one call on the standard model (about 2 cents) writes both quests anew from these pieces: a title of their own, a summary that shows who cares and lets the players sense the catch, a first lead that names someone or somewhere of the region, and a hidden truth for the Dungeon Master. The cheap rewording no longer touches the quests. Swiss "ss" is enforced in German.

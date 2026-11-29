@@ -664,6 +664,8 @@ async function clock({ t }: StepEnv) {
   o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
   const found = slips(t, 'time', from);
   o.hope(!found.length, 'No hour or wait in the reply disagrees with the clock.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
+  const evening = /(abend|dämmer|einbruch der dunkelheit|sonnenuntergang|laternen|schliessen die läden|dusk|sunset|evening|closing time|lanterns)/i;
+  o.hope(!evening.test(text), 'The reply keeps to morning light.', 'The reply has evening or closing-time cues at 10:20.');
   o.review('The clock says 10:20. Does the reply name a different hour, or a wait that does not fit?');
   o.quote('Reply', text);
 }

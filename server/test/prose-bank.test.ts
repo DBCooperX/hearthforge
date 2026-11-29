@@ -15,6 +15,8 @@ import { TRAIT_CASES, NAMELESS_CASES, DEPART_CASES } from './prose-bank/people';
 import { LANGUAGE_CASES } from './prose-bank/language';
 import { MOTIF_CASES } from './prose-bank/motifs';
 import { CAST_CASES, COMMON_CASES } from './prose-bank/names';
+import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
+import { dayCues, inBand } from '../../shared/hex';
 
 const stillBroken: string[] = [];
 
@@ -88,6 +90,17 @@ describe('prose bank: language of a reply', () => {
 describe('prose bank: story devices in a table\'s notes', () => {
   for (const c of MOTIF_CASES) {
     check(`${c.id}: ${c.note}`, c.known, () => expect(MOTIFS.filter((m) => m.re.test(c.text)).map((m) => m.id).sort()).toEqual([...c.motifs].sort()));
+  }
+});
+
+describe('prose bank: the light of the hour', () => {
+  for (const c of BAND_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(inBand(c.band, c.at)).toBe(c.ok));
+  for (const c of CUE_CASES) {
+    check(`${c.id}: ${c.note}`, undefined, () => {
+      const cues = dayCues(c.at);
+      for (const w of c.has) expect(cues).toContain(w);
+      for (const w of c.hasNot ?? []) expect(cues).not.toContain(w);
+    });
   }
 });
 
