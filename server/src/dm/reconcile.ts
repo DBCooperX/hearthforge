@@ -40,6 +40,11 @@ interface Findings {
   revealed?: unknown;
   told?: unknown;
   departed?: unknown;
+  hero_acts?: unknown;
+  unrolled?: unknown;
+  stated?: unknown;
+  clock?: unknown;
+  wait?: unknown;
   weather?: unknown;
 }
 
@@ -113,7 +118,7 @@ ${tools.length ? tools.map(callLine).join('\n') : '(nothing)'}
 Compare the reply with the game state. List only what the reply plainly says has already happened and the game does not show yet. Leave out anything the tools above already did, anything that is only planned, offered, suggested or thought about, and anything you are not sure of. Most replies need no change at all; then answer with {}.
 
 Answer with one JSON object and nothing else. Every field is optional:
-{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
+{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "hero_acts": [{"hero": "<hero id>", "what": "<what the reply makes them say, think, feel or do, a few words>"}], "unrolled": [{"hero": "<hero id>", "what": "<the risky action, a few words>"}], "clock": "<the clock time the reply says it is now, as HH:MM in 24 hours, or leave out>", "wait": <minutes the reply says are left until a named event, or leave out>, "stated": [{"hero": "<hero id>", "hp": <hit points the reply says they have now, or null>, "mana": <spell points they have now, or null>, "conditions": ["<condition the reply says they have>"]}], "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
 
 - place: only when the party went to one of the known places listed, and the game has it somewhere else. The server adds the travel time itself, so do not count the walk in minutes. A place that is not listed: leave place out and use where.
 - minutes: a long talk, a search, a meal, waiting, a rest. 0 or leave out for an ordinary exchange. At most ${MAX_MINUTES}.
@@ -124,6 +129,11 @@ Answer with one JSON object and nothing else. Every field is optional:
 - equipped: a hero drew, wielded, put on or switched to something from the backpack.
 - events: only a past event that someone in the reply tells of with a time ("in winter I sent two guards", "three days ago the barge sank") and that is not among the events already on the timeline. Turn a vague time into the closest number and unit ("in winter" in an autumn story: "8 months ago"). Not the scene's own action. At most 2.
 - revealed: a held-back secret that the reply plainly states or lets someone say. Not hints.
+- hero_acts: only where the reply writes a hero's own words, thoughts, feelings or deeds that the players' lines above do not give ("Elowen smiles", "Gimli feels dread"). Not what the world does to them, not companions.
+- unrolled: a hero's action that could clearly fail (picking a lock, persuading, climbing, sneaking, hitting) whose result the reply decides, with no skill_check or attack among the tools above.
+- clock: only when the reply names the hour as now ("the bell strikes eleven", "it is half past ten"). A vague "morning" is not a clock time.
+- wait: only when the reply says how long is left until an event ("nine hours until the pickup"), counted in minutes.
+- stated: only when the reply names a number or condition for a hero (hit points or spell points left, poisoned, prone). Leave out vague wounds.
 - departed: a named person of the story (never a hero) who died or left for good in this reply, so that they stop appearing. Not someone who only stepped out.
 - told: a person (by the name or description the party knows them by, never the name of a third person they only mention) answered a question about the story (who did something, where someone was, when or why it happened, who sent or paid whom), so that they or someone else could be asked the same again. Give the gist of their answer, true or not. Not greetings, prices, directions or small talk. At most 2.
 - weather: only when the reply says the weather IS different now (it rains, a storm breaks, fog has come down, it has cleared) and that differs from the weather in the game. Not a storm that is only gathering, feared or foretold. Leave out when it matches.
@@ -240,6 +250,51 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
       held.notBefore = null;
       tryIt(`revealed ${id}`, () => secret(game, { action: 'reveal', text: id }));
     }
+  }
+
+  // Where the story and the sheet part ways: remembered for the playtest and told to the Dungeon Master next turn.
+  game.nudges = [];
+  const flag = (kind: 'agency' | 'unrolled' | 'numbers' | 'time', line: string, nudge: string) => {
+    game.guardLog.push({ kind, text: line });
+    if (game.guardLog.length > 60) game.guardLog.shift();
+    if (game.nudges.length < 3) game.nudges.push(nudge);
+    console.warn(`[dm] guardrail ${kind}: ${line}`);
+  };
+  const heroOf = (v: unknown) => game.s.characters.find((c) => c.id === text(v) || c.name.toLowerCase() === text(v).toLowerCase());
+  for (const a of list(f.hero_acts).slice(0, 3)) {
+    const c = heroOf(a.hero), what = text(a.what);
+    if (c && what) flag('agency', `${c.name}: ${what}`, `Your last reply decided for ${c.name}: ${what.slice(0, 80)}. Never write what a hero says, thinks, feels or does; offer the moment and stop.`);
+  }
+  if (!used('skill_check', 'attack', 'cast_spell')) {
+    for (const u of list(f.unrolled).slice(0, 2)) {
+      const c = heroOf(u.hero), what = text(u.what);
+      if (c && what) flag('unrolled', `${c.name}: ${what}`, `Your last reply decided the outcome of ${c.name}'s risky action (${what.slice(0, 80)}) without a roll. Ask for skill_check first and narrate from its result.`);
+    }
+  }
+  for (const st of list(f.stated).slice(0, 4)) {
+    const c = heroOf(st.hero);
+    if (!c) continue;
+    const wrong: string[] = [];
+    const hp = st.hp === null || st.hp === undefined ? null : num(st.hp), mana = st.mana === null || st.mana === undefined ? null : num(st.mana);
+    if (hp !== null && hp !== c.hp) wrong.push(`hit points: you said ${hp}, the sheet says ${c.hp}/${c.maxHp}`);
+    if (mana !== null && c.maxMana > 0 && mana !== c.mana) wrong.push(`spell points: you said ${mana}, the sheet says ${c.mana}/${c.maxMana}`);
+    const sheet = c.conditions.map((x) => x.toLowerCase());
+    const extra = (Array.isArray(st.conditions) ? st.conditions : []).slice(0, 6).map(text).filter((x) => x && !sheet.includes(x.toLowerCase()));
+    if (extra.length) wrong.push(`conditions: you said ${extra.join(', ')}, the sheet has ${sheet.join(', ') || 'none'}`);
+    if (wrong.length) flag('numbers', `${c.name}: ${wrong.join('; ')}`, `Your last reply did not match ${c.name}'s sheet (${wrong.join('; ')}). The sheet is right; state only what it shows.`);
+  }
+
+  // The clock on the map is the only clock: a bell, an hour or a wait in the text must match it.
+  {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(text(f.clock));
+    const now = ((game.world.minutes % 1440) + 1440) % 1440;
+    if (m && +m[1] < 24 && +m[2] < 60) {
+      const diff = Math.abs(((+m[1] * 60 + +m[2] - now + 2160) % 1440) - 720);
+      if (diff > 25) flag('time', `the reply says ${text(f.clock)}, the clock says ${formatTime(game.world.minutes)}`, `Your last reply named the hour as ${text(f.clock)}, but the game clock says ${formatTime(game.world.minutes)}. The clock is the only time: use it, or say only "morning", "dusk" and the like, and let time pass with advance_time.`);
+    }
+    const wait = num(f.wait);
+    const planned = game.s.memory.timeline.filter((e) => e.planned && e.at > game.world.minutes).map((e) => e.at - game.world.minutes);
+    if (wait > 0 && planned.length && !planned.some((p) => Math.abs(p - wait) <= Math.max(30, p * 0.15))) flag('time', `the reply says ${wait} minutes are left, the timeline says ${planned.slice(0, 3).join(' or ')}`, `Your last reply said how long is left until an event (${Math.round(wait / 60)} h), but the timeline puts it ${planned.slice(0, 2).map((p) => `${Math.round(p / 60 * 10) / 10} h`).join(' or ')} away from the clock. Count from the clock.`);
   }
 
   if (!used('remember_npc')) {

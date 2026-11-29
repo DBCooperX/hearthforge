@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Guardrails: the story and the game must agree
+- After each reply the check now also looks for: a hero made to speak, feel or act on their own; a risky action decided without a roll; hit points, spell points or conditions that differ from the sheet; and a clock hour or a wait ("the bell strikes eleven", "nine hours left") that differs from the game clock or the planned event. Each finding is kept for the playtest and told to the Dungeon Master in its next turn as a correction. The reply itself is not rewritten.
+- The prompt says the clock in the state is the only time.
+- Four new playtest steps under "Guardrails".
+- **Check cards never show junk.** A skill name the Dungeon Master sends as free text ("Sleight_of_Hand", "Fingerfertigkeit", a stray quote mark) is matched to a skill of the rules; anything unknown becomes a plain ability check with the ability's name. Before, a stray character made a card read "Wurf auf ".
+
 ### Names for somebody else
 - A name somebody only mentions (who they steal for, who sent them) no longer renames whoever is speaking. The server stopped guessing a rename when the Dungeon Master forgets to say so, and tells it to check instead; the prompt asks for unambiguous wording.
 - A journal question is not closed in the reply that opens it, and a name alone does not close it.

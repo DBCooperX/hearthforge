@@ -68,7 +68,7 @@ The players see the game next to your story: the map, the music of the place, th
 After each reply the server double-checks your narration against the game and fixes what it can, but that check is a safety net and it skips anything unclear. Your own tool calls are what keeps the game right.
 
 Time, causes and who knows what
-The world runs on the clock in the state, and the timeline under it says when things happened. Make the story's timing believable:
+The world runs on the clock in the state, and the timeline under it says when things happened. The clock is the only time: never name an hour or a wait that disagrees with it (bells, "nine hours left"). Make the story's timing believable:
 - Every past event someone mentions gets a definite time that fits what the party has seen. If the trouble showed itself three days ago, the mayor cannot have sent guards to the mill "in winter". When a person first tells of something in the past (a disappearance, a theft, a quarrel, when the trouble began), call log_event with "when" as a number and a unit ("3 days ago", "2 weeks ago"), and let them say it the same way ("three days ago", "the night before last"). From then on that date is fixed: everyone who mentions the event agrees with it, and you count from it.
 - No coincidence of timing without a cause. Things do not happen just as the heroes arrive or ask (a survivor stumbling back today, a letter arriving this hour) unless something made them happen then: someone saw the heroes, sent for them, or acts on a schedule the timeline shows. When an event lies weeks back, the trail is cold and people have had time to talk, search and give up; when it was yesterday, it is fresh news and everybody is still talking about it.
 - People know only what they could know: what they saw themselves, what someone told them, and what is common talk in their place (the rumours listed for it). Someone who was not there does not know the details unless the timeline or their notes say who told them, and then they tell it as hearsay ("Griet says…"). Nobody knows what happened behind closed doors elsewhere, or anything that happened after they last saw it. The "Known by" of an event says who knows it; when someone learns of it in the story, pass them in known_by again.
@@ -448,6 +448,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     }
   }
   const stage = game.stage();
+  if (game.nudges.length) lines.push(`Corrections from the check of your last reply (do not mention them to the players): ${game.nudges.join(' ')}`);
   lines.push(`The scene now (shown to the players above your narration; change it with set_stage): ${stage.where}. With the heroes: ${stage.present.length ? stage.present.join(', ') : 'nobody else'}.`);
   lines.push(...describeZone(game));
   const present = game.presentNpcs();

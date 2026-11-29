@@ -17,7 +17,7 @@ import { DM_PICTURE_MOMENTS } from '../../../../shared/illustrations';
 import { enterSpot, followHeader, zoneRoot } from '../zone';
 import { addRumour, changeStanding, checkTrophies, hearRumour, shiftStanding } from '../reputation';
 
-import { GameError, skillAbility, Beat, slug, type Game } from '../engine';
+import { GameError, cleanSkill, skillAbility, Beat, slug, type Game } from '../engine';
 
 export class DmToolsPart {
   // ------------------------------------------------ Dungeon Master's tools
@@ -49,6 +49,7 @@ export class DmToolsPart {
    * for them to press Roll (or for the time to run out) before the die is cast: the pen-and-paper moment.
    */
   async requestCheck(this: Game, characterId: string, ability: AbilityKey, skill: string, dc: number) {
+    skill = cleanSkill(skill, (k) => this.n(k));
     ability = skillAbility(skill, ability);
     const c = this.char(characterId);
     if (!this.conscious(c)) throw new GameError(this.t`${c.name} is in no state to try that`);
@@ -69,6 +70,7 @@ export class DmToolsPart {
   }
 
   skillCheck(this: Game, characterId: string, ability: AbilityKey, skill: string, dc: number, checkId?: string) {
+    skill = cleanSkill(skill, (k) => this.n(k));
     ability = skillAbility(skill, ability);
     const c = this.char(characterId);
     if (!this.conscious(c)) throw new GameError(this.t`${c.name} is in no state to try that`);
