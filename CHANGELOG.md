@@ -10,6 +10,9 @@
 - **Fewer repeats across tables.** The story ledger remembers which hook, side quest, twist, catches and stakes each table drew, and a new table draws the least used ones. With nothing remembered, a seed draws the same hook, side quest and twist as before; a shared seed may draw other quest pieces on a server that remembers other tables.
 - New playtest step "Quests with a catch" (Story and game state).
 
+### Who speaks: never a name inside the words
+- When a quotation opened a paragraph, the portrait and name beside it (and the narrator's voice) went to the first person named anywhere after it, which could be a name inside the quote ("…den Hartwin heute früh ins Buch gezählt hat", sagt er). Now only a name after the closing quotation mark counts, and with only "sagt er" or "she says" the speaker is the one person of the scene; with two people nobody is guessed.
+
 ### Fewer mysterious symbols
 - Inspecting an object no longer ends in a carved symbol that leads to a secret society at every table. The prompt asks for mostly mundane, useful details, with a symbol or a secret group as the rare exception.
 - The memory of earlier stories (Innkeeper → Tables → Fresh stories) now also notices story devices: a mysterious symbol, a secret society, a cult, a hooded stranger, an anonymous letter, an ancient relic. A device that two or more recent tables used goes into a new table's avoid note, so the Dungeon Master looks for a different kind of secret. Found by plain word matching in English and German, with no AI call.
