@@ -16,6 +16,7 @@
   .hero-tab-face img.hero-art { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; opacity: 0.65; box-shadow: 0 0 0 2px rgba(217, 168, 91, 0.3); transition: opacity 0.15s, box-shadow 0.15s; }
   .hero-tab:hover .hero-tab-face img.hero-art { opacity: 0.9; }
   .hero-tab.on .hero-tab-face img.hero-art { opacity: 1; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px rgba(243, 207, 136, 0.4); }
+  .hero-tab-text small { font-size: var(--fs-sm); }
   .hero-tab-hp { height: 2px; background: rgba(0, 0, 0, 0.5); }
   .hero-tab.on .hero-tab-text b { color: var(--gold-hi); }
 
@@ -45,7 +46,7 @@
   .win.inventory .doll-stats > div { background: none; border: none; grid-template-columns: auto; padding: 4px 2px; border-radius: 4px; }
   .win.inventory .doll-stats > div svg { display: none; }
   .win.inventory .doll-stats b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; text-align: center; }
-  .win.inventory .doll-stats small { font-size: var(--fs-xs); }
+  .win.inventory .doll-stats small { font-size: var(--fs-sm); }
 
   /* ---- the backpack ---- */
   .win.inventory .bag { padding: 18px 26px 20px 8px; }
