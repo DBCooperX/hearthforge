@@ -1,4 +1,5 @@
 import { saveProfs, shownResources } from '../../../shared/classes';
+import { levelUpWaiting } from './LevelUp';
 import { ItemIcon } from '../ui/ItemIcon';
 import { Fragment, useState } from 'react';
 import { SLOT_COST, maxSpellLevelFor } from '../../../shared/classes';
@@ -95,7 +96,7 @@ export function CharacterSheet({ state, character: c, onSelect, onClose, onLevel
             <div className="fill" style={{ width: `${pct}%` }} />
             <span>{next ? t('{xp} / {next} XP to level {level}', { xp: c.xp, next, level: c.level + 1 }) : t('{xp} XP · highest level', { xp: c.xp })}</span>
           </div>
-          {mine && c.pending.length > 0 && onLevelUp && <button className="primary levelup-btn" onClick={() => onLevelUp(c)}><UiGlyph id="level_up" /> {t('Level-up choice waiting')}</button>}
+          {mine && levelUpWaiting(c) && onLevelUp && <button className="primary levelup-btn" onClick={() => onLevelUp(c)}><UiGlyph id="level_up" /> {c.pending.length ? t('Level-up choice waiting') : t('Level up')}</button>}
           <div className="cs-vitals">
             {vitals.map((v) => (
               <Hint key={v.key} title={v.label} text={v.hint}>

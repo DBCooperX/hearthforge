@@ -20,7 +20,8 @@ import { byteRange, musicEnabled } from './music';
 import { sfxEnabled } from './sfx';
 import { Store } from './db';
 import { Narrator, VoiceError, langOf } from './voice';
-import { speechParts, type VoiceQuality } from '../../shared/voice';
+import { type VoiceQuality } from '../../shared/voice';
+import { planEntry, setNpcVoice } from './npcVoices';
 import { SESSION_HEADER } from './accountApi';
 import { createDM } from './dm/claude';
 import { ScriptedDM } from './dm/scripted';
@@ -239,7 +240,7 @@ function artNow(): ArtManifest {
 }
 
 /** One-time links for the library download, so a big zip can stream straight to the browser's download. */
-const libraryDownloads = new Map<string, { kind: string; until: number }>();
+const libraryDownloads = new Map<string, { kind: string; until: number; name?: string }>();
 
 /** The currency every price is shown in, and its fixed rate per dollar. */
 function moneyNow() { const { currency, rate } = credits.config; return { currency, rate }; }
@@ -294,7 +295,7 @@ const hooks: RoomHooks = {
     portrait: (room, hero) => {
       // Paid by the player whose hero it is; seats from before accounts get the drawn bust.
       const owner = creditAccount(hero.ownerId);
-      if (!owner || !credits.mayPlay(owner) || illustrator.portraitGate(owner.id, hero)) return;
+      if (!owner || !credits.mayPlay(owner) || illustrator.portraitGate(room.name, hero)) return;
       illustrator.paintPortrait({ table: room.name, tableTitle: room.game.s.table.title, account: owner.id, hero, reference: hero.refId ? heroRefs.read(owner.id, hero.refId) : null }, (usd) => { usage.recordExtra(room.name, 'images', usd); tellCredits(credits.charge([owner.id], usd, 'images', { id: room.name, title: room.game.s.table.title })); })
         .then((p) => {
           const now = room.game.s.characters.find((c) => c.id === hero.id);
@@ -513,8 +514,16 @@ const admin = new AdminApi({
   openRoom: (id) => openRoom(id),
   bin,
   sounds: {
-    exportable: () => ({ library: library.exportable(), icons: icons.exportable() }),
+    exportable: () => ({ library: library.exportable(), icons: icons.exportable(), pictures: illustrator.exportable() }),
     restoreList: (d) => library.restoreList(d.library) + icons.restoreList(d.icons),
+  },
+  pictures: { restoreList: (d, withSetup) => illustrator.restoreList(d, withSetup) },
+  media: {
+    list: () => [...library.mediaFiles(), ...icons.mediaFiles(), ...illustrator.mediaFiles()],
+    target: (rel) => {
+      const [kind, name] = rel.split('/');
+      return (kind === 'library' ? library : kind === 'icons' ? icons : kind === 'pictures' ? illustrator : null)?.mediaTarget(name ?? '') ?? null;
+    },
   },
   restoreTable,
   tablesChanged: () => pushTables(),
@@ -653,11 +662,11 @@ async function libraryApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       return json(200, library.library());
     }
     if (url.pathname === '/api/library/download') {
-      const kind = isLibraryKind(body.kind) || body.kind === 'icons' ? body.kind : 'all';
+      const kind = isLibraryKind(body.kind) || body.kind === 'icons' || body.kind === 'pictures' || body.kind === 'backup' ? body.kind : 'all';
       const token = randomBytes(18).toString('hex');
       const now = Date.now();
       for (const [k, v] of libraryDownloads) if (v.until < now) libraryDownloads.delete(k);
-      libraryDownloads.set(token, { kind, until: now + 120_000 });
+      libraryDownloads.set(token, { kind, until: now + 120_000, ...(kind === 'backup' && typeof body.name === 'string' && body.name ? { name: body.name } : {}) });
       return json(200, { url: `/library-download/${token}` });
     }
     return json(404, { error: 'bad_request' });
@@ -706,21 +715,29 @@ async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       const id = Number(url.searchParams.get('entry'));
       const entry = room.game.s.log.find((l) => l.id === id);
       if (!entry || entry.kind !== 'dm' && entry.kind !== 'recap') return json(404, { error: 'bad_request' });
-      const parts = speechParts(entry.text);
+      const lang = langOf(room.game.s.language);
+      // Important people speak their quoted lines in their own voice; a person heard for the first time gets one now.
+      const { parts, changed } = planEntry(narrator, room.game.s, lang, entry.text);
+      if (changed) room.flush();
       const part = Math.max(0, Math.floor(Number(url.searchParams.get('part')) || 0));
       if (part >= parts.length) return json(404, { error: 'bad_request' });
-      const lang = langOf(room.game.s.language);
       const paid = (chars: number, quality: VoiceQuality) => bill(room.name, credits.voiceCost(chars, quality), 'voice');
-      const audio = await narrator.speak(parts[part], lang, undefined, paid);
+      const audio = await narrator.speak(parts[part].text, lang, undefined, paid, parts[part].voice);
       // The next part is made while this one plays.
-      if (part + 1 < parts.length) void narrator.speak(parts[part + 1], lang, undefined, paid).catch(() => {});
+      if (part + 1 < parts.length) void narrator.speak(parts[part + 1].text, lang, undefined, paid, parts[part + 1].voice).catch(() => {});
       return sendAudio(req, res, audio.file, audio.type, { 'x-parts': String(parts.length), 'access-control-expose-headers': 'x-parts' });
     }
     if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
     if (req.method === 'GET' && url.pathname === '/api/voice/library') return json(200, narrator.library());
+    // The voices people of the story can be given, for one language, and what each person of a table has now.
+    if (req.method === 'GET' && url.pathname === '/api/voice/people') {
+      const lang = langOf(url.searchParams.get('lang'));
+      return json(200, { provider: narrator.manifest().provider, on: narrator.library().choice.npcVoices, voices: narrator.npcPool(lang) });
+    }
     if (req.method === 'GET' && url.pathname === '/api/voice/preview') {
       const lang = langOf(url.searchParams.get('lang'));
-      const sample = lang === 'de'
+      const person = url.searchParams.get('npc') ?? undefined;
+      const sample = person ? (lang === 'de' ? '«Ihr seid spät. Setzt euch, die Strasse nach Norden ist nicht mehr sicher.»' : '"You are late. Sit down, the north road is no longer safe."') : lang === 'de'
         ? 'Der Regen trommelt auf das Dach der Taverne. Am Kamin hebt eine Fremde den Kopf und mustert euch lange. «Ihr seid spät», sagt sie leise. «Setzt euch. Die Strasse nach Norden ist nicht mehr sicher.»'
         : 'Rain drums on the roof of the tavern. By the hearth, a stranger lifts her head and studies you for a long moment. "You are late," she says quietly. "Sit. The north road is no longer safe."';
       const over: Record<string, unknown> = {};
@@ -733,11 +750,19 @@ async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         const usd = credits.voiceCost(chars, quality);
         usage.recordExtra('Innkeeper samples', 'voice', usd);
         if (me) credits.charge([me.id], usd, 'voice');
-      });
+      }, person);
       return sendAudio(req, res, audio.file, audio.type);
     }
     if (req.method === 'POST' && url.pathname === '/api/voice/action') {
-      await narrator.action(JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}'));
+      const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}');
+      if (body?.do === 'npc_voice') {
+        const room = rooms.get(tableId(String(body.table ?? '')));
+        const npc = room?.game.s.memory.npcs.find((n) => n.id === String(body.npc ?? ''));
+        if (!room || !npc || !setNpcVoice(narrator, npc, langOf(room.game.s.language), String(body.voice ?? ''))) return json(400, { error: 'bad_request' });
+        room.flush();
+        return json(200, narrator.library());
+      }
+      await narrator.action(body);
       return json(200, narrator.library());
     }
     return json(404, { error: 'bad_request' });
@@ -758,6 +783,10 @@ async function picturesApi(req: IncomingMessage, res: ServerResponse, url: URL) 
   try {
     if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
     if (req.method === 'GET' && url.pathname === '/api/pictures/library') return json(200, { ...illustrator.library(), money: moneyNow() });
+    if (req.method === 'POST' && url.pathname === '/api/pictures/restore') {
+      const restored = illustrator.restoreZip(new Uint8Array(await readBody(req, ZIP_MAX)));
+      return json(200, { ...illustrator.library(), money: moneyNow(), restored });
+    }
     if (req.method === 'POST' && url.pathname === '/api/pictures/action') {
       const body = JSON.parse((await readRaw(req, 16 * 1024, () => new PictureError('bad_request'))).toString('utf8') || '{}') as Record<string, unknown>;
       if (body.do === 'sample' || body.do === 'sample_portrait' || body.do === 'sample_figure') {
@@ -801,6 +830,7 @@ async function picturesApi(req: IncomingMessage, res: ServerResponse, url: URL) 
     }
     return json(404, { error: 'bad_request' });
   } catch (err) {
+    if (err instanceof TooBig) return json(413, { error: 'too_big' });
     if (err instanceof PictureError) return json(err.code === 'failed' ? 502 : 400, { error: err.code });
     if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
     console.warn('[pictures]', err instanceof Error ? err.message : err);
@@ -841,6 +871,10 @@ const server = createServer((req, res) => {
     if (!ticket || ticket.until < Date.now()) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('This download link has run out. Press Download again.'); return; }
     libraryDownloads.delete(url.pathname.slice(18));
     if (ticket.kind === 'icons') icons.archive(res);
+    else if (ticket.kind === 'pictures') illustrator.archive(res);
+    else if (ticket.kind === 'backup') {
+      try { admin.archiveBackup(ticket.name ?? null, res); } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('That backup is gone.'); }
+    }
     else library.archive(isLibraryKind(ticket.kind) ? ticket.kind : null, res);
     return;
   }

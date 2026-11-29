@@ -156,6 +156,36 @@
 .levelup-badge { padding: 1px 8px; font-size: 11.5px; border-color: var(--gold); color: var(--gold); justify-self: start; margin-top: 3px; }
 .levelup-btn { padding: 5px 12px; font-size: 13px; justify-self: start; }
 
+/* ---------- level-up guide: what is new, and the summary ---------- */
+.lvl-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); min-height: 0; }
+.lvl-main { overflow-y: auto; padding: 16px 20px; min-height: 0; display: grid; gap: 18px; align-content: start; border-right: 1px solid var(--line); background: rgba(12, 9, 6, 0.72); }
+.lvl-level { display: grid; gap: 10px; }
+.lvl-level > h3 { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.lvl-level h5 { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #c9a86a; }
+.lvl-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.lvl-stat { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #403b36; border-radius: 6px; background: rgba(0, 0, 0, 0.24); font-size: 14px; }
+.lvl-stat b { color: var(--ok); }
+.lvl-slots table { border-collapse: collapse; font-size: 13px; }
+.lvl-slots th, .lvl-slots td { border: 1px solid #403b36; padding: 4px 9px; text-align: center; }
+.lvl-slots th { font-weight: normal; color: var(--muted); font-size: 12px; }
+.lvl-slots td.up { color: var(--ok); border-color: var(--ok); }
+.lvl-slots td i { font-style: normal; font-size: 11px; margin-left: 3px; }
+.lvl-slots p { margin: 4px 0 0; }
+.lvl-card { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid #403b36; border-left: 3px solid var(--gold); border-radius: 6px; background: rgba(0, 0, 0, 0.2); }
+.lvl-card h4 { margin: 0; font-size: 15px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.lvl-card p { margin: 4px 0 0; line-height: 1.45; font-size: 14px; }
+.lvl-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; }
+.lvl-badge { font-family: var(--font-body, inherit); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); border: 1px solid var(--gold); border-radius: 10px; padding: 0 7px; }
+.lvl-choices ul, .lvl-summary { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lvl-choices li, .lvl-summary li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.lvl-ahead { font-size: 13px; display: flex; align-items: center; gap: 6px; margin: 0; }
+.lvl-done > h3 { font-size: 17px; }
+
+@media (max-width: 980px) {
+  .lvl-body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; }
+  .lvl-main { overflow: visible; border: none; padding: 12px; }
+}
+
 @media (max-width: 980px) {
   .creator { height: 100%; grid-template-columns: minmax(0, 1fr); }
   /* One column: the rows must size to their content (the wide layout lets them shrink to nothing, which paints

@@ -1,6 +1,7 @@
 // Story illustrations: the Innkeeper's setup and limits, the request each service gets, and the way a picture the
 // Dungeon Master asks for reaches the scene card and the players' credit.
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { unzipSync, zipSync } from 'fflate';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -269,7 +270,7 @@ describe('hero portraits', () => {
     const g = newGame();
     const brann = g.s.characters[0];
     const { ill, calls } = illustrator({});
-    expect(ill.portraitGate('acc_mira', brann)).toBeNull();
+    expect(ill.portraitGate('pics', brann)).toBeNull();
     let billed = 0;
     const p = await ill.paintPortrait({ table: 'pics', tableTitle: 'Pics', account: 'acc_mira', hero: brann }, (usd) => { billed += usd; });
     expect(billed).toBeCloseTo(0.067);
@@ -281,25 +282,47 @@ describe('hero portraits', () => {
     expect(prompt).toMatch(/Brann: a \w+ (man|woman|person), fighter/);
     expect(calls[0].body.contents[0].parts).toHaveLength(1);
     brann.portraitId = p.id; brann.portraitKey = p.key;
-    expect(ill.portraitGate('acc_mira', brann)).toBe('done');
+    expect(ill.portraitGate('pics', brann)).toBe('done');
     // A new look asks again, however many portraits the player has had today.
     brann.look = { ...brann.look, hairColor: brann.look.hairColor === 'white' ? 'black' : 'white' };
-    expect(ill.portraitGate('acc_mira', brann)).toBeNull();
+    expect(ill.portraitGate('pics', brann)).toBeNull();
     await ill.paintPortrait({ table: 'pics', tableTitle: 'Pics', account: 'acc_mira', hero: brann }, () => {});
     brann.look = { ...brann.look, beard: brann.look.beard === 'none' ? 'long' : 'none' };
-    expect(ill.portraitGate('acc_mira', brann)).toBeNull();
-    expect(ill.portraitGate('acc_jonas', g.s.characters[1])).toBeNull();
+    expect(ill.portraitGate('pics', brann)).toBeNull();
+    expect(ill.portraitGate('pics', g.s.characters[1])).toBeNull();
     // Portraits do not count against the scene pictures of the table.
     expect(ill.gate('pics', 'boss')).toBeNull();
     ill.action({ do: 'config', config: { portraits: false } });
-    expect(ill.portraitGate('acc_mira', brann)).toBe('portraits');
+    expect(ill.portraitGate('pics', brann)).toBe('portraits');
+  });
+
+  it('keeps two heroes of the same name at different tables apart', async () => {
+    // Hero ids (pc1 ...) start over at every table, so the same id and name turn up at table A and at table B.
+    const a = newGame().s.characters[0], b = newGame().s.characters[0];
+    expect(b.id).toBe(a.id);
+    expect(b.name).toBe(a.name);
+    const { ill } = illustrator({});
+    const pa = await ill.paintPortrait({ table: 'table-a', tableTitle: 'A', account: 'acc_mira', hero: a }, () => {});
+    a.portraitId = pa.id; a.portraitKey = pa.key;
+    // The other table's hero is not "done" and not "busy": it gets its own portrait, with its own file.
+    expect(ill.portraitGate('table-b', b)).toBeNull();
+    const pb = await ill.paintPortrait({ table: 'table-b', tableTitle: 'B', account: 'acc_jonas', hero: b }, () => {});
+    expect(pb.id).not.toBe(pa.id);
+    expect(ill.info(pa.id)?.table).toBe('table-a');
+    expect(ill.info(pb.id)?.table).toBe('table-b');
+    // A refusal at one table does not stop the same id and look at the other.
+    const { ill: refused } = illustrator({}, () => new Response('{"error":"blocked"}', { status: 400 }));
+    const c = newGame().s.characters[0], d = newGame().s.characters[0];
+    await expect(refused.paintPortrait({ table: 'table-a', tableTitle: 'A', account: 'acc_mira', hero: c }, () => {})).rejects.toMatchObject({ code: 'refused' });
+    expect(refused.portraitGate('table-a', c)).toBe('busy');
+    expect(refused.portraitGate('table-b', d)).toBeNull();
   });
 
   it('does not pay twice for a portrait the service refused', async () => {
     const g = newGame();
     const { ill } = illustrator({}, () => new Response('{"error":"blocked"}', { status: 400 }));
     await expect(ill.paintPortrait({ table: 'pics', tableTitle: 'Pics', account: 'acc_mira', hero: g.s.characters[0] }, () => {})).rejects.toMatchObject({ code: 'refused' });
-    expect(ill.portraitGate('acc_mira', g.s.characters[0])).toBe('busy');
+    expect(ill.portraitGate('pics', g.s.characters[0])).toBe('busy');
   });
 
   it('passes the portraits of the heroes in a scene along first', async () => {
@@ -330,4 +353,52 @@ it('asks for a portrait of each hero whose look has none, from the room', () => 
   ilse.portraitId = 'a1b2c3d4e5f6a7b8c9'; ilse.portraitKey = portraitKey(ilse);
   room.flush();
   expect(asked).toEqual(['Ilse']);
+});
+
+describe('keeping a copy of the pictures', () => {
+  // A PNG header with a size, enough to pass for a picture.
+  const png = (n: number) => { const b = Buffer.alloc(40); Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(b); b.writeUInt32BE(8, 16); b.writeUInt32BE(8, 20); b.writeUInt8(n, 39); return b; };
+
+  it('puts every picture in one zip and brings them back, skipping the ones that are there', async () => {
+    const answers = [png(1), png(2)];
+    const { ill } = illustrator({}, () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: answers.shift()!.toString('base64') } }] } }] }));
+    const a = await ill.paint(job('t1'), () => {});
+    const b = await ill.paint(job('t2'), () => {});
+    // archive() writes to a response; collect what it writes.
+    const chunks: Buffer[] = [];
+    const res = { writeHead: () => {}, write: (c: Uint8Array) => { chunks.push(Buffer.from(c)); return true; }, end: () => {}, destroy: () => {} };
+    await new Promise<void>((done) => { res.end = () => done(); ill.archive(res as never); });
+    const files = unzipSync(new Uint8Array(Buffer.concat(chunks)));
+    expect(Object.keys(files).sort()).toEqual(['pictures.json', `pictures/${a.id}.png`, `pictures/${b.id}.png`].sort());
+    const zip = Buffer.concat(chunks);
+
+    // A new, empty server takes them all, and a second restore adds nothing.
+    const fresh = new Illustrator(dir(), () => '', fakeFetch(() => ({})).fn);
+    expect(fresh.restoreZip(new Uint8Array(zip))).toEqual({ added: 2, skipped: 0 });
+    expect(fresh.info(a.id)).toMatchObject({ table: 't1', caption: a.caption });
+    expect(readFileSync(fresh.file(b.id)!.path)).toEqual(png(2));
+    expect(fresh.restoreZip(new Uint8Array(zip))).toEqual({ added: 0, skipped: 2 });
+
+    // Rubbish is refused, and so are names and files that are not ours.
+    expect(() => fresh.restoreZip(new Uint8Array([1, 2, 3]))).toThrow();
+    const evil = zipSync({ 'pictures.json': new TextEncoder().encode(JSON.stringify({ format: 'hearthforge-pictures', pictures: [{ id: 'c'.repeat(18), file: '../../x.png', mime: 'image/png', provider: 'gemini' }, { id: 'd'.repeat(18), file: `${'d'.repeat(18)}.png`, mime: 'image/png', provider: 'gemini' }] })), [`pictures/${'d'.repeat(18)}.png`]: new TextEncoder().encode('not a picture') });
+    expect(new Illustrator(dir(), () => '', fakeFetch(() => ({})).fn).restoreZip(evil)).toEqual({ added: 0, skipped: 2 });
+  });
+
+  it('takes the list back from a backup when the files are in the folder', async () => {
+    const folder = dir();
+    const answer = () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png(3).toString('base64') } }] } }] });
+    const ill = new Illustrator(folder, (k) => (k === 'GEMINI_API_KEY' ? 'g' : ''), fakeFetch(answer).fn);
+    const a = await ill.paint(job(), () => {});
+    const saved = JSON.parse(JSON.stringify(ill.exportable()));
+    expect(ill.mediaFiles().map((f) => f.rel)).toEqual([`pictures/${a.id}.png`]);
+    expect(ill.mediaTarget(`${a.id}.png`)).toBe(join(folder, `${a.id}.png`));
+    expect(ill.mediaTarget('../../etc/passwd')).toBeNull();
+    // The index is lost, the file stays: the list brings the picture back.
+    const again = new Illustrator(dir(), () => '', fakeFetch(answer).fn);
+    expect(again.restoreList(saved, false)).toBe(0);          // no file in this folder: nothing to show
+    writeFileSync(again.mediaTarget(`${a.id}.png`)!, png(3));
+    expect(again.restoreList(saved, true)).toBe(1);
+    expect(again.info(a.id)?.table).toBe('t1');
+  });
 });
