@@ -17,4 +17,15 @@ describe('who speaks in a paragraph', () => {
     expect(speakerOf('Rain falls on Emberfall and Griet shuts the door.', entities, pattern)).toBeNull();
     expect(speakerOf('The crowd murmurs: "Ask Griet."', entities, pattern)).toBeNull();
   });
+  it('is never a name that only comes up inside the words, even when the quote opens the paragraph', () => {
+    const line = '„Ein Zwerg im Mönchsgewand, den Hendrick heute früh ins Buch gezählt hat“, sagt er trocken.';
+    expect(speakerOf(line, entities, pattern)).toBeNull();
+    // A pronoun means the one person of the scene.
+    expect(speakerOf(line, entities, pattern, ['Griet'])?.name).toBe('Griet');
+    // Two people could be meant: nobody is guessed.
+    expect(speakerOf(line, entities, pattern, ['Griet', 'Hendrick'])).toBeNull();
+    // A name after the quote still wins.
+    expect(speakerOf('„Fragt Hendrick“, sagt Griet.', entities, pattern, ['Hendrick'])?.name).toBe('Griet');
+    expect(speakerOf('"Ask Hendrick," she says.', entities, pattern, ['Griet'])?.name).toBe('Griet');
+  });
 });

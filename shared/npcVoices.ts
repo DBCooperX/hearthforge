@@ -174,8 +174,15 @@ export function castNames(people: { id: string; name: string }[]): Map<string, s
   return out;
 }
 
-/** Who speaks in a paragraph: the first named person before the first quotation mark, or after it when the quote opens the paragraph. */
-function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast)): CastMember | null {
+const CLOSE_QUOTE = /["“”«»›]/u;
+const PRONOUN = /^[^\p{L}]*(?:\p{L}+\s+(?:er|sie|he|she)|(?:er|sie|he|she))(?![\p{L}])/iu;
+
+/**
+ * Who speaks in a paragraph: the first named person before the first quotation mark. When the quote opens the paragraph,
+ * the one named after its closing mark, or, with only a pronoun there ("…", sagt er), the one person of the scene.
+ * A name inside the words never counts: it is somebody they talk about.
+ */
+function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast), presentIds: string[] = []): CastMember | null {
   if (!pattern) return null;
   const q = text.search(OPEN_QUOTE);
   if (q < 0) return null;
@@ -186,7 +193,18 @@ function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePatter
     }
     return null;
   };
-  return find(0, q) ?? (q <= 2 ? find(q, text.length) : null);
+  const before = find(0, q);
+  if (before || q > 2) return before;
+  const close = text.slice(q + 1).search(CLOSE_QUOTE);
+  if (close < 0) return null;
+  const from = q + 1 + close + 1;
+  const next = text.slice(from).search(OPEN_QUOTE);
+  const to = next < 0 ? text.length : from + next;
+  const named = find(from, to);
+  if (named) return named;
+  if (!PRONOUN.test(text.slice(from, to))) return null;
+  const here = cast.filter((c) => c.voiced && presentIds.includes(c.id));
+  return here.length === 1 ? here[0] : null;
 }
 
 /** Splits a paragraph into what the narrator says and what is quoted. */
@@ -224,13 +242,13 @@ const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
  * A story entry cut into parts to read one after another. Quoted lines of a person of the story are their own parts,
  * marked with who says them; with nobody voiced the parts are exactly those of speechParts.
  */
-export function speechPlan(text: string, cast: CastMember[], max = 320): SpeechPart[] {
+export function speechPlan(text: string, cast: CastMember[], max = 320, presentIds: string[] = []): SpeechPart[] {
   const pattern = namePattern(cast);
   const out: SpeechPart[] = [];
   for (const para of text.split(/\n{2,}/)) {
     const flat = para.replace(/\s+/g, ' ').trim();
     if (!flat) continue;
-    const who = paragraphSpeaker(flat, cast, pattern);
+    const who = paragraphSpeaker(flat, cast, pattern, presentIds);
     if (!who?.voiced) { for (const p of speechParts(flat, max)) out.push({ text: p }); continue; }
     for (const run of quoteRuns(flat)) {
       const t = run.text.trim();

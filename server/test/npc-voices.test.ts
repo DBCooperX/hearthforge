@@ -167,3 +167,19 @@ describe('voices on the server', () => {
     expect(urls.at(-1)).toContain('/v1/text-to-speech/bbbbbbbbbbbbbbbbbbbb');
   });
 });
+
+describe('who speaks when a name is only mentioned', () => {
+  const cast: CastMember[] = [
+    { id: 'n1', names: ['Lutz Tolland', 'Tolland'], voiced: true },
+    { id: 'n2', names: ['Hartwin'], voiced: true },
+  ];
+  const line = '„Ein Zwerg im Mönchsgewand, den Hartwin heute früh ins Buch gezählt hat“, sagt er trocken.';
+  it('does not give the lines to a name inside the words', () => {
+    expect(speechPlan(line, cast).every((p) => !p.who)).toBe(true);
+    expect(speechPlan(line, cast, 320, ['n1'])[0]).toMatchObject({ who: 'n1' });
+    // Two people in the scene: nobody is guessed.
+    expect(speechPlan(line, cast, 320, ['n1', 'n2']).every((p) => !p.who)).toBe(true);
+    // A name after the words wins.
+    expect(speechPlan('„Fragt Hartwin“, sagt Tolland.', cast, 320, ['n2'])[0]).toMatchObject({ who: 'n1' });
+  });
+});
