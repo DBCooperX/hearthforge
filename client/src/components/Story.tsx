@@ -310,8 +310,16 @@ function Face({ name, image, portraitId, kind, role, about }: { name: string; im
 
 const OPEN_QUOTE = /["„“”«»‹›]/u;
 
-/** Who speaks in a paragraph of narration: the first named person before the first quotation mark (after it, when the quote opens the paragraph). */
-export function speakerOf(text: string, entities: Entity[], pattern: RegExp | null): Entity | null {
+const CLOSE_QUOTE = /["“”«»‹›]/u;
+/** "…", sagt er trocken / "…", he says: a pronoun in place of the name. */
+const PRONOUN = /^[^\p{L}]*(?:\p{L}+\s+(?:er|sie|he|she)|(?:er|sie|he|she))(?![\p{L}])/iu;
+
+/**
+ * Who speaks in a paragraph of narration: the first named person before the first quotation mark. When the quote
+ * opens the paragraph, the speaker is named after it ("…", sagt Hendrick), or is the one person of the scene when only
+ * a pronoun follows ("…", sagt er). A name inside the words never counts: it is somebody they talk about.
+ */
+export function speakerOf(text: string, entities: Entity[], pattern: RegExp | null, present: string[] = []): Entity | null {
   if (!pattern) return null;
   const q = text.search(OPEN_QUOTE);
   if (q < 0) return null;
@@ -322,14 +330,26 @@ export function speakerOf(text: string, entities: Entity[], pattern: RegExp | nu
     }
     return null;
   };
-  return people(0, q) ?? (q <= 2 ? people(q, text.length) : null);
+  const before = people(0, q);
+  if (before || q > 2) return before;
+  // The quote opens the paragraph: look only after its closing mark, and no further than the next quotation.
+  const close = text.slice(q + 1).search(CLOSE_QUOTE);
+  if (close < 0) return null;
+  const from = q + 1 + close + 1;
+  const next = text.slice(from).search(OPEN_QUOTE);
+  const to = next < 0 ? text.length : from + next;
+  const named = people(from, to);
+  if (named) return named;
+  if (!PRONOUN.test(text.slice(from, to))) return null;
+  const here = [...new Set(present)].map((n) => entities.find((x) => x.name === n && x.kind === 'npc')).filter((x): x is Entity => !!x);
+  return here.length === 1 ? here[0] : null;
 }
 
 /** One paragraph of narration; when a named person speaks in it and portraits are on, the person's face sits beside it. */
-function Paragraph({ text }: { text: string }) {
+function Paragraph({ text, present }: { text: string; present?: string[] }) {
   const { entities, pattern } = useContext(HoverContext);
   const { storyPortraits } = usePrefs();
-  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern);
+  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern, present);
   if (!who) return <p><RichText text={text} /></p>;
   return (
     <div className={`speech ${storyPortraits}`}>
@@ -354,7 +374,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene?.where && <SceneStage scene={entry.scene} />}
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
-          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
         </article>
       );
     case 'recap':
@@ -363,7 +383,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
           <header>{entry.scene?.title ?? t('Previously on…')}</header>
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
-          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
         </article>
       );
     case 'chat':
