@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Campfire rest scenes
+- **Campfire screen.** A long rest outside a safe place opens a full-screen camp: night sky, hills, a flickering fire with rising embers, the heroes and companions sitting round it with their portraits, and the weather drawn over it. All drawn in the browser, nothing downloaded. The camp is also kept as a story card (*Sit by the fire* opens it again). Settings -> Game -> *Campfire screen* turns the automatic opening off; reduced motion skips it too.
+- **Watch order.** With two or more heroes, *Long rest* in the wild first asks who keeps watch and in which order (up to four). A night attack now falls on one watch: whoever keeps it rolls Perception against the raiders' Stealth. A good roll wakes the camp in time; a bad one catches the watcher, and every sleeper whose Passive Perception falls short, with Disadvantage on Initiative.
+- **Camp talk.** Companions at the fire say something short, and one may ask a hero a question. The player can answer in the screen or just leave. The server writes plain lines at once (English and German, by kind of person, weather and wounded heroes); the cheap model then replaces them with lines that fit the story (one small call per rest, none in test mode). The Dungeon Master sees the talk next turn so it can answer a hero who answers, and it never speaks for a hero.
+- Rests the Dungeon Master calls itself get the same camp scene with the default watch order. Not yet tried against the live AI.
+
 ### Guided level up
 - **A step-by-step level-up guide.** When a hero levels up, the guide opens by itself once nothing else is going on (never in a fight or while a check waits for its roll); the Level up badge on the party panel and the button on the character sheet open it again. Steps across the top: *New at this level*, one step per choice, *Done*.
 - **New at this level** shows exactly what each new level brought: hit points gained, the new hit die, a higher proficiency bonus, more mana, the spell slot table with the new slots marked, spells of a new grade within reach, stronger cantrips at 5, 11 and 17, the subclass at level 3 with its text, every new or improved class feature (and whether the engine or the Dungeon Master plays it), abilities learned without a choice, the choices still ahead, and a peek at the next level. The hero card beside it shows old and new numbers.

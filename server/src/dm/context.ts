@@ -16,6 +16,7 @@ import { tierOf } from '../../../shared/reputation';
 import { attitude, factionOfNpc, rumoursHere } from '../game/reputation';
 import { describeFacts } from '../game/facts';
 import { describeHandouts } from '../game/handouts';
+import { describeCamp } from '../game/camp';
 import { SETTING_NAME, SETTING_PREMISE } from '../data/world';
 import type { Beat, Game } from '../game/engine';
 import { ABILITIES, ITEMS } from '../../../shared/content';
@@ -454,7 +455,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     lines.push('Other people the party has met:');
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);
   }
-  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeHandouts(game));
+  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeHandouts(game), ...describeCamp(game));
   if (mem.quests.length) {
     lines.push('Quests:');
     for (const q of mem.quests) lines.push(`- [${q.status}] ${q.title}: ${q.summary}${q.notes.length ? ` Notes: ${q.notes.slice(-4).join(' / ')}` : ''}`);
