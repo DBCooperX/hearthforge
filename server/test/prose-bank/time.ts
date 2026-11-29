@@ -1,0 +1,65 @@
+// When the DM says something happened: "three days ago", "vor zwei Wochen". now = day 5, 14:30 (world minutes).
+export const NOW = 4 * 1440 + 14 * 60 + 30;
+const D = 1440, H = 60;
+export interface WhenCase { id: string; note: string; text: string; /** world minutes, or null when too vague to pin down */ at: number | null; known?: string }
+
+export const WHEN_CASES: WhenCase[] = [
+  { id: 'when-now', note: 'plain now', text: 'now', at: NOW },
+  { id: 'when-jetzt-dot', note: 'trailing full stop', text: 'jetzt.', at: NOW },
+  { id: 'when-3days-en', note: 'digits', text: '3 days ago', at: NOW - 3 * D },
+  { id: 'when-three-days-en', note: 'number word', text: 'three days ago', at: NOW - 3 * D },
+  { id: 'when-capital', note: 'capital letters and spaces', text: '  Three Days  Ago ', at: NOW - 3 * D },
+  { id: 'when-about', note: 'a hedge in front', text: 'about two weeks ago', at: NOW - 14 * D },
+  { id: 'when-or-so', note: 'a hedge behind', text: 'two weeks ago or so', at: NOW - 14 * D },
+  { id: 'when-a-few-en', note: '"a few" is three', text: 'a few days ago', at: NOW - 3 * D },
+  { id: 'when-a-couple', note: '"a couple of" is two', text: 'a couple of hours ago', at: NOW - 2 * H },
+  { id: 'when-an-hour', note: 'one hour', text: 'an hour ago', at: NOW - H },
+  { id: 'when-vor-drei-wochen', note: 'German "vor"', text: 'vor drei Wochen', at: NOW - 21 * D },
+  { id: 'when-vor-einem-monat', note: 'German dative "einem Monat"', text: 'vor einem Monat', at: NOW - 30 * D },
+  { id: 'when-vor-einer-woche', note: 'German dative feminine', text: 'vor einer Woche', at: NOW - 7 * D },
+  { id: 'when-vor-ein-paar-tagen', note: '"ein paar" is three', text: 'vor ein paar Tagen', at: NOW - 3 * D },
+  { id: 'when-vor-einigen-tagen', note: '"einigen"', text: 'vor einigen Tagen', at: NOW - 4 * D },
+  { id: 'when-vor-zwei-jahren', note: 'years, dative plural', text: 'vor zwei Jahren', at: NOW - 2 * 365 * D },
+  { id: 'when-vor-dreissig-tagen', note: 'Swiss "ss" in dreissig', text: 'vor dreissig Tagen', at: NOW - 30 * D },
+  { id: 'when-vor-eleven', note: 'eleven is a number word', text: 'eleven days ago', at: NOW - 11 * D, known: 'eleven/elf missing in WORDS' },
+  { id: 'when-vor-elf-tagen', note: '"elf" is 11 in German', text: 'vor elf Tagen', at: NOW - 11 * D, known: 'eleven/elf missing in WORDS' },
+  { id: 'when-fifteen', note: 'fifteen', text: 'fifteen minutes ago', at: NOW - 15, known: 'fifteen/fünfzehn missing in WORDS' },
+  { id: 'when-vor-fuenfzehn', note: 'fünfzehn Minuten', text: 'vor fünfzehn Minuten', at: NOW - 15, known: 'fifteen/fünfzehn missing in WORDS' },
+  { id: 'when-in-two-days', note: 'future, English', text: 'in 2 days', at: NOW + 2 * D },
+  { id: 'when-in-zwei-tagen', note: 'future, German', text: 'in zwei Tagen', at: NOW + 2 * D },
+  { id: 'when-decimal-comma', note: 'a decimal comma (Swiss texts)', text: 'vor 1,5 Stunden', at: NOW - 90 },
+  { id: 'when-yesterday', note: 'yesterday', text: 'yesterday', at: NOW - D },
+  { id: 'when-gestern', note: 'gestern', text: 'gestern', at: NOW - D },
+  { id: 'when-vorgestern', note: 'the day before yesterday', text: 'vorgestern', at: NOW - 2 * D },
+  { id: 'when-morgen-is-tomorrow', note: '"morgen" alone is tomorrow, not the morning', text: 'morgen', at: NOW + D },
+  { id: 'when-heute-morgen', note: 'this morning', text: 'heute Morgen', at: 4 * D + 8 * H },
+  { id: 'when-gestern-abend', note: 'yesterday evening', text: 'gestern Abend', at: 4 * D - 4 * H },
+  { id: 'when-day-3', note: 'a numbered day', text: 'day 3', at: 2 * D + 12 * H },
+  { id: 'when-tag-3-clock', note: 'a numbered day with a clock', text: 'Tag 3, 14:00', at: 2 * D + 14 * H },
+  { id: 'when-day-3-at-dot', note: 'a clock with a dot', text: 'day 3 at 9.15', at: 2 * D + 9 * H + 15 },
+  { id: 'when-last-week', note: 'last week', text: 'last week', at: NOW - 7 * D },
+  { id: 'when-letzte-woche', note: 'letzte Woche', text: 'letzte Woche', at: NOW - 7 * D },
+  { id: 'when-last-year', note: 'last year', text: 'letztes Jahr', at: NOW - 365 * D },
+  { id: 'when-in-winter', note: 'a season is too vague', text: 'in winter', at: null },
+  { id: 'when-im-winter', note: 'a season is too vague (German)', text: 'im Winter', at: null },
+  { id: 'when-long-ago', note: 'too vague', text: 'long ago', at: null },
+  { id: 'when-vor-langer-zeit', note: 'too vague', text: 'vor langer Zeit', at: null },
+  { id: 'when-vor-some', note: '"vor" with no number', text: 'vor Tagen', at: null },
+  { id: 'when-zero', note: 'zero is not a time', text: '0 days ago', at: null },
+  { id: 'when-negative', note: 'a negative number', text: '-2 days ago', at: null },
+  { id: 'when-empty', note: 'nothing means now', text: '', at: NOW },
+  { id: 'when-prose', note: 'a whole sentence', text: 'when the old bridge fell, three days ago', at: null },
+  { id: 'when-half-hour', note: 'half an hour is not whole', text: 'half an hour ago', at: NOW - 30, known: 'half an hour not understood' },
+  { id: 'when-unit-first', note: 'wrong unit word', text: '3 parsecs ago', at: null },
+];
+
+/** The words the server uses for "how long ago", read back in rough form. */
+export interface SinceCase { id: string; delta: number; text: string }
+export const SINCE_CASES: SinceCase[] = [
+  { id: 'since-now', delta: 2, text: 'just now' },
+  { id: 'since-45min', delta: 45, text: '45 minutes ago' },
+  { id: 'since-3h', delta: 3 * 60, text: '3 hours ago' },
+  { id: 'since-2d', delta: 2 * 1440, text: '2 days ago' },
+  { id: 'since-3w', delta: 21 * 1440, text: '3 weeks ago' },
+  { id: 'since-future', delta: -90, text: 'in 2 hours' },
+];

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### A bank of tricky texts
+- New regression bank for code that reads the Dungeon Master's prose: about 130 German and English passages with the nasty cases (names inside quotes, a third person, possessives, nameless people, times like "vor ein paar Tagen", deaths and departures, voices from descriptions, language of a reply). It runs with the normal tests and never calls an AI. Rule in `docs/DEVELOPMENT.md` and `CLAUDE.md`: list at least 10 variations and add them to the bank before changing such code.
+- Found and fixed by it: a person who "left in total silence" or "ging diese Nacht fort" was marked dead ("tot", "die" matched inside other words), "killed", "getötet" and "gestorben" were not read as dead; "eleven", "elf", "fifteen", "half an hour ago" were not understood as times; a noble name such as "von Hagen" or "van der Berg" was taken for a nameless description, and so was not "den Fremden" in the accusative.
+- Still open, listed by the bank (not failing): a name followed by 's ("Griet's brother") is read as the speaker, portraits match full names only while the narrator also uses first names, empty quote marks show a portrait, a few voice-trait mix-ups ("his mother", "the old mill inn"), and a harvest ritual or a town coat of arms counts as a story device.
+
 ### Fewer mysterious symbols
 - Inspecting an object no longer ends in a carved symbol that leads to a secret society at every table. The prompt asks for mostly mundane, useful details, with a symbol or a secret group as the rare exception.
 - The memory of earlier stories (Innkeeper → Tables → Fresh stories) now also notices story devices: a mysterious symbol, a secret society, a cult, a hooded stranger, an anonymous letter, an ancient relic. A device that two or more recent tables used goes into a new table's avoid note, so the Dungeon Master looks for a different kind of secret. Found by plain word matching in English and German, with no AI call.
