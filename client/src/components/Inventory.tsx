@@ -11,7 +11,7 @@ import { heroTitle } from '../game/util';
 import { playerId, type Connection } from '../net';
 import { useLang, useT, type Translate } from '../i18n';
 import { feetToMetres, type Lang } from '../../../shared/i18n';
-import { dice, signed } from './Guide';
+import { Rich, dice, signed } from './Guide';
 import { Float, Hint } from '../ui/Hint';
 import { Icon, SlotIcon } from '../ui/icons';
 import { FILTER_LABELS, ITEM_KIND_LABELS as KIND, SORT_LABELS, STAT_LABELS } from '../ui/labels';
@@ -111,7 +111,7 @@ export function ItemDetails({ def, item, c, state, equipped, mine, pinned, onSpl
           {!preview.usable && <p className="item-warn">{t('{name} is not trained to use this.', { name: c.name })}</p>}
         </div>
       )}
-      {def.description && <p className="item-flavor">{t(def.description)}</p>}
+      {def.description && <p className="item-flavor"><Rich text={t(def.description)} /></p>}
       {story && story.notes.length > 0 && (
         <ul className="item-notes">
           {story.notes.map((n, i) => <li key={i}><small>{t('Day')} {n.day}</small>{n.text}</li>)}

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Rule tooltips everywhere
+- **Rules cards in the story.** Spells, conditions and rules words in the story log now explain themselves: hover (or tap on a phone or tablet) **Fireball**, *poisoned*, *opportunity attack* or *concentration* and a short card shows the SRD rule. Names of people, places, items, heroes and monsters keep their own cards and win where a word is both. Spells show their level, their cost and what they do; conditions show what they do in a fight.
+- **One index, used everywhere.** The same words also explain themselves in the hotbar tips, the character sheet, item descriptions and the creator (the old glossary words are part of it). The condition chips on the party cards and the sheet now use the same floating tooltip, and the words inside it have cards too.
+- **Careful with everyday words.** One-word spell names that are also plain words (Light, Shield, Sleep, Command, Fly...) are left alone in narration so "the light fades" is not a spell. They still have their card on the hotbar and spellbook.
+- English and German (official SRD 5.2.1 names, adjective endings such as "vergiftete Gegner" are found), Swiss spelling.
+
 ### Campfire rest scenes
 - **Campfire screen.** A long rest outside a safe place opens a full-screen camp: night sky, hills, a flickering fire with rising embers, the heroes and companions sitting round it with their portraits, and the weather drawn over it. All drawn in the browser, nothing downloaded. The camp is also kept as a story card (*Sit by the fire* opens it again). Settings -> Game -> *Campfire screen* turns the automatic opening off; reduced motion skips it too.
 - **Watch order.** With two or more heroes, *Long rest* in the wild first asks who keeps watch and in which order (up to four). A night attack now falls on one watch: whoever keeps it rolls Perception against the raiders' Stealth. A good roll wakes the camp in time; a bad one catches the watcher, and every sleeper whose Passive Perception falls short, with Disadvantage on Initiative.
