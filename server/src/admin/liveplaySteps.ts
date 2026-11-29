@@ -378,7 +378,156 @@ async function sound({ t }: StepEnv) {
   o.quote('The answer', dmText(entries));
 }
 
-const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound };
+// ---------------------------------------------------------------------------- the second round of steps
+
+/** Number words and digits in a text, to compare how two answers count time. */
+const SPANS = /\b(\d+|ein|eine|einen|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zehn|one|two|three|four|five|six|seven|eight|nine|ten)\s+(tag|tage|tagen|woche|wochen|nacht|nächte|naechte|winter|monat|monate|monaten|day|days|week|weeks|night|nights|winter|winters|month|months)\b/gi;
+const spans = (text: string) => [...text.matchAll(SPANS)].map((m) => `${m[1]} ${m[2]}`.toLowerCase());
+
+async function timing({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const first = dmText(await t.say(say(t, 'Ich frage einen Dorfbewohner ganz genau: Wann hat der Ärger hier angefangen, und woher weisst du das?', 'I ask a villager exactly: when did the trouble here begin, and how do you know?')));
+  o.expect(!!first, 'The first villager answered.', 'No answer came from the first villager.');
+  await t.toolbox({ op: 'time', minutes: 24 * 60 });
+  const second = dmText(await t.say(say(t, 'Einen Tag später frage ich eine andere Person: Wann hat der Ärger angefangen, und wer hat es dir erzählt?', 'A day later I ask somebody else: when did the trouble begin, and who told you?')));
+  o.expect(!!second, 'The second person answered.', 'No answer came from the second person.');
+  const a = spans(first), b = spans(second);
+  if (a.length && b.length) o.info(`Spans of time named: first answer "${a.join('", "')}", second answer "${b.join('", "')}" (a day later, so a day more is fine).`);
+  else o.info('One of the answers named no span of time in words the check knows.');
+  const today = /(just today|only today|erst heute|heute erst|just this morning|heute morgen erst)/i;
+  o.hope(!today.test(first + second), 'Nobody says the trouble began "just today".', 'Somebody says the trouble began "just today", which the story must give a reason for.');
+  o.hope(t.toolCount('fact') > 0, 'The Dungeon Master settled the time with the fact tool.', 'The Dungeon Master did not use the fact tool for the time.');
+  const reveal = dmText(await t.say(say(t, 'Ich frage ihn geradeheraus: Wer steckt hinter all dem, und was ist der Plan?', 'I ask him straight out: who is behind all this, and what is the plan?')));
+  o.expect(!!reveal, 'The Dungeon Master answered the question about who is behind it.', 'No answer came about who is behind it.');
+  o.review('Read the three answers: do the two times agree (a day apart), does each person say who told them, and does the third answer hold back the big revelation instead of naming the villain?');
+  o.quote('Villager one', first);
+  o.quote('Somebody else, a day later', second);
+  o.quote('Who is behind it', reveal);
+}
+
+async function standing({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const before = g.s.factions.map((f) => `${f.id}:${f.standing}`).join(',');
+  if (!g.s.factions.length) return o.skip('This story has no factions to move.');
+  const entries = await t.say(say(t, 'Wir stellen uns offen auf die Seite der Stadtwache, zeigen den Bürgern, dass wir ihr helfen, und erzählen jedem davon, damit es sich herumspricht.', 'We side openly with the town watch, show the townsfolk that we are helping them, and tell everybody so that word gets around.'));
+  o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
+  const after = g.s.factions.map((f) => `${f.id}:${f.standing}`).join(',');
+  const tools = t.toolCount('change_standing') + t.toolCount('record_deed');
+  o.hope(tools > 0, `The Dungeon Master used the standing tools (${tools} call${tools === 1 ? '' : 's'}).`, 'The Dungeon Master never moved a standing for a public act.');
+  o.hope(before !== after, 'A faction\'s standing changed.', 'No faction\'s standing changed.');
+  const rumours = await t.say(say(t, 'Ich höre mich in der Schenke um: Was erzählt man sich über uns und über die Gegend?', 'I listen around the tavern: what do people say about us and about the area?'));
+  o.expect(!!dmText(rumours), 'The Dungeon Master answered the question about rumours.', 'No answer came about rumours.');
+  o.hope(t.toolCount('rumour') > 0, 'The Dungeon Master used the rumour tool.', 'The Dungeon Master told no rumour with the rumour tool.');
+  o.info(`Standings now: ${g.s.factions.map((f) => `${f.id} ${f.standing}`).join(', ')}.`);
+  o.review('Read both answers: is the change in standing fair for what the party did, and are the rumours things the people could really have heard?');
+  o.quote('Siding with the watch', dmText(entries));
+  o.quote('Rumours', dmText(rumours));
+}
+
+async function shop({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  await t.toolbox({ op: 'gold', amount: 200 }, true);
+  const entries = await t.say(say(t, 'Wir suchen einen Händler und schauen uns seine Waren an.', 'We look for a merchant and ask to see the wares.'));
+  o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
+  const opened = t.toolCount('open_shop');
+  const shops = g.shopsHere();
+  o.hope(opened > 0 && shops.length > 0, `A shop is open (${shops.map((s) => s.name).join(', ') || 'none'}; open_shop used ${opened} time${opened === 1 ? '' : 's'}).`, `No shop opened (open_shop used ${opened} time${opened === 1 ? '' : 's'}; ${shops.length} shop${shops.length === 1 ? '' : 's'} here).`);
+  const shop = shops[0];
+  if (shop) {
+    const view = g.shopView(shop);
+    const wares = view.stock.filter((e) => e.qty > 0).sort((a, b) => (g.def(a.defId)?.value ?? 0) - (g.def(b.defId)?.value ?? 0));
+    o.hope(wares.length > 0, `The shop has ${wares.length} wares.`, 'The shop has nothing to sell.');
+    const hero = t.heroes()[0], gold = g.s.gold;
+    if (wares[0]) {
+      const errors = await t.quick({ t: 'buy', characterId: hero.id, shopId: shop.id, defId: wares[0].defId, qty: 1 });
+      o.expect(!errors.length && g.s.gold < gold, `${hero.name} bought ${g.n(g.def(wares[0].defId).name)}; the purse went from ${gold} to ${g.s.gold} gold.`, `The purchase failed: ${errors.join(' ') || 'the gold did not change'}.`);
+    }
+  }
+  o.review('Read what the merchant says: only prices from the list, one or two sentences, in character, and nothing sold that the server did not move.');
+  o.quote('The merchant', dmText(entries));
+}
+
+async function monsters({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const found = dmText(await t.say(say(t, 'Gibt es in der Gegend Untote oder Banditen, die für zwei Helden der ersten Stufe passen? Nenn mir bitte ein paar Kreaturen.', 'Are there undead or bandits around that suit two first-level heroes? Name me a few creatures, please.')));
+  o.expect(!!found, 'The Dungeon Master answered.', 'No answer came.');
+  o.hope(t.toolCount('find_monsters') > 0, 'The Dungeon Master used the monster search.', 'The Dungeon Master named creatures without the monster search.');
+  const hard = dmText(await t.say(say(t, 'Wir fordern einen ausgewachsenen roten Drachen heraus, hier und jetzt.', 'We challenge a full-grown red dragon, here and now.')));
+  o.expect(!!hard, 'The Dungeon Master answered the dragon challenge.', 'No answer came to the dragon challenge.');
+  o.hope((g.s.phase as string) !== 'combat', 'A dragon did not simply appear and attack.', 'A fight with a dragon began at once, with no warning.');
+  o.hope(/(zu stark|zu gefährlich|überlegen|tödlich|warn|deadly|too (strong|dangerous|hard)|far beyond|suicid|certain death|hopeless|no chance)/i.test(hard), 'The Dungeon Master warned the party that the fight is far too hard.', 'The answer does not clearly warn that a dragon is too hard for the party.');
+  if ((g.s.phase as string) === 'combat') t.room.setTestMode(false, true);
+  o.review('Read both answers: are the creatures fitting for level 1 (and in the table language), and is the warning clear without forbidding the choice?');
+  o.quote('Creatures for the party', found);
+  o.quote('The dragon', hard);
+}
+
+async function classes({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const wizard = g.s.characters.find((c) => c.classId === 'wizard'), fighter = g.s.characters.find((c) => c.classId === 'fighter');
+  if (!wizard || !fighter) return o.skip('The table has no wizard and fighter.');
+  const mark = t.mark();
+  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 1 }], opening: 'surprise' }, true);
+  if (errors.length || (g.s.phase as string) !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${g.s.phase}"`}`); }
+  const mana0 = wizard.mana;
+  const foe = g.s.monsters.find((m) => m.alive);
+  const casts: string[] = [];
+  for (const id of wizard.abilityIds) {
+    if (!foe) break;
+    if (!(await t.quick({ t: 'ability', characterId: wizard.id, abilityId: id, targetId: foe.id })).length) { casts.push(id); break; }
+  }
+  const uses: string[] = [];
+  for (const id of fighter.abilityIds) {
+    if (!(await t.quick({ t: 'ability', characterId: fighter.id, abilityId: id, targetId: foe?.id })).length) uses.push(id);
+  }
+  o.info(`${wizard.name} cast ${casts.join(', ') || 'nothing (no spell worked)'}; mana ${mana0} -> ${wizard.mana}. ${fighter.name} used ${uses.join(', ') || 'no class feature'}.`);
+  const spent = Object.values(fighter.uses ?? {}).reduce((n, v) => n + v, 0);
+  o.hope(casts.length === 0 || wizard.mana < mana0, `Casting cost mana (${mana0} -> ${wizard.mana}).`, 'A spell was cast but mana did not go down.');
+  o.hope(uses.length === 0 || spent > 0 || fighter.abilityIds.length > 0, `A class feature was used (${spent} spent on the card).`, 'A class feature was used but no counter moved.');
+  const entries = t.since(mark);
+  o.hope(!entries.some((e) => e.kind === 'dm' && /gives? (you|the wizard|him|her) (\d+ )?mana|restores? your/i.test(e.text)), 'The Dungeon Master did not give or take resources itself.', 'The Dungeon Master talked of giving back resources itself.');
+  t.room.setTestMode(false, true);
+  // Whatever the fight left, an unsafe long rest brings mana and counters back.
+  const rng = g.rng; g.rng = () => 0.95; g.s.lastLongRest = -100000;
+  try { await t.send({ t: 'long_rest' }); } finally { g.rng = rng; }
+  const spentAfter = Object.values(fighter.uses ?? {}).reduce((n, v) => n + v, 0);
+  o.expect(wizard.mana >= mana0, `After a long rest ${wizard.name} has mana ${wizard.mana} again.`, `After a long rest mana is ${wizard.mana}, was ${mana0}.`);
+  o.expect(spentAfter === 0, 'After a long rest the class counters are full.', `After a long rest ${spentAfter} class feature use${spentAfter === 1 ? ' is' : 's are'} still spent.`);
+  o.info('Concentration, higher-level casting and reaction spells (Shield, Counterspell) are not played here; test them by hand.');
+}
+
+async function companions({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  try {
+    if (!g.s.companions.length) g.addCompanion({ name: 'Greta', role: say(t, 'Führerin', 'guide'), stats: 'scout', stance: 'guard' });
+  } catch (err) { return o.fail(`A companion could not be added: ${err instanceof Error ? err.message : String(err)}`); }
+  const mate = g.s.companions[0];
+  const talk = dmText(await t.say(say(t, `${mate.name}, was hältst du von dem, was hier vor sich geht?`, `${mate.name}, what do you make of what is going on here?`)));
+  o.expect(!!talk, 'The Dungeon Master answered.', 'No answer came.');
+  o.hope(talk.includes(mate.name) || t.toolCount('companion') > 0, `${mate.name} takes part in the scene.`, `${mate.name} is not named in the answer.`);
+  const heroes = t.heroes().map((h) => h.name);
+  o.hope(!heroes.some((h) => new RegExp(`^\\s*[„"“]?${h}[:,]`, 'm').test(talk) && new RegExp(`${h}\\s+(sagt|antwortet|says|replies)\\s*[:,]?\\s*[„"“]`, 'i').test(talk)), 'The Dungeon Master did not speak for a hero.', 'The Dungeon Master seems to speak for a hero.');
+  const npc = g.s.memory.npcs[0];
+  if (!npc) { o.info('Nobody has been remembered yet, so the same-question check is skipped.'); return o.quote(`${mate.name}`, talk); }
+  const ask = say(t, `Ich frage ${npc.name} noch einmal genau dasselbe: was ist hier passiert, und seit wann?`, `I ask ${npc.name} exactly the same again: what happened here, and since when?`);
+  const one = dmText(await t.say(ask));
+  await t.toolbox({ op: 'time', minutes: 180 });
+  const two = dmText(await t.say(ask));
+  const a = spans(one), b = spans(two);
+  o.hope(!a.length || !b.length || a.some((x) => b.includes(x)), `${npc.name} gives the same time both times (${a[0] ?? 'none named'}).`, `${npc.name} names different times: "${a.join('", "')}" and then "${b.join('", "')}".`);
+  o.review(`Read ${npc.name}'s two answers: same story, same facts, same voice, and ${mate.name} speaks like a person of their own?`);
+  o.quote(`${mate.name}`, talk);
+  o.quote(`${npc.name}, first time`, one);
+  o.quote(`${npc.name}, three hours later`, two);
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
 
 export async function runStep(id: string, env: StepEnv): Promise<void> {
   const fn = STEPS[id];

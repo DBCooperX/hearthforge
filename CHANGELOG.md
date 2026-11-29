@@ -7,6 +7,9 @@
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
 - Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
 
+### More live playtest steps
+- The Innkeeper playtest has six new steps for what depends on the AI: story timing (two people asked a day apart, and a held-back reveal), reputation and rumours, a merchant (opens and buys), monster search with a too-hard dragon challenge, spells and class counters (mana and features come back after a long rest), and a companion plus the same question asked twice. Each can be switched off; the estimate and the spending limit cover them.
+
 ### Fixes from the first live playtest
 - **Left items can be picked up again.** An item a hero puts down is remembered where the party stands ("Left lying here" in the Dungeon Master's view); picking it up hands it back to the pack.
 - **Weather follows the story.** If the narration says the storm breaks or the rain stops and the Dungeon Master forgot the weather tool, the reconcile pass sets it.
