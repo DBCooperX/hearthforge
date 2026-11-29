@@ -123,6 +123,7 @@ You do not remember earlier scenes by yourself. Each turn you are given the curr
 - Call remember_npc whenever you introduce a named character or the party learns something lasting about one. Give a one-sentence physical appearance the first time; it is kept unchanged and later used to draw them consistently.
 - Keep answers straight. Before someone answers a question about the story the state does not settle yet (who brought the letter, where someone was), decide the truth and call fact with it and their words. Under "Settled facts", the same person gives the same answer again; others may know less or lie, but only for a reason you can name. Never rewrite what was said, nor the truth.
 - When the party learns the name of someone you saved without one ("the gaunt figure" turns out to be Gerd Halm), call remember_npc with the new name and formerly set to the old one. Never save them as a second person: that would lose their picture and memory.
+- Inspecting or searching something mostly yields mundane, useful details (maker, age, wear, what it held, a price); a mysterious symbol or a link to a secret group is rare, never the default.
 - When someone dies or leaves for good, call remember_npc with status dead or gone.
 - A name is the speaker's own only when they say so. A name given for a third person (who sends them, who they steal for) is someone else: word it so nobody reads it as theirs ("für einen gewissen Jorin Kalb", never "Kalb. Jorin Kalb"), and save them separately without formerly.
 - Call create_location when a place becomes real enough to visit again, with a one-sentence appearance.
@@ -463,6 +464,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     lines.push('Other people the party has met:');
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);
   }
+  if (mem.promises?.length) lines.push('Open promises, debts and deadlines (keep them in mind; people remember what they were promised):', ...mem.promises.map((x) => `- ${x.who}: ${x.what} (day ${x.day})`));
   lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeHandouts(game), ...describeCamp(game));
   if (mem.quests.length) {
     lines.push('Quests:');

@@ -112,6 +112,12 @@ export function enterPlace(game: Game, loc: LocationState) {
  * A known spot is matched by name; a new one goes on the map next to where the party came from.
  * Stepping into or out of a known place inside this one (the tavern) moves the party there too.
  */
+/** Walking from one spot of a place to another takes time: a few minutes inside, up to half an hour across a whole town. */
+function walkMinutes(from: { x: number; y: number }, to: { x: number; y: number }): number {
+  const d = Math.hypot(from.x - to.x, from.y - to.y);
+  return Math.max(2, Math.min(30, Math.round(d * 0.4)));
+}
+
 export function enterSpot(game: Game, name: string, nearby = ''): { spot: string; new_spot?: boolean; known_nearby?: string[] } | { note: string } {
   const place = game.place();
   const root = zoneRoot(game, place);
@@ -131,6 +137,8 @@ export function enterSpot(game: Game, name: string, nearby = ''): { spot: string
   // Walking into the tavern, or out of it into the village, moves the party in the game as well.
   const target = spot.placeId ? game.location(spot.placeId) : spot.id === 'centre' || !place?.parentId ? null : root;
   if (target && target.id !== game.world.placeId) game.enterQuietly(target);
+  let minutes = 0;
+  if (from && spot.id !== from.id) { minutes = walkMinutes(from, spot); game.advanceTime(minutes); }
   zone.at = spot.id;
   spot.visited = true;
   const known: string[] = [];
@@ -144,7 +152,7 @@ export function enterSpot(game: Game, name: string, nearby = ''): { spot: string
     const added = addSpot(zone, raw, spot);
     if (added) known.push(added.name);
   }
-  return { spot: spot.name, ...(fresh ? { new_spot: true } : {}), ...(known.length ? { known_nearby: known } : {}) };
+  return { spot: spot.name, ...(minutes ? { minutes_walked: minutes, note: `The walk took ${minutes} minutes; the clock moved on by itself.` } : {}), ...(fresh ? { new_spot: true } : {}), ...(known.length ? { known_nearby: known } : {}) };
 }
 
 /** No spot named: if the scene header names a spot on the map ("Zollhaus, upper floor"), the party is there. */
@@ -152,7 +160,11 @@ export function followHeader(game: Game, where: string) {
   const zone = currentZone(game);
   if (!zone || !where) return;
   const spot = spotInText(zone, where);
-  if (spot && spot.id !== zone.at && !spot.placeId) { zone.at = spot.id; spot.visited = true; }
+  if (spot && spot.id !== zone.at && !spot.placeId) {
+    const from = zone.spots.find((s) => s.id === zone.at);
+    if (from) game.advanceTime(walkMinutes(from, spot));
+    zone.at = spot.id; spot.visited = true;
+  }
 }
 
 /** The zone map for the Dungeon Master, so it reuses the names the players see. */

@@ -86,6 +86,8 @@ export interface MemoryState {
   facts: FactState[];
   /** Letters, maps and posters the party holds. Missing in saves from before handouts. */
   handouts: Handout[];
+  /** Promises, debts, threats and deadlines still open, taken from the story by the check of each reply. Missing in older saves. */
+  promises?: { id: string; who: string; what: string; day: number }[];
 }
 
 /** Where and how this table's story is set. Saved with the game; tables from before start options have none. */

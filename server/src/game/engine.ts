@@ -396,6 +396,7 @@ export class Game {
     this.s.memory.timeline ??= []; // saves from before the timeline
     this.s.memory.secrets ??= [];
     this.s.memory.facts ??= []; // saves from before settled facts
+    this.s.memory.promises ??= [];
     this.s.memory.handouts ??= []; // saves from before handouts
     this.s.achievements ??= [];
     this.s.stats = { ...emptyStats(), ...this.s.stats };
@@ -687,8 +688,10 @@ export class Game {
   fallen: string[] = [];
   /** What the check found wrong in the last reply, for the Dungeon Master's next turn. Not saved. */
   nudges: string[] = [];
+  /** Gold given to the party on the current day, for the check on reward inflation. Not saved. */
+  goldToday?: { day: number; total: number };
   /** Everything the guardrail check flagged since the game was loaded, for the playtest. Not saved. */
-  guardLog: { kind: 'agency' | 'unrolled' | 'numbers' | 'time'; text: string }[] = [];
+  guardLog: { kind: 'agency' | 'unrolled' | 'numbers' | 'time' | 'unmentioned' | 'language' | 'reward'; text: string }[] = [];
   // Everything below is called by the DM. The DM proposes; these methods
   // validate, clamp and apply, so the server stays the owner of the state.
 

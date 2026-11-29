@@ -74,3 +74,48 @@ describe('skill names from the DM', () => {
     expect(rolled('lockpicking')).toBe('Dexterity check');
   });
 });
+
+describe('group three: promises, silent changes, language, rewards', () => {
+  it('keeps open promises, shows them to the DM and drops one that was kept', () => {
+    const g = newGame();
+    applyFindings(g, { promised: [{ who: 'Mara', what: 'Bring her the herbs by dawn.' }] }, turn(g));
+    expect(g.s.memory.promises).toHaveLength(1);
+    expect(describeWorld(g)).toContain('Bring her the herbs by dawn.');
+    // The same promise is not stored twice.
+    applyFindings(g, { promised: [{ who: 'Mara', what: 'bring her the herbs by dawn.' }] }, turn(g));
+    expect(g.s.memory.promises).toHaveLength(1);
+    applyFindings(g, { kept: [g.s.memory.promises![0].id] }, turn(g));
+    expect(g.s.memory.promises).toHaveLength(0);
+  });
+
+  it('flags tool changes the reply never shows, and a reply in the wrong language', () => {
+    const g = newGame();
+    g.s.language = 'de';
+    const english = 'You walk into the room and the innkeeper is not there, but you are sure that it is the right place and they are all waiting for you on the other side of the door. '.repeat(2);
+    applyFindings(g, { unmentioned: ['50 gold'] }, { ...turn(g, [{ name: 'change_gold', input: { amount: 50 } }]), narration: english });
+    expect(g.guardLog.map((x) => x.kind).sort()).toEqual(['language', 'unmentioned']);
+  });
+
+  it('warns when a lot of gold is given in one day', () => {
+    const g = newGame();
+    expect(g.changeGold(100, 'a')).not.toHaveProperty('note');
+    expect(g.changeGold(100, 'b')).toHaveProperty('note');
+    expect(g.guardLog.at(-1)?.kind).toBe('reward');
+  });
+});
+
+describe('walking inside a place', () => {
+  it('takes time, and a walk the DM tells of is not counted twice', () => {
+    const g = newGame();
+    g.upsertPlayer('p1', 'Tester', true);
+    const before = g.world.minutes;
+    const a = g.setStage({ spot: 'Marktplatz' }) as { zone_map?: { spot: string } };
+    g.setStage({ spot: 'Hafen' });
+    const walked = g.world.minutes - before;
+    expect(a.zone_map).toBeTruthy();
+    expect(walked).toBeGreaterThan(0);
+    // The check hears "10 minutes" for a walk the server already counted: only the missing part is added.
+    applyFindings(g, { minutes: walked + 5 }, { ...turn(g), startMinutes: before });
+    expect(g.world.minutes - before).toBe(walked + 5);
+  });
+});

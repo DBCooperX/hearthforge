@@ -44,6 +44,9 @@ interface Findings {
   unrolled?: unknown;
   stated?: unknown;
   clock?: unknown;
+  unmentioned?: unknown;
+  promised?: unknown;
+  kept?: unknown;
   wait?: unknown;
   weather?: unknown;
 }
@@ -89,6 +92,8 @@ function stateFor(game: Game, turn: TurnRecord): string {
   if (dated.length) lines.push(`Events already on the timeline: ${dated.map((e) => e.what).join(' / ')}`);
   const held = s.memory.secrets.filter((x) => x.revealed === null);
   if (held.length) lines.push('Secrets held back (id, text):', ...held.map((x) => `- [${x.id}] ${x.text}`));
+  const open = s.memory.promises ?? [];
+  if (open.length) lines.push('Open promises, debts and deadlines (id, who, what):', ...open.map((x) => `- [${x.id}] ${x.who}: ${x.what}`));
   const facts = [...s.memory.facts].sort((a, b) => b.touched - a.touched).slice(0, 20);
   if (facts.length) lines.push(`Questions people have already answered (reuse this wording in about): ${facts.map((f) => f.about).join(' / ')}`);
   return lines.join('\n');
@@ -118,7 +123,7 @@ ${tools.length ? tools.map(callLine).join('\n') : '(nothing)'}
 Compare the reply with the game state. List only what the reply plainly says has already happened and the game does not show yet. Leave out anything the tools above already did, anything that is only planned, offered, suggested or thought about, and anything you are not sure of. Most replies need no change at all; then answer with {}.
 
 Answer with one JSON object and nothing else. Every field is optional:
-{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "hero_acts": [{"hero": "<hero id>", "what": "<what the reply makes them say, think, feel or do, a few words>"}], "unrolled": [{"hero": "<hero id>", "what": "<the risky action, a few words>"}], "clock": "<the clock time the reply says it is now, as HH:MM in 24 hours, or leave out>", "wait": <minutes the reply says are left until a named event, or leave out>, "stated": [{"hero": "<hero id>", "hp": <hit points the reply says they have now, or null>, "mana": <spell points they have now, or null>, "conditions": ["<condition the reply says they have>"]}], "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
+{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "hero_acts": [{"hero": "<hero id>", "what": "<what the reply makes them say, think, feel or do, a few words>"}], "unrolled": [{"hero": "<hero id>", "what": "<the risky action, a few words>"}], "unmentioned": ["<an item or coin the tools above gave or took that the reply never mentions>"], "promised": [{"who": "<named person>", "what": "<the promise, debt, threat or deadline, one sentence in the language of the reply>"}], "kept": ["<id of an open promise the reply shows kept, paid or broken>"], "clock": "<the clock time the reply says it is now, as HH:MM in 24 hours, or leave out>", "wait": <minutes the reply says are left until a named event, or leave out>, "stated": [{"hero": "<hero id>", "hp": <hit points the reply says they have now, or null>, "mana": <spell points they have now, or null>, "conditions": ["<condition the reply says they have>"]}], "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
 
 - place: only when the party went to one of the known places listed, and the game has it somewhere else. The server adds the travel time itself, so do not count the walk in minutes. A place that is not listed: leave place out and use where.
 - minutes: a long talk, a search, a meal, waiting, a rest. 0 or leave out for an ordinary exchange. At most ${MAX_MINUTES}.
@@ -131,6 +136,9 @@ Answer with one JSON object and nothing else. Every field is optional:
 - revealed: a held-back secret that the reply plainly states or lets someone say. Not hints.
 - hero_acts: only where the reply writes a hero's own words, thoughts, feelings or deeds that the players' lines above do not give ("Elowen smiles", "Gimli feels dread"). Not what the world does to them, not companions.
 - unrolled: a hero's action that could clearly fail (picking a lock, persuading, climbing, sneaking, hitting) whose result the reply decides, with no skill_check or attack among the tools above.
+- unmentioned: only things the tools above changed (an item given or taken, gold paid or received) that the reply does not show at all. Leave out when the reply mentions them in any words.
+- promised: only a clear promise, debt, threat or deadline between a named person and the party ("bring me the herbs by dawn", "I owe you 50 gold", "leave town or else"), at most 2, not already listed above.
+- kept: ids from the open promises listed above that the reply shows done, paid, broken or void.
 - clock: only when the reply names the hour as now ("the bell strikes eleven", "it is half past ten"). A vague "morning" is not a clock time.
 - wait: only when the reply says how long is left until an event ("nine hours until the pickup"), counted in minutes.
 - stated: only when the reply names a number or condition for a hero (hit points or spell points left, poisoned, prone). Leave out vague wounds.
@@ -156,6 +164,17 @@ export function parseFindings(text: string | null): Findings | null {
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; };
+const GERMAN = /\b(der|die|das|und|ist|nicht|mit|ein|eine|zu|den|dem|sich|von|auf|für|wir|ihr|sie|es|im|an|als|wie|aber)\b/gi;
+const ENGLISH = /\b(the|and|is|not|with|you|your|of|to|in|that|it|are|was|they|their|on|as|but)\b/gi;
+/** Which language a reply reads as, loosely, for catching a Dungeon Master that slips into the other one. */
+export function replyLanguage(textIn: string): 'de' | 'en' | 'unclear' {
+  const words = Math.max(1, textIn.split(/\s+/).length);
+  const de = (textIn.match(GERMAN) ?? []).length / words, en = (textIn.match(ENGLISH) ?? []).length / words;
+  if (de > 0.12 && de > en * 1.5) return 'de';
+  if (en > 0.12 && en > de * 1.5) return 'en';
+  return 'unclear';
+}
+
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').slice(0, MAX_ITEMS) : []);
 const same = (a: unknown, b: string) => text(a).toLowerCase() === b.toLowerCase();
 
@@ -186,7 +205,8 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
   const place = text(f.place);
   if (place && !used('move_to_place', 'travel_to') && place !== game.world.placeId) tryIt(`place ${place}`, () => game.proposeJourney(place));
 
-  const minutes = Math.max(0, Math.min(MAX_MINUTES, num(f.minutes)));
+  // Time that already passed during this reply (a walk across town, a journey) is not counted twice.
+  const minutes = Math.max(0, Math.min(MAX_MINUTES, num(f.minutes)) - Math.max(0, game.world.minutes - turn.startMinutes));
   if (minutes && !used('advance_time', 'rest')) tryIt(`${minutes} minutes`, () => game.advanceTime(minutes));
 
   const rest = text(f.rest);
@@ -254,7 +274,7 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
 
   // Where the story and the sheet part ways: remembered for the playtest and told to the Dungeon Master next turn.
   game.nudges = [];
-  const flag = (kind: 'agency' | 'unrolled' | 'numbers' | 'time', line: string, nudge: string) => {
+  const flag = (kind: 'agency' | 'unrolled' | 'numbers' | 'time' | 'unmentioned' | 'language' | 'reward', line: string, nudge: string) => {
     game.guardLog.push({ kind, text: line });
     if (game.guardLog.length > 60) game.guardLog.shift();
     if (game.nudges.length < 3) game.nudges.push(nudge);
@@ -295,6 +315,25 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
     const wait = num(f.wait);
     const planned = game.s.memory.timeline.filter((e) => e.planned && e.at > game.world.minutes).map((e) => e.at - game.world.minutes);
     if (wait > 0 && planned.length && !planned.some((p) => Math.abs(p - wait) <= Math.max(30, p * 0.15))) flag('time', `the reply says ${wait} minutes are left, the timeline says ${planned.slice(0, 3).join(' or ')}`, `Your last reply said how long is left until an event (${Math.round(wait / 60)} h), but the timeline puts it ${planned.slice(0, 2).map((p) => `${Math.round(p / 60 * 10) / 10} h`).join(' or ')} away from the clock. Count from the clock.`);
+  }
+
+  // Reward inflation, a language slip and silent tool calls: cheap checks on the reply itself.
+  {
+    const gave = turn.calls.filter((c) => c.name === 'change_gold' || c.name === 'give_item' || c.name === 'give_story_item').length;
+    const silent = (Array.isArray(f.unmentioned) ? f.unmentioned : []).slice(0, 3).map(text).filter(Boolean);
+    if (gave && silent.length) flag('unmentioned', silent.join('; '), `Your last reply changed what the party has (${silent.join('; ').slice(0, 120)}) but never says so. Say it in the story, so the players see what they got or lost.`);
+    const lang = replyLanguage(turn.narration);
+    if (lang !== 'unclear' && lang !== game.lang && turn.narration.length > 200) flag('language', `the table plays in ${game.lang}, the reply reads as ${lang}`, `Your last reply was in the wrong language. This table plays in ${game.lang === 'de' ? 'German' : 'English'}: write every word of the story in it.`);
+  }
+  const mem = game.s.memory;
+  mem.promises ??= [];
+  for (const id of (Array.isArray(f.kept) ? f.kept : []).slice(0, 4).map(text)) mem.promises = mem.promises.filter((x) => x.id !== id);
+  for (const p of list(f.promised).slice(0, 2)) {
+    const who = text(p.who).slice(0, 40), what = text(p.what).slice(0, 160);
+    if (who && what && !mem.promises.some((x) => x.what.toLowerCase() === what.toLowerCase())) {
+      mem.promises.push({ id: `pr${Date.now().toString(36)}${mem.promises.length}`, who, what, day: game.day() });
+      if (mem.promises.length > 12) mem.promises.shift();
+    }
   }
 
   if (!used('remember_npc')) {
