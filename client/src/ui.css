@@ -76,7 +76,7 @@
 .hero-tab-text small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-tab-hp { height: 3px; border-radius: 2px; background: #0b0a09; overflow: hidden; margin-top: 2px; }
 .hero-tab-hp i { display: block; height: 100%; background: linear-gradient(#e2574b, #a52a1f); transition: width 0.35s ease; }
-.hero-tab .kbd { opacity: 0.7; }
+
 
 /* ---------- section tabs ---------- */
 .tabbar { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--edge); flex: none; }
@@ -97,6 +97,9 @@
 .nav-btn:hover:not(:disabled) { color: #fff; filter: none; background: rgba(255, 215, 150, 0.09); }
 .nav-btn.on { color: #24160a; background: var(--brass); border-color: #f5d48c; box-shadow: 0 0 12px rgba(238, 143, 60, 0.35); }
 .nav-btn.on .kbd { background: rgba(36, 22, 10, 0.85); }
+/* Key caps on every button make the bar look like a web toolbar: show them only when you point at the button. */
+.nav-btn .kbd, .hero-tab .kbd { opacity: 0; transition: opacity 0.15s; }
+.nav-btn:hover .kbd, .nav-btn:focus-visible .kbd, .hero-tab:hover .kbd, .hero-tab:focus-visible .kbd { opacity: 0.8; }
 .nav-btn.icon-only { width: 30px; padding: 0; justify-content: center; }
 .topbar .chat-toggle { font-size: 14.5px; }
 
@@ -147,6 +150,7 @@
   background: linear-gradient(145deg, #141211, #0c0b0a); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 2px 8px rgba(0, 0, 0, 0.7);
   transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s, filter 0.12s, opacity 0.12s;
 }
+.cell:not(.filled):not(.slot-cell):not(.valid):not(.invalid) { border-color: rgba(255, 240, 210, 0.05); background: rgba(0, 0, 0, 0.22); box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.5); }
 .slot-cell { width: 64px; height: 64px; --rar: #4f4943; }
 .cell.filled { --rar: #8a7253; cursor: pointer; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rar) 24%, #12110f), #0c0b0a 80%); }
 .cell.uncommon { --rar: var(--rar-uncommon); }
@@ -322,7 +326,9 @@
 .aside { font-style: italic; color: var(--ink-soft); }
 .aside.center { text-align: center; margin-top: 28%; }
 .day + .day { margin-top: 4px; }
-.page .entity { font-weight: 700; border-bottom: 1px solid currentColor; }
+.page .entity { font-weight: 700; border-bottom: 1px solid transparent; }
+.page .entity:hover, .page .entity:focus-visible { border-bottom-color: currentColor; }
+.page .entity.rule, .page .entity.condition, .page .entity.spell { border-bottom: 1px dotted currentColor; }
 .page .entity:hover, .page .entity:focus { background: rgba(120, 80, 30, 0.18); }
 .page .entity.npc { color: #8a4b00; } .page .entity.place { color: #0f5d6b; } .page .entity.item { color: #5a36a6; }
 .page .entity.hero { color: #2a6436; } .page .entity.monster { color: #a02a22; }

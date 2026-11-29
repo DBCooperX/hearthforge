@@ -152,7 +152,8 @@ input { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; wi
 .ev-body span { font-size: 15.5px; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .event { padding: 8px 12px 8px 10px; gap: 10px; } .ev-icon { width: 40px; height: 40px; } .ev-body span { font-size: 15px; } }
 .line.typing { animation: pulse 1.2s infinite; font-style: italic; }
-.entity { border-bottom: 1px dotted currentColor; cursor: help; outline: none; border-radius: 2px; }
+.entity { border-bottom: 1px solid transparent; cursor: help; outline: none; border-radius: 2px; transition: border-color 0.15s; }
+.entity:hover, .entity:focus-visible { border-bottom-color: currentColor; }
 .entity.item { display: inline; width: auto; height: auto; }
 .entity:hover, .entity:focus { background: rgba(255, 255, 255, 0.08); }
 .entity.npc { color: #f2c46d; } .entity.place { color: #7fc8d6; } .entity.item { color: #b79cf0; } .entity.hero { color: #9bd3a4; } .entity.monster { color: #f08b7e; }
@@ -491,7 +492,9 @@ input:focus { border-color: var(--gold); box-shadow: inset 0 2px 5px rgba(0, 0, 
 .story.compact .scene { line-height: 1.45; padding: 9px 12px 10px; }
 .story.compact .scene header { font-size: 11.5px; padding-bottom: 4px; }
 .story.compact .scene header small { font-size: 12px; }
-.scene .entity { font-weight: 700; border-bottom-style: solid; border-bottom-width: 1px; }
+.scene .entity { font-weight: 700; border-bottom: 1px solid transparent; }
+.scene .entity:hover, .scene .entity:focus-visible { border-bottom-color: currentColor; }
+.scene .entity.rule, .scene .entity.condition, .scene .entity.spell { border-bottom: 1px dotted currentColor; }
 .scene .entity:hover, .scene .entity:focus { background: rgba(120, 80, 30, 0.18); }
 .scene .entity.npc { color: #8a4b00; } .scene .entity.place { color: #0f5d6b; } .scene .entity.item { color: #5a36a6; }
 .scene .entity.hero { color: #2a6436; } .scene .entity.monster { color: #a02a22; }

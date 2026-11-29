@@ -588,7 +588,7 @@ export function PartySetup({ state, conn, onMenu }: { state: GameState; conn: Co
           )}
           <span className="spacer" />
           <Hint text={state.dmMode === 'claude' ? '' : t('scripted fallback. Set ANTHROPIC_API_KEY on the server for the AI Dungeon Master.')}>
-            <small className="muted dm-mode" tabIndex={state.dmMode === 'claude' ? undefined : 0}>{t('Dungeon Master')}: {state.dmMode === 'claude' ? `Claude (${state.dmModel})` : t('scripted')}</small>
+            <small className="muted dm-mode" tabIndex={state.dmMode === 'claude' ? undefined : 0}>{t('Dungeon Master')}: {state.dmMode === 'claude' ? 'Claude' : t('scripted')}</small>
           </Hint>
           <button className="link" onClick={() => conn.leave()} title={t('Your seat and your heroes at this table are given up')}>{t('Leave the table')}</button>
         </footer>

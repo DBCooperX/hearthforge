@@ -168,7 +168,7 @@ export function WorldPanel(props: PanelProps) {
             <div className="here-list">
               {state.shops.map((sh) => (
                 <button key={sh.id} className="shop-btn" onClick={() => onTrade(sh.id)} title={t('Buy and sell')}>
-                  <ShopGlyph kind={sh.kind} /> {sh.name}{sh.merchant && <small>{sh.merchant}</small>}
+                  <ShopGlyph kind={sh.kind} /> {t(sh.name)}{sh.merchant && <small>{sh.merchant}</small>}
                 </button>
               ))}
             </div>

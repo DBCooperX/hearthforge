@@ -79,6 +79,10 @@
 .hb-slot .hb-auto { position: absolute; top: 1px; right: 2px; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cost-reaction); text-shadow: 0 1px 1px #000; }
 .hb-slot.empty { cursor: var(--cursor, default); border: 1px dashed #2e2a26; background: #121110; box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.7); }
 .hotbar.dragging .hb-slot.empty { border-color: #8a6a3c; background: #1c1712; }
+/* Rows of empty boxes read as unfinished: empty slots stay hidden until you reach for the bar or drag something onto it. */
+.hotbar:not(.dragging) .hb-slots:not(:hover) .hb-slot.empty { border-color: transparent; background: transparent; box-shadow: none; }
+.hotbar:not(.dragging) .hb-slots:not(:hover) .hb-slot.empty .hk { opacity: 0; }
+.hb-slots .hb-slot.empty { transition: border-color 0.2s, background 0.2s; }
 .hb-slot[draggable='true'] { cursor: grab; }
 .hb-slot.off[draggable='true'] { cursor: grab; }
 .hb-slot.small { --hb: 40px; }
