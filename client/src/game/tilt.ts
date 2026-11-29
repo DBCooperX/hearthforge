@@ -3,7 +3,7 @@
 // (TILE pixels per square, y growing towards the viewer); h is a height above the ground in the same units.
 
 /** How far the camera leans back from looking straight down. */
-export const TILT_ANGLE = (50 * Math.PI) / 180;
+const TILT_ANGLE = (50 * Math.PI) / 180;
 const SIN = Math.sin(TILT_ANGLE);
 const COS = Math.cos(TILT_ANGLE);
 
@@ -20,7 +20,7 @@ export interface TiltCam {
   dist: number;
 }
 
-export interface Projected { x: number; y: number; /** Size factor at this point, 1 at the focus. */ s: number }
+interface Projected { x: number; y: number; /** Size factor at this point, 1 at the focus. */ s: number }
 
 /** Where a world point appears on screen. */
 export function project(cam: TiltCam, wx: number, wy: number, h = 0): Projected {

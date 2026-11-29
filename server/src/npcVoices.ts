@@ -5,7 +5,7 @@ import { NPC_NO_VOICE, castNames, pickNpcVoice, speechPlan, voiceSlot, type Cast
 import type { Npc } from '../../shared/types';
 import type { VoiceProvider } from '../../shared/voice';
 
-export interface VoiceSource {
+interface VoiceSource {
   manifest(): { provider: VoiceProvider };
   npcPool(lang: Lang): NpcVoiceOption[];
 }

@@ -492,7 +492,6 @@
 .hc-portrait img:not(.pixel) { width: 32px; height: 32px; }
 
 /* ---------- art & assets ---------- */
-.art-window a { color: #e6c88a; }
 .art-drop { display: grid; justify-items: center; gap: 6px; padding: 18px 16px; text-align: center; border: 2px dashed #564f48; border-radius: 8px; background: rgba(0, 0, 0, 0.18); transition: border-color 0.15s, background 0.15s; }
 .art-drop.over { border-color: #f0c877; background: rgba(240, 200, 119, 0.1); }
 .art-drop b { font-family: var(--font-head); letter-spacing: 0.06em; color: #f0dcae; }
@@ -504,32 +503,6 @@
 .art-pack > div { display: grid; gap: 1px; min-width: 0; }
 .art-pack small { color: var(--muted); }
 .art-pack-actions { flex: none; display: flex; align-items: center; gap: 8px; }
-.art-inuse { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #f0c877; }
-.art-window.win-large .win-body { overflow: hidden; display: flex; }
-.art-assign { flex: 1; min-width: 0; min-height: 0; padding: 14px 18px 16px; display: grid; gap: 10px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.art-assign p { margin: 0; }
-.art-assign-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.art-cell { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-.art-cols { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 14px; min-height: 0; }
-.art-slots { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; display: grid; gap: 3px; align-content: start; }
-.art-slots button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 3px 8px; text-align: left; font-size: 14px; }
-.art-slots button.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
-.art-slot-pic { flex: none; width: 30px; height: 30px; display: grid; place-items: center; font-size: 20px; }
-.art-slot-pic img { width: 28px; height: 28px; object-fit: contain; }
-.art-slot-none { opacity: 0.55; }
-.art-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.art-picker { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
-.art-picker-bar { display: flex; align-items: center; gap: 10px; }
-.art-picker-bar input { flex: 1; min-width: 0; }
-.art-grid { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, 46px); gap: 4px; align-content: start; padding: 2px; }
-.art-grid button { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.3); }
-.art-grid button:hover { border-color: var(--gold); }
-.art-thumb { display: block; object-fit: contain; overflow: hidden; }
-.art-cut { display: block; transform-origin: 0 0; background-repeat: no-repeat; }
-.art-credit { display: grid; grid-template-columns: auto 1fr 1fr 1.4fr; align-items: center; gap: 8px; font-size: 14px; }
-@media (max-width: 760px) { .art-cols { grid-template-columns: 1fr; } .art-slots { max-height: 180px; } .art-credit { grid-template-columns: 1fr; } }
-.win.art-window { max-height: calc(100vh - 24px); }
-.win.art-window.win-large { height: min(780px, calc(100vh - 24px)); }
 
 /* ---------- the Innkeeper: the owner's panel ---------- */
 .toast.notice { background: #1e1b19; border-color: #d9a851; font-size: 15px; max-width: min(560px, 90vw); padding: 10px 16px; }
@@ -632,8 +605,6 @@
 .inn-log time { color: #8d7a5a; }
 .inn-log .lv-warn { color: #ffc98a; }
 .inn-log .lv-error { color: #f1a093; }
-.art-embedded { flex: 1; min-height: 0; overflow-y: auto; margin: -16px -20px -22px; }
-.art-embedded.large { overflow: hidden; display: flex; }
 @media (max-width: 760px) {
   .inn { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .inn-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--edge); padding: 6px; }
@@ -647,9 +618,6 @@
 .assets-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: -16px -20px -22px; }
 .assets-pane > .tabbar { padding: 10px 20px 0; flex: none; }
 .assets-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.assets-body > .art-embedded { margin: 0; }
-.snd-link { display: grid; gap: 6px; max-width: 460px; padding: 6px 0; }
-.snd-row-actions { display: flex; gap: 8px; align-items: center; }
 .snd-off { opacity: 0.55; }
 .art-pack-actions select { max-width: 120px; }
 

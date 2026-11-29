@@ -4,7 +4,7 @@
 // so no picture is bought and nothing is downloaded.
 
 export const HANDOUT_KINDS = ['letter', 'map', 'poster', 'note'] as const;
-export type HandoutKind = (typeof HANDOUT_KINDS)[number];
+type HandoutKind = (typeof HANDOUT_KINDS)[number];
 
 export const HANDOUT_LABELS: Record<HandoutKind, string> = {
   letter: 'Letter',
@@ -45,21 +45,6 @@ export function handoutKind(raw: unknown): HandoutKind | null {
   return ALIASES[k] ?? null;
 }
 
-/** A small deterministic random stream (mulberry32), so a prop looks the same every time. */
-export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** A number from a text, for seeds. */
-export function hashText(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
+/** A small deterministic random stream (mulberry32), so a prop looks the same every time, and a seed from a text. */
+export { mulberry32 as seeded } from './start';
+export { hashText } from './zone';

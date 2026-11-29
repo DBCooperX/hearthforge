@@ -121,9 +121,9 @@ export interface ViewOptions {
   highlightId?: string | null;
 }
 
-export const EMPTY_VIEW: ViewOptions = { selectedId: null, activeId: null, reach: new Set(), targetIds: new Set(), myIds: new Set(), unseenIds: new Set(), danger: new Set(), warnIds: new Set(), reaction: null };
+const EMPTY_VIEW: ViewOptions = { selectedId: null, activeId: null, reach: new Set(), targetIds: new Set(), myIds: new Set(), unseenIds: new Set(), danger: new Set(), warnIds: new Set(), reaction: null };
 
-export interface RendererOptions {
+interface RendererOptions {
   view: BattleView;
   /** 1 shows the whole fight; more comes closer. */
   zoom: number;
@@ -133,7 +133,7 @@ export interface RendererOptions {
   ground?: BattleGround;
 }
 
-export type BattleGround = 'painted' | 'pixel';
+type BattleGround = 'painted' | 'pixel';
 
 const textures = new Map<string, Texture>();
 function tex(name: string): Texture {

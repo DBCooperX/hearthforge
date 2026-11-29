@@ -150,7 +150,7 @@ const parseDice = (d: string) => {
   return m ? { n: Number(m[1]), sides: Number(m[2]), mod: Number(m[3] ?? 0) } : null;
 };
 /** "3d4+3" and two times "1d4+1" make "5d4+5". */
-export function addDice(base: string, inc: string, times: number): string {
+function addDice(base: string, inc: string, times: number): string {
   const a = parseDice(base), b = parseDice(inc);
   if (!a || !b || a.sides !== b.sides) return base;
   const mod = a.mod + b.mod * times;

@@ -6,20 +6,15 @@ import type { TerrainCode } from './hex';
 import type { LocationKind } from './types';
 import { mulberry32 } from './start';
 
-export const SPOT_KINDS = [
+const SPOT_KINDS = [
   'square', 'house', 'tavern', 'shop', 'smithy', 'temple', 'shrine', 'mill', 'well', 'gate', 'tower', 'bridge',
   'jetty', 'water', 'reeds', 'field', 'woods', 'grave', 'cave', 'room', 'camp', 'ruin', 'spot',
 ] as const;
-export type SpotKind = (typeof SPOT_KINDS)[number];
+type SpotKind = (typeof SPOT_KINDS)[number];
 
-export const SPOT_ICON: Record<SpotKind, string> = {
-  square: '⛲', house: '🏠', tavern: '🍺', shop: '🛒', smithy: '⚒️', temple: '⛪', shrine: '🕯️', mill: '🌾', well: '🪣', gate: '🚪',
-  tower: '🗼', bridge: '🌉', jetty: '⚓', water: '🌊', reeds: '🌿', field: '🌱', woods: '🌲', grave: '🪦', cave: '🕳️', room: '🕯️',
-  camp: '⛺', ruin: '🏚️', spot: '📍',
-};
 
 /** How the map of a place is drawn. */
-export interface ZoneStyle {
+interface ZoneStyle {
   /** Houses and lanes, open country, or rock and tunnels. */
   ground: 'settlement' | 'wild' | 'underground';
   /** The country around it, from the hex the place stands in. */

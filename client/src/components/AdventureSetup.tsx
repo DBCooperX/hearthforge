@@ -156,7 +156,7 @@ function CustomPremise({ state, host, onSave }: { state: GameState; host: boolea
 }
 
 /** Five steps and, always visible, what each changes: the chosen column is lit. */
-export function ChallengePicker({ value, host, onPick, onClose }: { value: number; host: boolean; onPick: (rules: number) => void; onClose: () => void }) {
+function ChallengePicker({ value, host, onPick, onClose }: { value: number; host: boolean; onPick: (rules: number) => void; onClose: () => void }) {
   const t = useT();
   const { lang } = useLang();
   useEscClose(onClose);

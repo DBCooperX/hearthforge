@@ -22,7 +22,7 @@ export interface TurnRecord {
 }
 
 /** The model's findings, before the server checks them. Every field may be missing. */
-export interface Findings {
+interface Findings {
   place?: unknown;
   minutes?: unknown;
   rest?: unknown;
@@ -141,7 +141,7 @@ const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? M
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').slice(0, MAX_ITEMS) : []);
 const same = (a: unknown, b: string) => text(a).toLowerCase() === b.toLowerCase();
 
-export interface ReconcileResult {
+interface ReconcileResult {
   applied: string[];
   skipped: string[];
 }

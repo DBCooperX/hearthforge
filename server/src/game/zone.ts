@@ -53,7 +53,7 @@ function centreOf(zone: ZoneView): ZoneSpot | null {
  * The zone of a place, made the first time it is needed and brought up to date with what the game
  * knows: places inside it that the party has discovered, and dungeon sections cleared or next.
  */
-export function syncZone(game: Game, root: LocationState): ZoneView {
+function syncZone(game: Game, root: LocationState): ZoneView {
   const w = game.world;
   if (!root.zone) {
     const terrain = (root.q >= 0 ? trueTerrain(w, root) : 'p') as TerrainCode;

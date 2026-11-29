@@ -23,7 +23,7 @@ const TRIES = 5;
 /** Wrong passwords for one account from all addresses together, per window. Others can still sign in meanwhile. */
 const TRIES_ACCOUNT = 20;
 const WINDOW_MS = 5 * 60 * 1000;
-export const FIRST_USERNAME = 'innkeeper';
+const FIRST_USERNAME = 'innkeeper';
 
 interface Account {
   id: string;

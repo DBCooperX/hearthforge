@@ -40,7 +40,7 @@ const runPiper: PiperRun = (bin, args, text) => new Promise((done, fail) => {
   child.stdin.end(`${text.replace(/\s+/g, ' ')}\n`);
 });
 
-export function narratorEnabled(env: NodeJS.ProcessEnv): boolean {
+function narratorEnabled(env: NodeJS.ProcessEnv): boolean {
   return !/^(off|none|false|0|no)$/i.test((env.HEARTHFORGE_NARRATOR ?? 'on').trim());
 }
 

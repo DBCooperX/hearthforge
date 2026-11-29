@@ -11,7 +11,7 @@ interface SrdItem { id: string; name: string; category: string; rarity: Rarity; 
 export const SRD_MAGIC_ITEMS = raw as unknown as Record<string, SrdItem>;
 
 /** What a magic item costs by rarity, in gold. */
-export const RARITY_VALUE: Record<Rarity, number> = { common: 100, uncommon: 400, rare: 4000, very_rare: 40000, legendary: 200000, artifact: 500000 };
+const RARITY_VALUE: Record<Rarity, number> = { common: 100, uncommon: 400, rare: 4000, very_rare: 40000, legendary: 200000, artifact: 500000 };
 /** Rarity of the plain +1, +2 and +3 weapons and shields (armor is one step rarer). */
 const PLUS_RARITY: Rarity[] = ['uncommon', 'rare', 'very_rare'];
 
@@ -29,7 +29,7 @@ function words(spec: string): Map<string, string> {
 }
 
 /** The fixed sentence of a plain magic weapon, armor or shield. */
-export const plusText = (kind: 'weapon' | 'armor' | 'shield', n: number) =>
+const plusText = (kind: 'weapon' | 'armor' | 'shield', n: number) =>
   kind === 'weapon' ? `A magic weapon: +${n} to attack and damage rolls.` : kind === 'armor' ? `Magic armor: +${n} armor class.` : `A magic shield: +${n} armor class beyond the shield's own.`;
 
 export const PLUS_TEXT_DE: Record<string, string> = Object.fromEntries([1, 2, 3].flatMap((n) => [

@@ -46,7 +46,7 @@ export function pickForBudget(game: Game, budget: number, kind = ''): GroupSpec[
 }
 
 /** The creatures of a `fight` action, from the picked list or from the budget. */
-export function groupsFor(game: Game, a: Extract<TestAction, { op: 'fight' }>): GroupSpec[] {
+function groupsFor(game: Game, a: Extract<TestAction, { op: 'fight' }>): GroupSpec[] {
   const t = tagged(game.lang);
   const picked = (Array.isArray(a.monsters) ? a.monsters : []).filter((m) => m && m.id);
   if (!picked.length) return pickForBudget(game, Number(a.budget), String(a.kind ?? ''));

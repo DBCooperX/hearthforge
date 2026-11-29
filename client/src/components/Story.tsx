@@ -19,7 +19,7 @@ import { monsterUrl, monsterVariant } from '../game/monsterArt';
 import { artOfCharacter, heroPortraitUrl, onPortraitLoaded, paintedPortraitUrl } from '../game/heroArt';
 import { getPrefs, usePrefs } from '../ui/prefs';
 import { DICE_MS } from '../dice/geometry';
-import { reducedMotion } from './Die3D';
+import { reducedMotion } from '../ui/motion';
 import type { CreatureType, Size } from '../../../shared/monsterLook';
 import { playerId, useTypingSignal, type Connection } from '../net';
 import { useT, type Translate } from '../i18n';
@@ -49,7 +49,7 @@ export interface Entity {
   facts: string[];
 }
 
-export function buildEntities(state: GameState, t: Translate): Entity[] {
+function buildEntities(state: GameState, t: Translate): Entity[] {
   // Names must match the text of the story, which is written in the table's language.
   const story = (text: string) => tr(state.language, text);
   const out: Entity[] = [];
@@ -113,7 +113,7 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
 }
 
 /** Rules cards (spells, conditions, rules words) as hover cards, with the text in the player's language. */
-export function loreEntity(card: LoreCard, lang: Lang): Entity {
+function loreEntity(card: LoreCard, lang: Lang): Entity {
   return {
     name: loreName(card, lang), kind: card.kind,
     icon: card.kind === 'spell' ? <Glyph keys={glyphKeys('spell', card.id.slice(6))} /> : <UiGlyph id={card.kind === 'condition' ? `condition:${card.id.slice(10)}` : 'book'} />,
@@ -402,7 +402,6 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
 
 /** Pictures already drawn in this page, so a picture is not drawn a second time when the feed re-renders. */
 const drawnPictures = new Set<string>();
-const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The hand-drawn picture of a big moment, or a note while it is being painted. It is drawn stroke by stroke on aged paper
@@ -417,7 +416,7 @@ function ScenePicture({ scene }: { scene: SceneMeta }) {
   const [drawing, setDrawing] = useState(false);
   // Which picture has been drawn already; keyed by id because the card first shows "drawing this moment" and gets its picture later.
   const [doneFor, setDoneFor] = useState<string | null>(null);
-  const [reduced] = useState(prefersReducedMotion);
+  const [reduced] = useState(reducedMotion);
   const settled = !id || reduced || drawnPictures.has(id) || doneFor === id;
   const box = useRef<HTMLButtonElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -542,7 +541,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
   // A camp that is made while the feed is open sits the party down by the fire, unless the player switched that off.
   const prefs = usePrefs();
   const [camp, setCamp] = useState<number | null>(null);
-  useEffect(() => { if (last?.event?.camp && last.id > seen.current && prefs.campfire && !prefersReducedMotion()) setCamp(last.id); }, [last?.id]);
+  useEffect(() => { if (last?.event?.camp && last.id > seen.current && prefs.campfire && !reducedMotion()) setCamp(last.id); }, [last?.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [last?.id, state.dmBusy]);
 
   const signal = useTypingSignal(conn, 'story');

@@ -6,7 +6,7 @@
 // Dungeon Master, who plays them out in the narration.
 
 /** [German name, who runs it, English text, German text] */
-export type FeatureText = [string, 'engine' | 'story', string, string];
+type FeatureText = [string, 'engine' | 'story', string, string];
 
 const MASTERY: FeatureText = ['Waffenbeherrschung', 'story', 'The mastery properties of weapons are not in the game yet.', 'Die Meisterschaftseigenschaften von Waffen sind noch nicht im Spiel.'];
 const SPELLS: FeatureText = ['Zauberwirken', 'engine', 'You cast spells with mana, which grows with your level exactly as spell slots would. Cantrips are free.', 'Du wirkst Zauber mit Mana, das mit deiner Stufe genau so wächst wie Zauberplätze. Zaubertricks sind kostenlos.'];

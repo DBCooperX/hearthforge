@@ -14,6 +14,7 @@ import { heroSenses, partyOf } from '../game/util';
 import type { MoveListener } from '../net';
 import { PHONE_QUERY, usePhone } from '../ui/phone';
 import { Sky } from './Sky';
+import { reducedMotion } from '../ui/motion';
 
 interface Props {
   state: GameState;
@@ -58,7 +59,6 @@ function feel(what: 'hurt' | 'crit') {
   } catch { /* a browser that refuses: no buzz */ }
 }
 
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTip }: Props) {
   const host = useRef<HTMLDivElement>(null);

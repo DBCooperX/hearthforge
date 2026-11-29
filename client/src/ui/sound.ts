@@ -2,7 +2,7 @@
 // They are short and quiet on purpose: a page turning, a buckle, a latch.
 import { getPrefs, masterLevel } from './prefs';
 
-export type Sfx = 'open' | 'close' | 'tab' | 'page' | 'click' | 'equip' | 'drop' | 'coin' | 'deny' | 'victory' | 'defeat' | 'ambush' | 'turn' | 'chat';
+type Sfx = 'open' | 'close' | 'tab' | 'page' | 'click' | 'equip' | 'drop' | 'coin' | 'deny' | 'victory' | 'defeat' | 'ambush' | 'turn' | 'chat';
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;

@@ -4,7 +4,7 @@ export function rollDie(sides: number, rng: Rng): number {
   return Math.floor(rng() * sides) + 1;
 }
 
-export interface RollResult {
+interface RollResult {
   total: number;
   rolls: number[];
   modifier: number;

@@ -24,7 +24,7 @@ export const NAV_LABELS = { sheet: 'Character', inventory: 'Inventory', party: '
 
 export const JOURNAL_TABS = { quests: 'Quests', clues: 'Clues', people: 'People', places: 'Places', standing: 'Standing', lore: 'Lore' } as const;
 /** How a faction rates the party, in the order from worst to best. */
-export const TIER_LABELS = { hated: 'hated', distrusted: 'distrusted', neutral: 'neutral', liked: 'liked', honoured: 'honoured' } as const;
+const TIER_LABELS = { hated: 'hated', distrusted: 'distrusted', neutral: 'neutral', liked: 'liked', honoured: 'honoured' } as const;
 export const QUEST_HEADS: Record<QuestStatus, string> = { active: 'Open quests', completed: 'Completed', failed: 'Failed' };
 export const JOURNAL_EMPTY: Record<keyof typeof JOURNAL_TABS, string> = {
   quests: 'No quests yet. The Vale is wide; go and find trouble.',
@@ -106,7 +106,7 @@ export const INN_MISC = { empty: 'Empty' } as const;
 
 /** Every label above, for the translation test. */
 /** What the trade window says about today's prices after haggling. */
-export const TRADE_MOODS = ['Prices are 10% worse today', 'Prices are 10% better today', 'Prices are 20% better today'] as const;
+const TRADE_MOODS = ['Prices are 10% worse today', 'Prices are 10% better today', 'Prices are 20% better today'] as const;
 
 export const ALL_LABELS: string[] = [
   ...Object.values(SETTINGS_TABS),

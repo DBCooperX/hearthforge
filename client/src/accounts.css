@@ -5,11 +5,6 @@
 .sign-in .warn { color: #f0a070; }
 .sign-in button.primary { font-size: 16px; padding: 10px; }
 
-.account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14.5px; color: var(--muted); }
-.account-bar b { color: var(--text); font-family: var(--font-head); letter-spacing: 0.03em; }
-.account-bar .spacer { flex: 1; }
-.account-bar .role { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); border: 1px solid currentColor; border-radius: 4px; padding: 1px 5px; }
-
 .profile-body { gap: 18px; padding: 16px 22px 22px; overflow-y: auto; }
 .profile-body .inn-table td b { color: var(--text); }
 

@@ -20,7 +20,7 @@ export interface CampTalk {
   to?: string;
 }
 
-export interface CampWatch {
+interface CampWatch {
   heroId: string;
   name: string;
 }

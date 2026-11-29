@@ -18,7 +18,7 @@ export function resolveMonster(ref: unknown): MonsterDef | null {
   return MONSTERS[raw] ?? BY_NAME.get(fold(raw)) ?? BY_NAME.get(fold(raw).replace(/s$/, '')) ?? null;
 }
 
-export interface MonsterQuery {
+interface MonsterQuery {
   query?: string;
   type?: string;
   crMin?: number;
@@ -74,7 +74,7 @@ export function monsterLine(d: MonsterDef, lang: 'en' | 'de' = 'en'): string {
 }
 
 /** XP a fight may be worth per hero of a level before it counts as low, moderate or high difficulty (SRD 5.2.1). */
-export const XP_BUDGET: [low: number, moderate: number, high: number][] = [
+const XP_BUDGET: [low: number, moderate: number, high: number][] = [
   [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100],
   [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800], [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000],
 ];

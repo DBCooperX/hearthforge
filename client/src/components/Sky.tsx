@@ -7,6 +7,8 @@ import { useEffect, useRef } from 'react';
 import { WEATHER_TEXT, type Weather } from '../../../shared/weather';
 import type { Translate } from '../i18n';
 import { usePrefs } from '../ui/prefs';
+import { reducedMotion } from '../ui/motion';
+import { hourOf, isNight } from '../../../shared/hex';
 
 /** "Thick fog", "Dichter Nebel": the weather as a label. */
 export function weatherLabel(w: Weather, t: Translate): string {
@@ -19,10 +21,7 @@ export function weatherKey(w: Weather, minutes?: number): string {
   return w === 'clear' && minutes !== undefined && isNight(minutes) ? 'weather:night' : `weather:${w}`;
 }
 
-const hourOf = (minutes: number) => (((minutes % 1440) + 1440) % 1440) / 60;
-const isNight = (minutes: number) => { const h = hourOf(minutes); return h >= 21 || h < 5; };
 
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 interface Drop { x: number; y: number; v: number; len: number; phase: number; r: number }
 
@@ -50,7 +49,7 @@ const DENSITY: Partial<Record<Weather, { per: number; max: number }>> = {
   clouds: { per: 0.04, max: 5 },
 };
 
-export interface SkyProps {
+interface SkyProps {
   weather: Weather | undefined | null;
   /** World minutes, for the light of the hour. Leave out to draw only the weather (the battle map has its own light). */
   minutes?: number;

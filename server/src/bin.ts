@@ -7,7 +7,7 @@ import type { Accounts } from './accounts';
 import type { BinRow } from './db';
 
 /** The part of the store the bin needs; the SQLite store has it, and so does the one the tests use. */
-export interface BinStore {
+interface BinStore {
   binAdd(owner: string, deletedAt: number, meta: string, payload: string): number;
   binList(owner?: string): BinRow[];
   binPayload(id: number): string | undefined;

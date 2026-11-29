@@ -8,7 +8,7 @@ import { metric, type Lang } from '../../../shared/i18n';
 import type { Character, GameState, MonsterView } from '../../../shared/types';
 import { conditionHelp, partyOf } from './util';
 
-export type StatusTone = 'good' | 'bad' | 'mark' | 'focus';
+type StatusTone = 'good' | 'bad' | 'mark' | 'focus';
 
 export interface TokenStatus {
   key: string;

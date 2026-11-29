@@ -8,7 +8,7 @@ import { CLASS_FEATURES, OPTIONS, optionLine, featureLine, CLASS_IDS } from './c
 import { EFFECT_LINES, FEATS, SPECIES, STYLES, effectLine } from './rules';
 import { SKILLS } from './content';
 
-export type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'species' | 'background' | 'kit' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui' | 'trophy' | 'choice' | 'terrain' | 'weather' | 'spot';
+type GlyphKind = 'spell' | 'skill' | 'feat' | 'feature' | 'class' | 'species' | 'background' | 'kit' | 'ability' | 'school' | 'condition' | 'action' | 'place' | 'shop' | 'ui' | 'trophy' | 'choice' | 'terrain' | 'weather' | 'spot';
 
 type Table = Record<string, string>;
 

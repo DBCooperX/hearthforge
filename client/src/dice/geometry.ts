@@ -80,8 +80,8 @@ export function axisAngle(axis: V3, angle: number): M3 {
   const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
   return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
 }
-export const rotX = (a: number) => axisAngle([1, 0, 0], a);
-export const rotY = (a: number) => axisAngle([0, 1, 0], a);
+const rotX = (a: number) => axisAngle([1, 0, 0], a);
+const rotY = (a: number) => axisAngle([0, 1, 0], a);
 
 /** The axis and angle (0 to pi) of a rotation matrix. */
 export function toAxisAngle(m: M3): { axis: V3; angle: number } {

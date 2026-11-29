@@ -4,11 +4,11 @@
 import type { Lang } from './i18n';
 import type { Money } from './credits';
 
-export type SettingKind = 'secret' | 'model' | 'choice' | 'number' | 'text';
-export type SettingGroup = 'dm' | 'play' | 'voice' | 'art' | 'server';
+type SettingKind = 'secret' | 'model' | 'choice' | 'number' | 'text';
+type SettingGroup = 'dm' | 'play' | 'voice' | 'art' | 'server';
 
 /** The time zones the Innkeeper can pick for the server, by their IANA names. */
-export const TIME_ZONES = [
+const TIME_ZONES = [
   'UTC', 'Europe/Zurich', 'Europe/Berlin', 'Europe/Vienna', 'Europe/Paris', 'Europe/London', 'Europe/Lisbon', 'Europe/Helsinki',
   'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Sao_Paulo',
   'Asia/Tokyo', 'Asia/Singapore', 'Asia/Kolkata', 'Australia/Sydney', 'Pacific/Auckland',
@@ -138,7 +138,7 @@ export interface HttpsStatus {
   log: string[];
 }
 
-export type UpdaterState = 'idle' | 'checking' | 'building' | 'restarting' | 'failed';
+type UpdaterState = 'idle' | 'checking' | 'building' | 'restarting' | 'failed';
 
 /** What the updater sidecar reports. All of it is absent when no updater runs. */
 export interface UpdaterStatus {

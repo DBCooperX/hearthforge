@@ -300,7 +300,6 @@ const STORY_TOOLS: Tool[] = [
     who: str('The heroes and people in the picture by name, comma separated, so the server draws them as they look. Empty string for the whole party.'),
   }),
   // Loose, like every tool added since the grammar limit: plain strings that the server checks.
-  // Loose, like every tool added since the grammar limit: plain strings that the server checks.
   looseTool('handout', 'Give the party a paper to read: a letter, hand-drawn map, wanted poster or scrap. The players get a card that opens it as a prop, and it stays in their journal. Rarely, for a paper that matters, at most once per reply. text is exactly what they read, so put in nothing secret; do not repeat it in your scene, just narrate that they get it.', {
     kind: str('"letter", "map", "poster" or "note".'),
     title: str('Short heading, for example "Letter from the reeve" or "Wanted: Old Garn".'),

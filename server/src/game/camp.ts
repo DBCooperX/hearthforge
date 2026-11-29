@@ -58,7 +58,7 @@ const ASK_HURT = 'Let me look at that wound, {hero}, before you sleep.';
 const cut = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** The heroes who can keep watch: awake and on their feet. */
-export const watchers = (g: Game): Character[] => g.s.characters.filter((c) => g.conscious(c));
+const watchers = (g: Game): Character[] => g.s.characters.filter((c) => g.conscious(c));
 
 /** The night's watches: the order the players chose, or every hero in party order. */
 export function watchPlan(g: Game, raw?: unknown): string[] {

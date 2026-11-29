@@ -20,7 +20,7 @@ export interface TrophyContext {
   worstStanding: number;
 }
 
-export interface TrophyDef {
+interface TrophyDef {
   id: string;
   name: string;
   text: string;

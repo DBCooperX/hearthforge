@@ -33,7 +33,7 @@ export function partsOf(sections: Section[], max = PART_CHARS): Section[][] {
   return parts;
 }
 
-export function jsonOf(raw: string | null): Record<string, unknown> | null {
+function jsonOf(raw: string | null): Record<string, unknown> | null {
   if (!raw) return null;
   const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
   if (!json) return null;

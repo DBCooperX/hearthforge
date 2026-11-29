@@ -12,8 +12,8 @@ import { useT } from '../i18n';
 import { sfx } from '../ui/sound';
 import { CloseButton, Window } from '../ui/Window';
 import { Sky, weatherLabel } from './Sky';
+import { hourOf } from '../../../shared/hex';
 
-const hourOf = (minutes: number) => (((minutes % 1440) + 1440) % 1440) / 60;
 
 /** The sky over the camp: dusk when the rest starts early in the evening, then night; the stars come from the seed. */
 function Backdrop({ camp }: { camp: CampScene }) {

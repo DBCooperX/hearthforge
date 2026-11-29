@@ -14,7 +14,7 @@ const MIN_GAP_MS = 45;
 const LONG_GAP: SfxEvent[] = ['victory', 'defeat', 'combat_start', 'level_up'];
 
 interface Settings { muted: boolean; volume: number }
-export interface SfxSnapshot extends Settings { enabled: boolean }
+interface SfxSnapshot extends Settings { enabled: boolean }
 
 function storedSettings(): Settings {
   try {
@@ -24,7 +24,7 @@ function storedSettings(): Settings {
   return { muted: false, volume: 0.6 };
 }
 
-export class SfxPlayer {
+class SfxPlayer {
   private settings = storedSettings();
   private manifest: SfxManifest = { enabled: true, pending: false };
   private ctx: AudioContext | null = null;
@@ -163,7 +163,7 @@ function take(state: GameState): Seen {
 }
 
 /** What changed between two looks at the game, as sounds with a delay in milliseconds, in the order they happened. */
-export function sfxForChange(prev: Seen, state: GameState): { event: SfxEvent; at: number }[] {
+function sfxForChange(prev: Seen, state: GameState): { event: SfxEvent; at: number }[] {
   const out: { event: SfxEvent; at: number }[] = [];
   let at = 0;
   const add = (event: SfxEvent, gap = 170) => { out.push({ event, at }); at += gap; };

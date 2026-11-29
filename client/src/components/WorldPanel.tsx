@@ -25,7 +25,7 @@ interface TravelProps {
 }
 
 /** The hex map with the travel planner: pick a hex, read the journey, set out. */
-export function TravelMap({ world, state, conn, target, setTarget, local }: TravelProps & { local?: boolean }) {
+function TravelMap({ world, state, conn, target, setTarget, local }: TravelProps & { local?: boolean }) {
   const t = useT();
   const { lang } = useLang();
   const terrainAt = (h: Hex) => world.terrain[h.r * world.width + h.q];

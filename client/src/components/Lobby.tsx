@@ -33,7 +33,7 @@ import { copyText } from '../ui/clipboard';
 const OLDER_AFTER = 6;
 
 /** The main screen: two tabs, Tables (sit down, come back to your seat, open a new table) and Heroes (the heroes your account keeps). */
-export interface Me { account: AccountView; onProfile: () => void; onSignOut: () => void }
+interface Me { account: AccountView; onProfile: () => void; onSignOut: () => void }
 
 type HomeTab = 'tables' | 'heroes';
 const TAB_KEY = 'hf.home.tab';

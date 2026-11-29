@@ -3,18 +3,11 @@ import { useSyncExternalStore } from 'react';
 import { iconSlotsOf, type ArtRef } from '../../../shared/art';
 import { keyOut } from './chromaKey';
 import type { ItemDef } from '../../../shared/types';
+import { loadImage } from '../ui/image';
 
 let urls = new Map<string, string>();
 const listeners = new Set<() => void>();
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`failed to load ${src}`));
-    img.src = src;
-  });
-}
 
 /** A picture as something an <img> can show: the file itself, or its rectangle cut out of a sheet. */
 export async function artUrl(ref: ArtRef): Promise<string> {

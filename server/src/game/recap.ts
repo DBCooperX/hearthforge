@@ -5,13 +5,13 @@ import { tagged } from '../../../shared/i18n';
 import type { SceneMeta } from '../../../shared/types';
 import type { Game } from './engine';
 import { castOf, type PictureAsk } from './pictures';
+import { oneLine as clean } from '../text';
 
 /** How long a player must be away before the table recaps the story for them. */
 export const RECAP_GAP_MS = 6 * 3600 * 1000;
 /** A story shorter than this many scenes has nothing to recap. */
 const MIN_SCENES = 3;
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** Should this player get a recap now? They have been away for the gap, there is a story, and it is quiet enough to read one. */
 export function wantsRecap(game: Game, awayMs: number, gapMs = RECAP_GAP_MS): boolean {
@@ -22,7 +22,7 @@ export function wantsRecap(game: Game, awayMs: number, gapMs = RECAP_GAP_MS): bo
 }
 
 /** What happened lately, in the table's own words, for the model and for the plain recap. */
-export function recapNotes(game: Game): { deeds: string[]; quests: string[]; clues: string[]; scenes: { title: string; text: string }[]; where: string; day: number } {
+function recapNotes(game: Game): { deeds: string[]; quests: string[]; clues: string[]; scenes: { title: string; text: string }[]; where: string; day: number } {
   const mem = game.s.memory;
   const deeds = mem.deeds.slice(-6).map((d) => clean(d.text, 200));
   const quests = mem.quests.filter((q) => q.status === 'active').slice(-3).map((q) => `${q.title}: ${clean(q.notes[q.notes.length - 1] || q.summary, 220)}`);
@@ -56,7 +56,7 @@ export function plainRecap(game: Game): string {
 }
 
 /** The picture for a recap, if illustrations are on and the table may afford it. */
-export function recapAsk(game: Game, playerId: string, text: string): PictureAsk | null {
+function recapAsk(game: Game, playerId: string, text: string): PictureAsk | null {
   const hooks = game.pictures;
   if (!hooks || hooks.gate('recap')) return null;
   const mine = game.s.characters.filter((c) => c.ownerId === playerId && !c.dead);

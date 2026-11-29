@@ -7,7 +7,7 @@ export const HOTBAR_SLOTS = 20;
 export const HOTBAR_ROW = 10;
 
 /** What a slot holds: "ab:<ability id>" for a spell or feature, "item:<uid>" for a wand or staff. */
-export type SlotRef = string;
+type SlotRef = string;
 
 export interface HotbarLayout {
   slots: (SlotRef | null)[];

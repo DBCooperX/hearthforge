@@ -32,8 +32,6 @@ export function dictationBlocker(): 'insecure' | 'unsupported' | null {
   return null;
 }
 
-/** The recognition language for the interface language. Swiss players speak Standard German with a Swiss accent. */
-export const dictationLang = (lang: Lang) => (lang === 'de' ? 'de-CH' : 'en-GB');
 
 /** Swiss spelling, as everywhere else in the game. */
 export const swiss = (text: string, lang: Lang) => (lang === 'de' ? text.replace(/ß/g, 'ss') : text);
@@ -45,7 +43,7 @@ import { dictationError, dictationLangs, type DictationError } from './dictation
  * Speech recognition for one text box. `onText` gets the box's whole new text: what was there when listening began,
  * plus everything heard so far, so a player sees the words arrive as they speak.
  */
-export function useDictation(lang: Lang, base: () => string, onText: (text: string) => void) {
+function useDictation(lang: Lang, base: () => string, onText: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<DictationError>(null);
   const rec = useRef<Recognition | null>(null);

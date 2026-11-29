@@ -41,9 +41,6 @@
 .confirm-buttons button { min-width: 120px; }
 button.danger.solid { background: linear-gradient(#a8442f, #7a2c1d); border-color: #e08a7c; color: #fff1ea; font-weight: 700; padding: 10px 16px; }
 
-.account-bar button.role { cursor: pointer; background: none; }
-.account-bar button.role:hover { color: #fff3da; box-shadow: 0 0 8px rgba(230, 183, 101, 0.4); }
-
 /* The seats beside the chat: long German labels wrap instead of running out of the panel. */
 .setup-side .players li { flex-wrap: wrap; row-gap: 4px; }
 .setup-side .host-tools { flex-wrap: wrap; white-space: normal; margin-left: auto; }

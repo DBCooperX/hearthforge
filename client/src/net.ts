@@ -40,7 +40,7 @@ export function legacyIdentity(): { playerId: string; token: string } | null {
 }
 
 const NAME_KEY = 'hearthforge.name';
-export function savedName(): string {
+function savedName(): string {
   try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; }
 }
 function saveName(name: string) {
@@ -77,7 +77,7 @@ function hasDraft(): boolean {
 }
 
 export type MoveListener = (id: string, path: { x: number; y: number }[]) => void;
-export interface NewTable { title: string; language: Lang; maxPlayers: number; locked?: boolean }
+interface NewTable { title: string; language: Lang; maxPlayers: number; locked?: boolean }
 
 export interface Connection {
   state: GameState | null;

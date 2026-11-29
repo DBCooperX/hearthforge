@@ -1,7 +1,7 @@
 // Companions: people of the story who travel with the party. Each is built from one of these SRD stat blocks.
 import type { CompanionStance } from './types';
 
-export interface CompanionTemplate {
+interface CompanionTemplate {
   /** Id of the SRD creature in the monster catalogue whose numbers they use. */
   id: string;
   /** Catalogue weapons the stat block carries: the first is held, the rest go in the backpack. */

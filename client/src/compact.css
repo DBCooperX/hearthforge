@@ -10,13 +10,6 @@
 .info-dot:hover, .info-dot:focus-visible { border-color: var(--gold); color: var(--gold); }
 .hint-tip { max-width: min(340px, 90vw); }
 
-/* ---------- lobby ---------- */
-.open-table { gap: 10px; }
-.open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.open-row b { font-family: var(--font-head); color: var(--gold); letter-spacing: 0.04em; margin-right: auto; }
-.open-row .pick button { padding: 6px 10px; }
-.lobby-foot .by-code { margin-left: auto; }
-
 /* ---------- the table before the adventure: one screen ---------- */
 .setup { width: min(1040px, 100%); max-height: 100%; padding: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden; }
 .setup.with-side { width: min(1280px, 100%); }
@@ -151,7 +144,6 @@
 .lib-title:hover, .lib-title:focus { border-color: rgba(201, 168, 106, 0.5); }
 @media (max-width: 700px) { .lib-download { margin-left: 0; } .lib-row { flex-wrap: wrap; } }
 .by-code input, .table-join input { width: 170px; }
-
 
 /* ---------- reputation, rumours, trophies ---------- */
 .tier-pip { flex: none; width: 12px; height: 12px; margin: 0 6px 0 5px; border-radius: 50%; border: 1.5px solid #7a6a4c; background: #b8a77c; }

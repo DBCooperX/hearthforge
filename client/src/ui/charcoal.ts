@@ -1,6 +1,7 @@
 // The charcoal reveal: a story picture is "drawn" on aged paper in three passes of brush strokes (dark outlines, then
 // shading, then the lightest tones). It all happens in the browser on a canvas; the picture file is the same one the
 // server already serves, so it costs nothing and needs no extra asset.
+import { mulberry32 } from '../../../shared/start';
 
 export interface Stroke { pts: [number, number][]; width: number; start: number; dur: number; layer: number }
 export type Rng = () => number;
@@ -8,11 +9,11 @@ export type Rng = () => number;
 /** Total time of the animation in milliseconds. */
 export const REVEAL_MS = 6600;
 /** Share of the picture (darkest first) that each tone layer ends at. The last layer is everything. */
-export const BAND_SHARES = [0.08, 0.22, 0.42, 0.68];
+const BAND_SHARES = [0.08, 0.22, 0.42, 0.68];
 /** When each layer is drawn, in milliseconds: the dark marks first, the light tones last. They overlap a little. */
 export const PASSES: [number, number][] = [[1500, 2700], [2300, 3500], [3100, 4300], [3900, 5100], [4700, 5900]];
 /** The outlines that trace the picture's real edges, drawn before the tones. */
-export const OUTLINE_PASS: [number, number] = [0, 2300];
+const OUTLINE_PASS: [number, number] = [0, 2300];
 /** Hatching direction (radians) of each tone layer, alternating so the shading cross-hatches. */
 const HATCH = [-0.7, 0.55, -0.35, 0.9];
 
@@ -59,7 +60,7 @@ export function blur(src: Float32Array, w: number, h: number, r: number): Float3
   return a;
 }
 
-export interface Gradient { gx: Float32Array; gy: Float32Array; mag: Float32Array }
+interface Gradient { gx: Float32Array; gy: Float32Array; mag: Float32Array }
 /** Sobel gradient of the (blurred) darkness: it points across an edge, so the edge itself runs at right angles to it. */
 export function gradient(d: Float32Array, w: number, h: number): Gradient {
   const gx = new Float32Array(d.length), gy = new Float32Array(d.length), mag = new Float32Array(d.length);
@@ -125,7 +126,7 @@ export function traceEdges(gr: Gradient, w: number, h: number, rng: Rng, maxStro
 }
 
 /** The value below which `p` (0..1) of the numbers lie, from a histogram, so it is fast on a million pixels. */
-export function percentile(v: Float32Array, p: number): number {
+function percentile(v: Float32Array, p: number): number {
   let max = 0;
   for (const x of v) if (x > max) max = x;
   if (max <= 0) return 0;
@@ -192,10 +193,7 @@ export function pointAt(pts: [number, number][], t: number): [number, number] {
 }
 
 /** A small seeded random source, so the tests can repeat a drawing. */
-export function seeded(seed: number): Rng {
-  let s = seed >>> 0;
-  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+export const seeded: (seed: number) => Rng = mulberry32;
 
 function canvas(w: number, h: number): HTMLCanvasElement { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 

@@ -134,7 +134,7 @@ export const SEED_NPCS: SeedNpc[] = [
   },
 ];
 
-export interface SeedQuest {
+interface SeedQuest {
   id: string;
   title: string;
   summary: string;

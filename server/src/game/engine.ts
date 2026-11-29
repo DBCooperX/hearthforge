@@ -161,7 +161,7 @@ export interface Monster {
 }
 
 /** One condition on a monster and how it ends. */
-export interface MonsterEffect {
+interface MonsterEffect {
   condition: string;
   /** Its own turns it still lasts. */
   turns?: number;
@@ -188,14 +188,14 @@ const MONSTER_EXPOSED = ['stunned', 'incapacitated', 'turned', 'paralyzed', 'asl
 const MONSTER_HAMPERED = ['frightened', 'poisoned', 'rattled', 'restrained', 'blinded', 'cursed', 'weakened'];
 
 /** The fight in progress: where it came from and what winning it is worth. */
-export interface EncounterState {
+interface EncounterState {
   source: 'wild' | 'dungeon' | 'story';
   locationId: string | null;
   boss: boolean;
 }
 
 /** A merchant's shop as the server keeps it. */
-export interface ShopState {
+interface ShopState {
   id: string;
   name: string;
   kind: ShopKind;

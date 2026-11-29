@@ -21,7 +21,7 @@
 //   only:humanoid       creature types it works on   story       the Dungeon Master tells what it does
 //   act  bonus  conc  noconc  self  ally  party      corrections to what the SRD data says
 
-export type SpellRow = [id: string, icon: string, de: string, spec: string, en?: string, deText?: string];
+type SpellRow = [id: string, icon: string, de: string, spec: string, en?: string, deText?: string];
 
 export const SPELL_ROWS: SpellRow[] = [
   // ------------------------------------------------------------------ cantrips

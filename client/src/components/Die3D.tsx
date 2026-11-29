@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DICE_MS, FACES, INRADIUS, SPAN, axisAngle, css3d, easeOut, lit, mul, restingTurn, spinBetween, type M3, type V3 } from '../dice/geometry';
 import type { DiceSkin } from '../dice/skins';
 
-export const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+import { reducedMotion } from '../ui/motion';
 
 interface Props {
   /** The number it settles on. While null the die spins in the air (waiting for the server). */
