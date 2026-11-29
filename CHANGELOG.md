@@ -7,6 +7,11 @@
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
 - Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
 
+### Playtest fixes after the second live run
+- Steps that talk to people (timing, reputation, merchant, companion) first walk the party back to the starting town, so there is somebody to ask; the companion step only asks after people who are in the scene.
+- Walking by typing: when the Dungeon Master sends the players to the map for a long way, the script clicks the map like a player and checks the arrival and the clock.
+- A music mood counts as using the sound tool; a cantrip is no longer expected to cost mana; the dragon warning check knows more German wording; the monster-search prompt asks for rules lookups.
+
 ### More live playtest steps
 - The Innkeeper playtest has six new steps for what depends on the AI: story timing (two people asked a day apart, and a held-back reveal), reputation and rumours, a merchant (opens and buys), monster search with a too-hard dragon challenge, spells and class counters (mana and features come back after a long rest), and a companion plus the same question asked twice. Each can be switched off; the estimate and the spending limit cover them.
 
