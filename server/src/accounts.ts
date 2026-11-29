@@ -20,7 +20,8 @@ export const SESSION_MS = 24 * 3600 * 1000;
 const MAX_SESSIONS = 10;
 const INVITE_MS = 7 * 24 * 3600 * 1000;
 const TRIES = 5;
-const TRIES_ALL = 40;
+/** Wrong passwords for one account from all addresses together, per window. Others can still sign in meanwhile. */
+const TRIES_ACCOUNT = 20;
 const WINDOW_MS = 5 * 60 * 1000;
 export const FIRST_USERNAME = 'innkeeper';
 
@@ -183,9 +184,9 @@ export class Accounts {
     return list;
   }
 
-  private failed(ip: string) {
+  private failed(ip: string, account?: string) {
     this.recent(ip).push(this.now());
-    this.recent('*').push(this.now());
+    if (account) this.recent(`account:${account}`).push(this.now());
   }
 
   private byName(username: string): Account | undefined {
@@ -230,10 +231,11 @@ export class Accounts {
   // ------------------------------------------------------------------ signing in
 
   login(username: string, password: string, remember: boolean, ip: string): { session: string; account: AccountView } {
-    if (this.recent(ip).length >= TRIES || this.recent('*').length >= TRIES_ALL) throw new AccountsError('too_many');
     const a = typeof username === 'string' ? this.byName(username) : undefined;
+    // Guessing slows down per address, and per account across all addresses; a flood of wrong tries never locks out everybody.
+    if (this.recent(ip).length >= TRIES || (a && this.recent(`account:${a.id}`).length >= TRIES_ACCOUNT)) throw new AccountsError('too_many');
     const ok = typeof password === 'string' && password.length > 0 && password.length <= 200 && !!a && verify(password, a.password);
-    if (!ok || !a) { this.failed(ip); throw new AccountsError('wrong_login'); }
+    if (!ok || !a) { this.failed(ip, a?.id); throw new AccountsError('wrong_login'); }
     this.fails.delete(ip);
     return { session: this.open(a, !!remember), account: this.view(a) };
   }
@@ -304,7 +306,7 @@ export class Accounts {
 
   /** Make an account from an invite link. The link works once. */
   redeem(code: unknown, username: unknown, password: unknown, remember: boolean, ip: string): { session: string; account: AccountView } {
-    if (this.recent(ip).length >= TRIES || this.recent('*').length >= TRIES_ALL) throw new AccountsError('too_many');
+    if (this.recent(ip).length >= TRIES) throw new AccountsError('too_many');
     const inv = this.s.invites.find((i) => i.code === code && i.expiresAt > this.now());
     if (!inv) { this.failed(ip); throw new AccountsError('bad_invite'); }
     const name = this.checkName(username);

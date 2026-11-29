@@ -3,14 +3,14 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { randomBytes } from 'node:crypto';
 import { isLang } from '../../shared/i18n';
 import { onlineList } from './online';
 import { JOIN_ERRORS, MAX_SEATS, type Character, type ClientMessage, type ServerMessage } from '../../shared/types';
 import { NEW_TABLE_START, newSeed } from '../../shared/start';
 import { DEFAULT_STYLE, cleanStyle } from '../../shared/style';
-import { TooBig, readBody as readRaw } from './http';
+import { TooBig, clientIp, decodedPath, readBody as readRaw } from './http';
 import { LibraryError, SoundLibrary } from './library';
 import { IconError, IconLibrary } from './iconLibrary';
 import type { ArtManifest } from '../../shared/art';
@@ -65,6 +65,8 @@ logs.capture();
 // What the owner set in the Innkeeper lies over the environment the container was started with.
 const config = new Config(DATA_DIR, process.env);
 const env = config.env;
+// The time zone the owner chose: a new day (for daily budgets, credits and costs) starts at its midnight.
+if (env.TZ?.trim()) process.env.TZ = env.TZ.trim();
 // The accounts first: on the first start with accounts they take over the owner password in innkeeper.json.
 const accounts = new Accounts(DATA_DIR, env);
 const auth = new Auth(DATA_DIR);
@@ -77,8 +79,7 @@ const TRUST_PROXY = (env.HEARTHFORGE_TRUST_PROXY ?? 'off').toLowerCase() === 'on
 
 /** The address a request comes from. Behind a reverse proxy the owner trusts, the one it reports. */
 function ipOf(req: IncomingMessage): string {
-  const forwarded = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
-  return (forwarded || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return clientIp(req.socket.remoteAddress, TRUST_PROXY ? req.headers['x-forwarded-for'] : undefined);
 }
 const here = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR =
@@ -154,6 +155,8 @@ const tableList = (ws?: WebSocket): ServerMessage => {
     }),
     { id: viewer?.accountId, innkeeper: role === 'innkeeper' },
   );
+  // Someone who is not signed in sees no tables: their names and the players' account names stay private.
+  if (!viewer?.accountId || !accounts.get(viewer.accountId)) return { t: 'tables', tables: [], online: [] };
   return { t: 'tables', tables: [...rooms.values()].map((r) => r.summary()), online };
 };
 /** Tell everyone in the lobby that the list of tables changed, at most a few times a second. */
@@ -565,8 +568,11 @@ async function campaignApi(req: IncomingMessage, res: ServerResponse, url: URL) 
     if (!viewer) { req.resume(); return json(401, { error: 'signed_out' }); }
     if (req.method === 'GET' && url.pathname === '/api/campaigns') return json(200, shelf());
     if (req.method !== 'POST') return json(405, { error: 'bad_request' });
+    // Reading a book is paid from the credit of whoever brings it, so it needs some left.
+    const broke = () => { const a = creditAccount(viewer.id); return !!a && !credits.mayPlay(a); };
     if (url.pathname === '/api/campaigns/upload') {
       if (!claude) { req.resume(); return json(400, { error: 'no_dm' }); }
+      if (broke()) { req.resume(); return json(402, { error: 'out_of_credit' }); }
       const body = await readBody(req, CAMPAIGN_MAX_BYTES);
       campaigns.add(String(url.searchParams.get('name') ?? 'campaign.pdf').slice(0, 160), new Uint8Array(body), viewer.id);
       return json(200, shelf());
@@ -574,6 +580,7 @@ async function campaignApi(req: IncomingMessage, res: ServerResponse, url: URL) 
     if (url.pathname === '/api/campaigns/action') {
       const m = JSON.parse((await readBody(req, 4 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
       const id = String(m.id ?? '');
+      if ((m.do === 'fetch' || m.do === 'retry') && broke()) return json(402, { error: 'out_of_credit' });
       if (m.do === 'fetch') {
         if (!claude) return json(400, { error: 'no_dm' });
         if (!CAMPAIGN_SOURCES.some((x) => x.id === m.source)) throw new CampaignError('bad_request');
@@ -838,7 +845,48 @@ async function picturesApi(req: IncomingMessage, res: ServerResponse, url: URL) 
   }
 }
 
+/**
+ * Browser safety nets for the game's own pages: only this server's scripts run (no injected inline script),
+ * no other site may frame the game, and nothing is sniffed into another type. Pixi compiles its shaders with
+ * eval, hence 'unsafe-eval'; React and the game set inline styles, hence 'unsafe-inline' for styles only.
+ */
+const PAGE_HEADERS = {
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' ws: wss: data: blob:",
+    "worker-src 'self' blob:",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '),
+  'x-frame-options': 'DENY',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+};
+
+/** Answer one request that went wrong in a way nobody planned for, without taking the server down. */
+function failed(res: ServerResponse, err: unknown) {
+  console.error('[http] A request failed:', err);
+  if (res.headersSent) { res.destroy(); return; }
+  res.writeHead(500, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+  res.end('Something went wrong.');
+}
+
 const server = createServer((req, res) => {
+  try {
+    handleRequest(req, res);
+  } catch (err) {
+    failed(res, err);
+  }
+});
+
+function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -923,7 +971,13 @@ const server = createServer((req, res) => {
     return;
   }
   // Static client with SPA fallback.
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  const decoded = decodedPath(url.pathname);
+  if (decoded === null) {
+    res.writeHead(400, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end('Bad address');
+    return;
+  }
+  const rel = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
   let file = join(CLIENT_DIR, rel);
   // A script or style from an older build must fail loudly, not come back as the page (which breaks lazy chunks).
   if (rel.replace(/\\/g, '/').startsWith('/assets/') && (!existsSync(file) || statSync(file).isDirectory())) {
@@ -941,9 +995,10 @@ const server = createServer((req, res) => {
   res.writeHead(200, {
     'content-type': MIME[extname(file)] ?? 'application/octet-stream',
     'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    ...PAGE_HEADERS,
   });
   createReadStream(file).pipe(res);
-});
+}
 
 /** The client build this server serves, read from the built index.html so a swapped-in build is noticed. */
 function clientBuild(): string {
@@ -963,6 +1018,10 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   send({ t: 'hello', build: clientBuild() });
   conns.set(ws, { id: ++connSeq, ip, since: Date.now(), agent: String(req.headers['user-agent'] ?? '').slice(0, 200) });
   ws.on('message', (data) => {
+    // One odd message must never take the server, and every table on it, down.
+    try { onMessage(data); } catch (err) { console.error('[ws] A message failed:', err); }
+  });
+  const onMessage = (data: RawData) => {
     let msg: ClientMessage;
     try {
       msg = JSON.parse(data.toString());
@@ -974,7 +1033,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       // Who is in the lobby shows in the Innkeeper's list of connections.
       const who = accounts.account(msg.session);
       const conn = conns.get(ws);
-      if (who && conn) { conn.account = who.username; conn.accountId = who.id; }
+      if (conn) { conn.account = who?.username; conn.accountId = who?.id; }
       if (who) tellCredits([who.id], true);
       seated.get(ws)?.leave(ws);
       seated.delete(ws);
@@ -1031,7 +1090,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       return;
     }
     seated.get(ws)?.handle(ws, msg);
-  });
+  };
   const gone = () => {
     conns.delete(ws);
     lobby.delete(ws);

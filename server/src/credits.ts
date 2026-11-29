@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { CURRENCY_CODE, DEFAULT_CREDIT_CONFIG, type CreditConfig, type CreditReport, type CreditRow, type CreditView, type TopUp, type UsageView } from '../../shared/credits';
 import { readJson, writePrivate } from './admin/config';
 import { VOICE_QUALITY_FACTOR, type VoiceQuality } from '../../shared/voice';
+import { dayOf } from './day';
 
 const KEEP_DAYS = 90;
 const MAX_TOPUPS = 200;
@@ -39,7 +40,6 @@ export class CreditsError extends Error {
   constructor(readonly code: 'bad_value' | 'not_found') { super(code); }
 }
 
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 const num = (v: unknown, min: number, max: number) => {
   const n = Number(v);

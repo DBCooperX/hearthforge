@@ -25,6 +25,7 @@ services:
       HEARTHFORGE_ADMIN_PASSWORD: ${HEARTHFORGE_ADMIN_PASSWORD:-}
       HEARTHFORGE_AUTO_UPDATE: ${HEARTHFORGE_AUTO_UPDATE:-off}
       HEARTHFORGE_TRUST_PROXY: ${HEARTHFORGE_TRUST_PROXY:-off}
+      TZ: ${TZ:-}
       # The narrator (reads the story aloud). Piper is in the image; these keys are only for hosted voices.
       HEARTHFORGE_NARRATOR: ${HEARTHFORGE_NARRATOR:-on}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

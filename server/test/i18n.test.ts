@@ -62,6 +62,18 @@ describe('translations', () => {
 
   it('writes Swiss Standard German, without ß', () => {
     for (const de of [...Object.values(DE), ...Object.values(DE_SRD)]) expect(de).not.toContain('ß');
+    // German written next to the English in the code itself (premades, rules, styles) too. A ß is only
+    // allowed inside a regular expression that reads it, or where the AI is told not to write it.
+    const found: string[] = [];
+    for (const dir of ['shared', 'server/src', 'client/src']) {
+      for (const f of files(dir)) {
+        readFileSync(join(root, f), 'utf8').split('\n').forEach((line, i) => {
+          const rest = line.replace(/\/(?:[^/\\\n]|\\.)+\/[gimsuy]*/g, '').replace(/instead of "?ß"?/g, '');
+          if (rest.includes('ß')) found.push(`${f}:${i + 1}`);
+        });
+      }
+    }
+    expect(found).toEqual([]);
   });
 
   it('keeps every placeholder in the German text', () => {

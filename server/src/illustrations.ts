@@ -2,7 +2,7 @@
 // Pictures live in the data folder (pictures/<id>.<ext>) with an index beside them, and are served to the browsers
 // of the table by an id nobody can guess. See shared/illustrations.ts.
 import { randomBytes } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import { imageSize } from './iconLibrary';
@@ -16,6 +16,7 @@ import { PAINTERS, PictureFailure, type PaintRequest } from './pictureServices';
 import { monsterFigurePrompt, npcPortraitKey, npcPortraitPrompt, picturePrompt, portraitKey, portraitPrompt, type PictureAsk } from './game/pictures';
 import { baseLook } from '../../shared/monsterLook';
 import type { Character, Npc } from '../../shared/types';
+import { dayOf } from './day';
 
 export class PictureError extends Error {
   constructor(readonly code: 'bad_request' | 'no_key' | 'refused' | 'failed' | 'busy' | 'not_found') { super(code); }
@@ -25,7 +26,6 @@ interface Stored extends Omit<PictureInfo, 'url'> { file: string; mime: string; 
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 const MAX_INDEX = 5000;
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 const ID = /^[a-f0-9]{18}$/;
 
@@ -503,7 +503,8 @@ export class Illustrator {
   }
 
   private save() {
-    try { writeFileSync(this.indexFile, JSON.stringify(this.index)); } catch (err) { console.error('[pictures] the index could not be saved:', err); }
+    // Written beside the old index and swapped in, so a crash mid-write never leaves half a list.
+    try { writeFileSync(`${this.indexFile}.tmp`, JSON.stringify(this.index)); renameSync(`${this.indexFile}.tmp`, this.indexFile); } catch (err) { console.error('[pictures] the index could not be saved:', err); }
   }
 }
 

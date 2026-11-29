@@ -16,6 +16,7 @@ import { WEATHER_TAGS, moodOfTags, stingOfTags, type MusicManifest, type MusicTr
 
 const WEATHER_LOOP_TAGS = new Set(Object.values(WEATHER_TAGS).flat().filter((x) => x !== 'wind'));
 import type { SfxEvent, SfxManifest } from '../../shared/sfx';
+import { dayOf } from './day';
 
 export class LibraryError extends Error {
   constructor(readonly code: LibraryErrorCode, readonly detail = '') { super(detail ? `${code}: ${detail}` : code); }
@@ -477,7 +478,7 @@ export class SoundLibrary {
    */
   archive(kind: LibraryKind | null, res: ServerResponse) {
     const pick = this.s.entries.filter((e) => e.file && (!kind || e.kind === kind) && existsSync(join(this.dir, 'files', e.file)));
-    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const day = dayOf(this.now());
     res.writeHead(200, {
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="hearthforge-library-${kind ?? 'all'}-${day}.zip"`,

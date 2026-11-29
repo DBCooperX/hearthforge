@@ -9,6 +9,7 @@ import { useLang, useT } from '../i18n';
 import { SESSION_HEADER, accountSession } from '../account';
 import { Window } from '../ui/Window';
 import { sfx } from '../ui/sound';
+import { OUT_OF_CREDIT } from '../../../shared/credits';
 
 interface Shelf { books: CampaignInfo[]; ai: boolean }
 
@@ -22,6 +23,7 @@ const ERRORS: Record<string, string> = {
   no_dm: 'Campaign books need the AI Dungeon Master: the Innkeeper adds an Anthropic API key first.',
   signed_out: 'Sign in to bring a book.',
   failed: 'Reading the book did not work. Try again in a moment.',
+  out_of_credit: OUT_OF_CREDIT,
 };
 const BOOK = /\.(pdf|txt|md|markdown)$/i;
 

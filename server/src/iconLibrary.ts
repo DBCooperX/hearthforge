@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import type { ArtRef } from '../../shared/art';
 import { ICON_SUBJECTS, ICON_SUBJECT_BY_ID, iconSheetPrompt, type IconLibraryView, type IconSubject, type IconView } from '../../shared/iconLibrary';
+import { dayOf } from './day';
 
 export interface IconPainter {
   /** "gemini gemini-3.1-flash-image", for the Innkeeper. */
@@ -310,7 +311,7 @@ export class IconLibrary {
 
   /** Every sheet and icons.json, as a zip, for the Innkeeper's own copy. */
   archive(res: ServerResponse) {
-    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const day = dayOf(this.now());
     res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="hearthforge-icons-${day}.zip"`, 'cache-control': 'no-store' });
     const zip = new Zip((err, chunk, final) => {
       if (err) { console.warn('[icons] zip failed:', err); res.destroy(err); return; }
