@@ -12,6 +12,23 @@ import { PHASE_LABELS } from './labels';
 
 const Tag = ({ children, kind }: { children: ReactNode; kind?: 'warn' | 'good' }) => <span className={kind ? `inn-tag is-${kind}` : 'inn-tag'}>{children}</span>;
 
+/** Fix a wrong name: the picture, the memory and what they told the party stay with the person. */
+function RenameNpc({ table, npc, onChanged, onError }: { table: string; npc: { id: string; name: string }; onChanged: () => void; onError: (err: unknown) => void }) {
+  const t = useT();
+  const [name, setName] = useState<string | null>(null);
+  if (name === null) return <button type="button" className="link" onClick={() => setName(npc.name)}>{t('Rename')}</button>;
+  const save = async () => {
+    try { await inn('/campaign', { method: 'POST', body: { do: 'rename_npc', table, npc: npc.id, name } }); setName(null); onChanged(); } catch (err) { onError(err); }
+  };
+  return (
+    <span className="camp-voice">
+      <input aria-label={t('New name of {name}', { name: npc.name })} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setName(null); }} />
+      <button type="button" className="link" disabled={!name.trim() || name.trim() === npc.name} onClick={() => void save()}>{t('Save')}</button>
+      <button type="button" className="link" onClick={() => setName(null)}>{t('Cancel')}</button>
+    </span>
+  );
+}
+
 function Block({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return <section className="camp-block"><h3>{title}{count !== undefined && <span className="muted"> · {count}</span>}</h3>{children}</section>;
 }
@@ -123,7 +140,7 @@ export function Campaign({ id, onBack, onError }: { id: string; onBack: () => vo
         <ul className="camp-list">
           {c.mysteries.map((m) => (
             <li key={m.id}>
-              <b>{m.question}</b> {m.solved && <Tag kind="good">{t('Solved')}</Tag>}
+              <b>{m.question}</b> {m.solved && <><Tag kind="good">{t('Solved')}</Tag>{' '}<button type="button" className="link" onClick={() => void inn('/campaign', { method: 'POST', body: { do: 'reopen_clue', table: c.id, mystery: m.id } }).then(() => setTick((x) => x + 1)).catch(onError)}>{t('Reopen')}</button></>}
               {m.clues.length === 0 ? <p className="muted">{t('No clue found yet.')}</p> : (
                 <ul className="camp-notes">{m.clues.map((cl, i) => <li key={i}>{cl.text} <span className="muted small">— {[cl.source, cl.place, day(cl.day)].filter(Boolean).join(', ')}</span></li>)}</ul>
               )}
@@ -160,7 +177,7 @@ export function Campaign({ id, onBack, onError }: { id: string; onBack: () => vo
       <Block title={t('People')} count={met.length}>
         {met.length === 0 && <p className="muted">{t('Nobody met yet.')}</p>}
         <ul className="camp-list tight">
-          {met.map((n) => <li key={n.id}><b>{n.name}</b>, {n.role} <Tag>{t(n.disposition)}</Tag>{n.place && <span className="muted small"> · {n.place}</span>}{people && <VoicePick table={c.id} lang={c.language} npc={n} people={people} onChanged={() => setTick((x) => x + 1)} />}{n.notes.length > 0 && <ul className="camp-notes">{n.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>}</li>)}
+          {met.map((n) => <li key={n.id}><b>{n.name}</b>, {n.role} <Tag>{t(n.disposition)}</Tag>{n.place && <span className="muted small"> · {n.place}</span>}{' '}<RenameNpc table={c.id} npc={n} onChanged={() => setTick((x) => x + 1)} onError={onError} />{people && <VoicePick table={c.id} lang={c.language} npc={n} people={people} onChanged={() => setTick((x) => x + 1)} />}{n.notes.length > 0 && <ul className="camp-notes">{n.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>}</li>)}
         </ul>
         {unmet > 0 && (spoilers
           ? <ul className="camp-list tight muted">{c.npcs.filter((n) => !n.met).map((n) => <li key={n.id}>{n.name}, {n.role} <Tag>{t('not met')}</Tag></li>)}</ul>

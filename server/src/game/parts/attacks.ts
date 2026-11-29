@@ -130,6 +130,8 @@ export class AttacksPart {
     if (dealt > 0 && m.hp > 0) this.liftMonster(m, (e) => !!e.onHurt);
     if (m.hp === 0 && m.alive) {
       m.alive = false; m.conditions = []; m.effects = []; note += ` ${this.t`${m.name} is slain!`}`; this.fallen.push(m.id);
+      const person = this.s.memory.npcs.find((n) => n.name.toLowerCase() === m.name.toLowerCase());
+      if (person) this.setNpcStatus(person, 'dead');
       // The kill goes to the hero whose turn it is: on their turn the blow is nearly always theirs.
       const turn = this.s.combat?.order[this.s.combat.turnIndex];
       if (turn && this.s.characters.some((c) => c.id === turn.id)) this.tally?.(turn.id, 'kills');

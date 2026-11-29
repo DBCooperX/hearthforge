@@ -31,7 +31,7 @@ export class WorldPart {
 
   presentNpcs(this: Game): NpcState[] {
     const id = this.s.world?.placeId;
-    return id ? this.s.memory.npcs.filter((n) => n.locationId === id) : [];
+    return id ? this.s.memory.npcs.filter((n) => n.locationId === id && !n.status) : [];
   }
 
   isSafe(this: Game) { const p = this.place(); return !!p && SAFE_KINDS.includes(p.kind); }

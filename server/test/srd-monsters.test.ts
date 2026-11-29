@@ -159,7 +159,7 @@ describe('the SRD 5.2.1 catalogue', () => {
     expect(catalogueIndex()).toContain('CR 17: adult_gold_dragon, adult_red_dragon');
     expect(DM_SYSTEM_PROMPT).toContain('tarrasque');
     // The index is a list of ids, not of stat blocks.
-    expect(DM_SYSTEM_PROMPT.length).toBeLessThan(40000);
+    expect(DM_SYSTEM_PROMPT.length).toBeLessThan(41000);
   });
 });
 

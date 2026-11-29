@@ -106,7 +106,7 @@ const STORY_TOOLS: Tool[] = [
     skill: str('Skill name in lower case, for example "perception" or "persuasion", or an empty string for a raw ability check.'),
     dc: int('Difficulty class. 10 easy, 13 moderate, 16 hard, 19 very hard.'),
   }),
-  tool('remember_npc', 'Save or update a named character in your memory. Call it when you introduce someone or the party learns something lasting about them. Matching is by name. To give a name to someone you saved without one, set formerly instead of saving a second person.', {
+  tool('remember_npc', 'Save or update a named character in your memory when you introduce someone or the party learns something lasting. Matching is by name. To name someone saved without one, set formerly.', {
     name: str("The character's full name."),
     role: str('Who they are in a few words, for example "blacksmith\'s apprentice". Empty string to leave unchanged.'),
     description: str('One or two sentences on their manner (how they talk, a quirk, a want or flaw) and situation. Keep to it every time you play them. Empty string to leave unchanged.'),
@@ -114,7 +114,8 @@ const STORY_TOOLS: Tool[] = [
     disposition: { type: 'string', enum: [...DISPOSITIONS], description: 'How they currently feel about the party.' },
     location_id: str('Id of the location where they are. Empty string for the place the party is in now.'),
     note: str('A new fact worth remembering about them, or an empty string.'),
-    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure"): the name they were saved under, so this is the same person and keeps their picture and memory. Empty string otherwise.'),
+    status: str('"dead" or "gone"; "alive" only with a reason in note. Else empty.'),
+    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure") because they gave it as their own: the name they were saved under. Never for a name mentioned about another person. Else empty.'),
   }),
   tool('create_location', 'Add a new place to the world so the party can find it again. It is marked on their map. Use direction "here" for a place inside or beside where the party is now (a shop in town, a cave mouth in this hex).', {
     name: str('Name of the place.'),
@@ -243,7 +244,7 @@ const STORY_TOOLS: Tool[] = [
     question: str('The open question this clue belongs to, as the heroes would ask it, in the table language, for example "Who wants the guild silver back?". Reuse the exact wording of a question listed under "Open questions" to add to it.'),
     clue: str('What the heroes now know, as one plain sentence of fact in the table language, for example "Griet says the guild shipped crates down the river past the mill when the mine flooded." Empty string when you only mark the question solved.'),
     source: str('Who or what it came from, for example "Griet Möllner" or "the wet coin".'),
-    solved: str('"yes" once the heroes know the answer, otherwise "no".'),
+    solved: str('"yes" only once the whole question is answered, never in the reply that opens it; otherwise "no".'),
   }),
   tool('delve', 'The party pushes into the next uncleared section of the dungeon it is standing in. The server sets up that fight.', {}),
   tool('move_to_place', "Move the party to another known place in its current hex, such as into a tavern in the town it is in.", {
@@ -461,7 +462,7 @@ export class ClaudeDM implements DungeonMaster {
             if (!ABILITY_KEYS.includes(i.ability)) throw new Error('Unknown ability');
             return game.requestCheck(String(i.character_id), i.ability as AbilityKey, String(i.skill ?? ''), Math.max(1, Math.min(30, Math.round(i.dc))));
           case 'remember_npc':
-            return game.rememberNpc({ name: String(i.name), role: i.role, description: i.description, appearance: i.appearance, disposition: i.disposition as Disposition, locationId: i.location_id, note: i.note, formerly: i.formerly });
+            return game.rememberNpc({ name: String(i.name), role: i.role, description: i.description, appearance: i.appearance, disposition: i.disposition as Disposition, locationId: i.location_id, note: i.note, formerly: i.formerly, status: i.status });
           case 'create_location':
             return game.createLocation({ name: String(i.name), kind: i.kind as LocationKind, description: String(i.description ?? ''), appearance: i.appearance, direction: i.direction as Compass | 'here', distance: Number(i.distance) });
           case 'update_quest':

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Names for somebody else
+- A name somebody only mentions (who they steal for, who sent them) no longer renames whoever is speaking. The server stopped guessing a rename when the Dungeon Master forgets to say so, and tells it to check instead; the prompt asks for unambiguous wording.
+- A journal question is not closed in the reply that opens it, and a name alone does not close it.
+- Innkeeper → Tables → Story: **Rename** a person (picture, memory and what they told the party stay) and **Reopen** a closed question, to repair a table that already went wrong.
+- New playtest step "A name for somebody else".
+
+### The dead stay dead
+- People of the story now have a status: dead or gone. They are taken out of the scene header and the "who is here" list, the Dungeon Master is told so every turn, and a scene cannot bring them back. Coming back needs `remember_npc` with status alive and a reason in note. The after-reply check marks a person who died or left in the text, and a person killed in a fight is marked dead.
+- New playtest step "The dead stay dead".
+
 ### Painted battle board
 - **Painted ground per kind of place.** The picture service paints, once for the whole server, a sheet of ground textures for each of the 13 kinds of place (open ground, rough ground, path or floor, water, wall tops, as that place needs) and a sheet of scenery (trees, boulders, crates, tables). About 25 pictures in all. A place without them keeps the board painted in the browser.
 - **Scenery stands up.** In the 2.5D view, painted trees, rocks and furniture stand on their squares like the miniatures. They turn see-through when they would hide a figure, or the square you point at, behind them, and the row along the near edge stays faint. In the flat view they stand on their square.
