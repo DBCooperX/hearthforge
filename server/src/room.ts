@@ -615,6 +615,7 @@ export class Room {
       }
       case 'roll_abilities': return void g.rollAbilities(playerId);
       case 'choose': return g.choose(playerId, String(msg.characterId), String(msg.choiceId), msg.pick);
+      case 'level_seen': return void g.levelSeen(playerId, String(msg.characterId), Number(msg.level));
       case 'remove_character': return g.removeCharacter(playerId, String(msg.characterId));
       case 'start': return g.start(playerId);
       case 'move': return g.move(playerId, String(msg.characterId), Math.round(Number(msg.x)), Math.round(Number(msg.y)));

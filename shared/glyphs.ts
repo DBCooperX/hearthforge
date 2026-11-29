@@ -258,7 +258,7 @@ const SHOP: Table = {
 /** The rest of the interface: rests, gold, level up, inspiration and the marks of a fight. */
 const UI: Table = {
   short_rest: 'campfire', long_rest: 'moon', gold: 'two-coins', level_up: 'upgrade', inspiration: 'sparkles', flag: 'flying-flag', lock: 'padlock', crown: 'crown', bolt: 'lightning-helix', star: 'star-medal', haggle: 'conversation', hero: 'shield', npc: 'human-face', monster: 'orc-head', sparks: 'sparkles', party: 'three-friends', rules: 'gears', story: 'open-book', quill: 'quill-ink',
-  ambush: 'plain-dagger', dice: 'dice-six-faces-six', edit: 'quill-ink', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
+  hp: 'heart', ambush: 'plain-dagger', dice: 'dice-six-faces-six', edit: 'quill-ink', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
 };
 
 /** Trophies of the journal. */

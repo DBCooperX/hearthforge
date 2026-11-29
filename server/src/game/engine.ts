@@ -2018,6 +2018,7 @@ export class Game {
 
   private levelUp(c: Character) {
     const cls = CLASSES[c.classId];
+    const maxBefore = c.maxHp;
     c.level++;
     const gains: string[] = [];
     let hp = Math.max(1, cls.hitDie / 2 + 1 + abilityMod(c.abilities.con) + (SPECIES[c.speciesId]?.hpPerLevel ?? 0));
@@ -2036,8 +2037,9 @@ export class Game {
       c.subclass = cls.subclass.name;
       gains.push(this.t`Subclass: ${this.n(cls.subclass.name)}. ${loc(cls.subclass.text, this.lang)}`);
     }
+    const learned: string[] = [];
     for (const id of gain?.abilities ?? []) {
-      if (!c.abilityIds.includes(id)) c.abilityIds.unshift(id);
+      if (!c.abilityIds.includes(id)) { c.abilityIds.unshift(id); learned.push(id); }
       gains.push(this.t`New ability: ${this.n(ABILITIES[id].name)}. ${this.n(ABILITIES[id].description)}`);
     }
     for (const f of gain?.features ?? []) gains.push(this.feature(f));
@@ -2064,6 +2066,7 @@ export class Game {
       const waiting = c.pending.filter((p) => p.kind === 'spell' && p.pool === kind).length;
       if (options.length === 1 && !waiting) {
         c.abilityIds.unshift(options[0]);
+        learned.push(options[0]);
         gains.push(this.t`New ability: ${this.n(ABILITIES[options[0]].name)}. ${this.n(ABILITIES[options[0]].description)}`);
       } else if (options.length > Math.max(1, waiting)) {
         c.pending.push({ id: this.uid('ch'), kind: 'spell', level: c.level, pool: kind });
@@ -2072,8 +2075,20 @@ export class Game {
     }
     this.refresh(c);
     gains.push(...this.reconcile(c));
+    // The level-up guide walks the player through this level; Primal Champion's extra hit points count too.
+    (c.levelNews ??= []).push({ level: c.level, hp: c.maxHp - maxBefore, learned });
     const info: LevelUpInfo = { characterId: c.id, name: c.name, className: c.className, level: c.level, gains };
     this.log('levelup', this.t`${c.name} reaches level ${c.level}!`, { levelUp: info });
+  }
+
+  /** The player has read the level-up guide up to this level: its news is done with. */
+  levelSeen(playerId: string, characterId: string, level: number) {
+    const c = this.char(characterId);
+    if (c.ownerId !== playerId) throw new GameError(this.t`That hero belongs to another player`);
+    if (!c.levelNews?.length) return;
+    const upTo = Number.isFinite(level) ? level : c.level;
+    c.levelNews = c.levelNews.filter((n) => n.level > upTo);
+    if (!c.levelNews.length) delete c.levelNews;
   }
 
   /** Resolve a level-up choice: a feat with its sub-choices, or a new spell. */
