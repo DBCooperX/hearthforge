@@ -78,7 +78,7 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
           <header className="trade-head">
             <span className="trade-sign"><ShopGlyph kind={shop.kind} /></span>
             <div className="trade-who">
-              <h2>{shop.name}</h2>
+              <h2>{t(shop.name)}</h2>
               <small><span className={`disp ${shop.disposition}`} title={t(shop.disposition)} /> {keeper} · {t(SHOP_BLURBS[shop.kind])}</small>
             </div>
             <Hint title={t("The merchant's purse")} text={t('What the merchant can pay today for the things you sell. It fills up again with the next delivery, in {n} days.', { n: shop.restockIn })}>

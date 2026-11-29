@@ -16,7 +16,7 @@ img { -webkit-user-drag: none; }
 
 /* Keyboard focus glows like hot metal, never the browser's blue ring. */
 :focus-visible { outline: 2px solid rgba(240, 200, 119, 0.85); outline-offset: 2px; }
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: #f0c877 !important; box-shadow: 0 0 0 1px #f0c877, 0 0 10px rgba(238, 143, 60, 0.35); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--gold-hi) !important; box-shadow: 0 0 0 1px var(--gold-hi), 0 0 10px rgba(238, 143, 60, 0.35); }
 
 /* Scrollbars: thin iron rails. */
 * { scrollbar-width: thin; scrollbar-color: #6b5a44 transparent; }
@@ -36,7 +36,7 @@ input[type='checkbox'] {
   border: 1px solid #8e6524; border-radius: 4px; background: linear-gradient(#211c17, #14110e); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 input[type='checkbox']::after { content: ''; width: 9px; height: 5px; border: 2px solid #1a1208; border-top: none; border-right: none; transform: rotate(-45deg) translate(1px, -1px); opacity: 0; }
-input[type='checkbox']:checked { background: linear-gradient(#f0c877, #b8862f); border-color: #f0c877; }
+input[type='checkbox']:checked { background: linear-gradient(var(--gold-hi), #b8862f); border-color: var(--gold-hi); }
 input[type='checkbox']:checked::after { opacity: 1; }
 input[type='range'] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #8d6420, #e6b765); }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff3da, #e6b765 45%, #8d6420); border: 1px solid #2a2019; box-shadow: 0 0 6px rgba(238, 143, 60, 0.5); }
@@ -58,10 +58,10 @@ input[type='range']::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .story:not(.compact) .composer::before { left: -3px; }
 .story:not(.compact) .composer::after { right: -3px; }
 .composer .quill { display: none; }
-.story:not(.compact) .composer .quill { display: block; flex: none; font-size: 20px; color: #7a4f1c; transform: rotate(-12deg); }
+.story:not(.compact) .composer .quill { display: block; flex: none; font-size: var(--fs-xl); color: #7a4f1c; transform: rotate(-12deg); }
 .story:not(.compact) .composer input {
   flex: 1; min-width: 0; background: transparent; border: none; border-bottom: 1px dashed rgba(90, 60, 25, 0.35); border-radius: 0; padding: 8px 4px;
-  color: #2b1d0e; font-family: var(--font-story); font-size: 17px; caret-color: #7a2a12; box-shadow: none;
+  color: #2b1d0e; font-family: var(--font-story); font-size: var(--fs-lg); caret-color: #7a2a12; box-shadow: none;
 }
 .story:not(.compact) .composer input::placeholder { color: rgba(70, 45, 20, 0.55); }
 .story:not(.compact) .composer input:focus-visible { box-shadow: none; border-color: transparent !important; border-bottom: 1px solid #7a4f1c !important; }
@@ -75,13 +75,13 @@ input[type='range']::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 /* Suggested actions: carved tablets with their number key. */
 .chip-action { display: inline-flex; align-items: center; gap: 8px; border-radius: 4px; }
-.chip-action .kbd { font-size: 11px; min-width: 18px; padding: 0 4px; }
+.chip-action .kbd { font-size: var(--fs-micro); min-width: 18px; padding: 0 4px; }
 
 /* A suggested choice that would test a skill: its icon, name and the hero's bonus (never a DC). */
 .chip-action.tagged { border-left-color: #8fb3d9; }
 .chip-skill {
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 4px; border-radius: 10px;
-  font-family: var(--font-ui, inherit); font-size: 12.5px; color: #cfe0f2; background: rgba(60, 90, 130, 0.35); box-shadow: inset 0 0 0 1px rgba(143, 179, 217, 0.45);
+  font-family: var(--font-ui, inherit); font-size: var(--fs-xs); color: #cfe0f2; background: rgba(60, 90, 130, 0.35); box-shadow: inset 0 0 0 1px rgba(143, 179, 217, 0.45);
 }
 .chip-skill .item-art.glyph, .chip-skill svg, .chip-skill img { width: 16px; height: 16px; }
 .chip-skill b { color: #fff; font-weight: 700; }

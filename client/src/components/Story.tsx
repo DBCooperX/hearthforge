@@ -349,7 +349,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
       return (
         <article className={`scene mood-${entry.scene?.mood ?? 'plain'} ${animate ? 'enter' : ''}`}>
           {entry.scene && (
-            <header><span className="mood-dot" />{entry.scene.title}<small>{t(entry.scene.mood)}</small></header>
+            <header><span className="mood-dot" />{entry.scene.title}</header>
           )}
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene?.where && <SceneStage scene={entry.scene} />}

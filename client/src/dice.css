@@ -16,7 +16,7 @@
 .die3d-face.underline span { text-decoration: underline; text-underline-offset: 0.12em; }
 .die3d-value { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%) scale(0.6); min-width: 2ch; padding: 0 10px; border-radius: 10px; text-align: center; font: 800 26px/1.25 var(--font-head, serif); color: #f3e6c4; background: rgba(14, 10, 6, 0.85); border: 1px solid var(--line, #5a4a30); opacity: 0; transition: opacity 0.15s, transform 0.2s; pointer-events: none; }
 .die3d-value.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
-.die3d.dim .die3d-value { font-size: 18px; }
+.die3d.dim .die3d-value { font-size: var(--fs-lg); }
 .cr-die3d { margin: -6px -10px; }
 .cr-die3d.nat20, .dice-tray.nat20 .die3d:not(.dim) { filter: drop-shadow(0 0 14px rgba(255, 213, 79, 0.95)); }
 .cr-die3d.nat1, .dice-tray.nat1 .die3d:not(.dim) { filter: drop-shadow(0 0 12px rgba(214, 62, 44, 0.9)); }
