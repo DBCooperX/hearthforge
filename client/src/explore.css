@@ -9,7 +9,7 @@
 
 @media (min-width: 1001px) {
   .game.explore { position: relative; grid-template-columns: 104px minmax(0, 1fr) 272px; }
-  .game.explore > :not(.scene-backdrop) { position: relative; z-index: 1; }
+  .game.explore > .topbar, .game.explore > .party, .game.explore > .stage, .game.explore > .worldpanel { position: relative; z-index: 1; }
 
   /* ---- the room ---- */
   .game.explore > .scene-backdrop { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0a08; }
