@@ -7,6 +7,7 @@ import { sfx } from './sfx';
 import { narrator } from './narrator';
 import { CLOSED_REASONS } from './ui/labels';
 import { accountSession, signedOut } from './account';
+import { refreshGroundArt } from './game/groundArt';
 import { JOIN_ERRORS, type ChatMessage, type ClientMessage, type GameState, type ServerMessage, type OnlineEntry, type TableSummary, type TestMonster, type TypingWhere } from '../../shared/types';
 import type { CreditView } from '../../shared/credits';
 
@@ -188,6 +189,7 @@ export function useConnection(): Connection {
           case 'assets':
             // The owner picks art, music and effects for the whole server; every open tab follows without asking the player.
             if (msg.icons) void reloadItemIcons();
+            if (msg.ground) refreshGroundArt();
             if (msg.music) void music.refresh();
             if (msg.sfx) void sfx.refresh();
             if (msg.voice) void narrator.refresh();

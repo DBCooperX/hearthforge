@@ -17,6 +17,7 @@ import { onFigureLoaded, paintedFigure } from './paintedFigures';
 import { heroArtKey, type HeroArt } from '../../../shared/heroLook';
 import { battleTileName } from './battleTiles';
 import { paintedGround } from './paintedGround';
+import { groundArt, onGroundLoaded, type GroundThing } from './groundArt';
 import { heroSenses, lightLevels, partyOf, shortName, tileAt } from './util';
 import { LIGHT_KINDS, perceivedLight } from '../../../shared/light';
 import { GROUND_SQUASH, clampFocus, nearLimit, project, unproject, type TiltCam } from './tilt';
@@ -285,6 +286,20 @@ function vignette(): Texture {
   return vignetteTex;
 }
 
+/** A painted tree, boulder or piece of furniture standing on the board. */
+interface Prop { x: number; y: number; kind: GroundThing; sprite: Sprite; w: number; h: number; fade: number }
+
+const propTextures = new WeakMap<HTMLCanvasElement, Texture>();
+function propTex(c: HTMLCanvasElement): Texture {
+  let t = propTextures.get(c);
+  if (!t) { t = smoothTexture(c); propTextures.set(c, t); }
+  return t;
+}
+
+/** How big a standing thing is, in squares: trees tower over the miniatures, rocks and furniture are about one square. */
+const PROP_SIZE: Record<GroundThing, { w: number; h: number }> = { tree: { w: 1.9, h: 2.5 }, rock: { w: 1.1, h: 1.25 }, prop: { w: 1.15, h: 1.25 } };
+const THING_OF: Record<string, GroundThing> = { T: 'tree', o: 'rock', t: 'prop' };
+
 const mixColor = (a: number, b: number, f: number) => {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f) << s;
   return ch(16) | ch(8) | ch(0);
@@ -383,6 +398,10 @@ export class MapRenderer {
   private hoverTileKey = '';
   private hoverId: string | null = null;
   private unFigures: () => void = () => {};
+  private unGround: () => void = () => {};
+  private groundSprite: Sprite | null = null;
+  private props: Prop[] = [];
+  private propLayer = new Container();
 
   constructor(options: RendererOptions = { view: 'flat', zoom: 1, reducedMotion: false, labels: { miss: 'Miss' } }) {
     this.tilt = options.view === 'tilt';
@@ -397,7 +416,7 @@ export class MapRenderer {
     await this.app.init({ resizeTo: host, background: 0x0c0a0e, antialias: this.tilt, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2) });
     if (this.destroyed) { this.app.destroy(true); return; }
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.tileLayer, this.shade, this.glow, this.overlay, this.entLayer);
+    this.world.addChild(this.tileLayer, this.shade, this.glow, this.overlay, this.propLayer, this.entLayer);
     if (this.tilt) {
       // The flat map is only painted into the ground texture; the stage shows it tilted.
       this.entLayer.visible = false;
@@ -428,6 +447,7 @@ export class MapRenderer {
     this.listenForPanning(this.app.canvas);
     // A painted figure that finishes loading is swapped in at once.
     this.unFigures = onFigureLoaded(() => { if (this.ready && this.state && !this.destroyed) this.sync(); });
+    this.unGround = onGroundLoaded(() => { if (this.ready && this.state && !this.destroyed && this.groundKind === 'painted') { this.repaintGround(this.state); } });
     this.app.ticker.add((ticker) => {
       const real = Math.min(0.1, ticker.deltaMS / 1000);
       // The last blow plays in slow motion for half a second.
@@ -445,6 +465,7 @@ export class MapRenderer {
   destroy() {
     this.destroyed = true;
     this.unFigures();
+    this.unGround();
     if (this.ready) {
       this.groundRT?.destroy(true);
       this.paintedTex?.destroy(true);
@@ -504,14 +525,13 @@ export class MapRenderer {
     this.paintedTex?.destroy(true);
     this.paintedTex = null;
     this.tiles = [];
+    this.groundSprite = null;
     if (this.groundKind === 'painted') {
-      const S = this.lite ? 40 : 64;
-      const pic = paintedGround(state.map.rows, state.map.biome ?? 'dungeon', S);
-      this.paintedTex = Texture.from({ resource: pic, autoGenerateMipmaps: true, scaleMode: 'linear' });
-      const s = new Sprite(this.paintedTex);
-      s.scale.set(TILE / S);
-      this.tileLayer.addChild(s);
+      this.groundSprite = new Sprite(this.paintGround(state));
+      this.groundSprite.scale.set(TILE / (this.lite ? 40 : 64));
+      this.tileLayer.addChild(this.groundSprite);
     }
+    this.buildProps(state);
     for (let y = 0; y < state.map.height; y++) {
       for (let x = 0; x < state.map.width; x++) {
         const s = new Sprite(tex('floor0'));
@@ -529,6 +549,106 @@ export class MapRenderer {
     this.gone.clear();
     this.cam.ready = false;
     this.tcamReady = false;
+  }
+
+  /** The painted ground as a texture, with the server's painted art for this kind of place when it has some. */
+  private paintGround(state: GameState): Texture {
+    const S = this.lite ? 40 : 64;
+    const biome = state.map.biome ?? 'dungeon';
+    const pic = paintedGround(state.map.rows, biome, S, groundArt(biome));
+    this.paintedTex = Texture.from({ resource: pic, autoGenerateMipmaps: true, scaleMode: 'linear' });
+    return this.paintedTex;
+  }
+
+  /** Painted art for the ground arrived: paint the board again, leaving the figures and the camera where they are. */
+  private repaintGround(state: GameState) {
+    if (!this.groundSprite || this.groundSprite.destroyed) return;
+    const old = this.paintedTex;
+    this.groundSprite.texture = this.paintGround(state);
+    this.groundSprite.scale.set(TILE / (this.lite ? 40 : 64));
+    old?.destroy(true);
+    this.buildProps(state);
+  }
+
+  /**
+   * The painted trees, boulders and furniture of this kind of place, standing up on their squares: miniatures in the
+   * 2.5D view, upright pictures on their squares in the flat view. Without painted ones the board paints them flat.
+   */
+  private buildProps(state: GameState) {
+    for (const p of this.props) p.sprite.destroy();
+    this.props = [];
+    if (this.groundKind !== 'painted') return;
+    const art = groundArt(state.map.biome ?? 'dungeon');
+    if (!art) return;
+    state.map.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      const kind = THING_OF[ch];
+      const list = kind && art.things[kind];
+      if (!list?.length) return;
+      let h = Math.imul(x * 73856093 ^ y * 19349663, 0x9e3779b1) >>> 0;
+      const img = list[h % list.length];
+      h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+      const vary = 0.88 + ((h % 1000) / 1000) * 0.24;
+      const size = PROP_SIZE[kind];
+      const aspect = img.width / Math.max(1, img.height);
+      let ph = size.h * TILE * vary, pw = ph * aspect;
+      if (pw > size.w * TILE * vary) { pw = size.w * TILE * vary; ph = pw / aspect; }
+      const sprite = new Sprite(propTex(img));
+      sprite.anchor.set(0.5, 0.97);
+      if (this.tilt) {
+        sprite.width = pw; sprite.height = ph;
+        this.standLayer.addChild(sprite);
+      } else {
+        // Flat: the same picture standing on its square, a little smaller so the squares around stay clear.
+        const k = Math.min((TILE * 1.15) / pw, (TILE * (kind === 'tree' ? 1.6 : 1.05)) / ph, 1);
+        sprite.width = pw * k; sprite.height = ph * k;
+        sprite.position.set((x + 0.5) * TILE, (y + 0.92) * TILE);
+        sprite.zIndex = y;
+        this.propLayer.addChild(sprite);
+      }
+      this.props.push({ x, y, kind, sprite, w: pw, h: ph, fade: 1 });
+    }));
+    this.propLayer.sortableChildren = true;
+    this.shadeProps();
+  }
+
+  /** Darkness on the board falls on what stands there too. */
+  private shadeProps() {
+    const w = this.state?.map.width ?? 0;
+    for (const p of this.props) p.sprite.tint = mixColor(0xffffff, 0x2a2c38, Math.min(0.85, this.shadeAt[p.y * w + p.x] ?? 0));
+  }
+
+  /** 2.5D: stand the props on the tilted board, and let any that would hide a figure behind it go see-through. */
+  private tiltProps(cam: TiltCam, dt: number) {
+    if (!this.props.length) return;
+    const sw = this.app.screen.width, sh = this.app.screen.height;
+    // Where the figures are on screen: foot and the box they take up.
+    const figs: { x0: number; x1: number; y0: number; foot: number }[] = [];
+    for (const e of this.ents.values()) {
+      const st = e.stand;
+      if (!st || !st.root.visible) continue;
+      const k = st.root.scale.y, half = (e.size * TILE * 0.6) * k;
+      figs.push({ x0: st.root.x - half, x1: st.root.x + half, y0: st.root.y - st.figH * k, foot: st.root.y });
+    }
+    const hov = this.hover ? project(cam, (this.hover.x + 0.5) * TILE, (this.hover.y + 0.5) * TILE, 0) : null;
+    const ease = this.reduced ? 1 : Math.min(1, dt * 8);
+    for (const p of this.props) {
+      const foot = project(cam, (p.x + 0.5) * TILE, (p.y + 0.7) * TILE, 0);
+      const k = cam.k * foot.s;
+      const w = p.w * k, h = p.h * k;
+      const on = foot.x + w / 2 > 0 && foot.x - w / 2 < sw && foot.y - h < sh && foot.y > 0;
+      p.sprite.visible = on;
+      if (!on) continue;
+      p.sprite.position.set(foot.x, foot.y);
+      p.sprite.scale.set((p.w / p.sprite.texture.width) * k, (p.h / p.sprite.texture.height) * k);
+      p.sprite.zIndex = foot.y - 0.25;
+      const x0 = foot.x - w * 0.42, x1 = foot.x + w * 0.42, y0 = foot.y - h * 0.95;
+      const hides = figs.some((f) => f.foot < foot.y && f.x1 > x0 && f.x0 < x1 && f.foot > y0 && f.y0 < foot.y)
+        || (!!hov && hov.y < foot.y && hov.x > x0 && hov.x < x1 && hov.y > y0);
+      // The row along the near edge would stand like a hedge between the player and the board: it stays faint.
+      const near = p.y >= (this.state?.map.height ?? 0) - 1;
+      p.fade += ((hides ? 0.3 : near ? 0.38 : 1) - p.fade) * ease;
+      p.sprite.alpha = p.fade;
+    }
   }
 
   /** How far the camera is from the map: "the whole fight fits", times the player's zoom. */
@@ -558,6 +678,7 @@ export class MapRenderer {
       }
     }
     this.drawShade(state);
+    this.shadeProps();
 
     // Tokens
     const seen = new Set<string>();
@@ -1103,19 +1224,49 @@ export class MapRenderer {
     }
   }
 
+  /**
+   * Where the active hero can move, marked lightly so the painted ground still shows: a faint warm wash, the squares
+   * counted out by a thin grid, and one clear line round the edge of the area.
+   */
+  private drawReach(g: Graphics) {
+    const reach = this.opts.reach;
+    if (!reach.size) return;
+    const line = this.tilt ? 1.1 : 0.8;
+    const edge: number[][] = [];
+    for (const k of reach) {
+      const [x, y] = k.split(',').map(Number);
+      const x0 = x * TILE, y0 = y * TILE;
+      g.rect(x0, y0, TILE, TILE).fill({ color: 0xfff1d6, alpha: 0.07 });
+    }
+    for (const k of reach) {
+      const [x, y] = k.split(',').map(Number);
+      const x0 = x * TILE, y0 = y * TILE;
+      // Inner grid: the left and top side of each square that has a reachable neighbour there.
+      if (reach.has(`${x - 1},${y}`)) g.moveTo(x0, y0 + 2).lineTo(x0, y0 + TILE - 2);
+      if (reach.has(`${x},${y - 1}`)) g.moveTo(x0 + 2, y0).lineTo(x0 + TILE - 2, y0);
+      if (!reach.has(`${x - 1},${y}`)) edge.push([x0, y0, x0, y0 + TILE]);
+      if (!reach.has(`${x + 1},${y}`)) edge.push([x0 + TILE, y0, x0 + TILE, y0 + TILE]);
+      if (!reach.has(`${x},${y - 1}`)) edge.push([x0, y0, x0 + TILE, y0]);
+      if (!reach.has(`${x},${y + 1}`)) edge.push([x0, y0 + TILE, x0 + TILE, y0 + TILE]);
+    }
+    g.stroke({ width: line * 0.6, color: 0xfff1d6, alpha: 0.16 });
+    // The outline: a dark under-stroke so it reads on light floors too, then the warm line itself.
+    for (const [a, b, c, d] of edge) g.moveTo(a, b).lineTo(c, d);
+    g.stroke({ width: line * 2.2, color: 0x140e0b, alpha: 0.22, cap: 'round' });
+    for (const [a, b, c, d] of edge) g.moveTo(a, b).lineTo(c, d);
+    g.stroke({ width: line * 0.85, color: 0xf6dfa4, alpha: 0.6, cap: 'round' });
+  }
+
   /** Reach, targets, selection, hover: drawn on the map's ground. */
   private drawOverlay(state: GameState) {
     const g = this.overlay;
     g.clear();
     this.drawLasting(g, state);
-    for (const k of this.opts.reach) {
-      const [x, y] = k.split(',').map(Number);
-      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0x64b5f6, alpha: this.tilt ? 0.22 : 0.16 });
-    }
+    this.drawReach(g);
     // A planned move that provokes: the path in ember red.
     for (const k of this.opts.danger) {
       const [x, y] = k.split(',').map(Number);
-      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0xff6a3d, alpha: 0.32 });
+      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0xff6a3d, alpha: 0.26 });
     }
     const ring = (id: string | null, color: number, alpha: number) => {
       const e = id ? this.ents.get(id) : undefined;
@@ -1372,6 +1523,8 @@ export class MapRenderer {
     this.shadeSprite.position.set(0, 0);
     this.shadeSprite.width = sw;
     this.shadeSprite.height = sh;
+
+    this.tiltProps(cam, dt);
 
     // Miniatures
     for (const e of this.ents.values()) {
