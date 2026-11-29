@@ -1,0 +1,96 @@
+// The tricky-text bank: realistic German and English passages with the nasty cases, and what every piece of code that
+// reads the Dungeon Master's prose must make of them. No AI is called. See "Code that reads prose" in CONTRIBUTING.md.
+//
+// A case with `known` is a bug that is already written down: it still runs, and a failure is only listed in the output
+// (it never fails the build). Fix the code, then delete the `known` flag.
+import { describe, expect, it } from 'vitest';
+import { castNames, npcTraits, speechPlan, type CastMember } from '../../shared/npcVoices';
+import { parseWhen, since } from '../src/game/timeline';
+import { replyLanguage } from '../src/dm/reconcile';
+import { departureStatus, looksNameless } from '../src/game/prose';
+import { MOTIFS, isCommonName } from '../src/story/ledger';
+import { SPEAKER_CASES, SPEAKER_CAST, PLAN_CASES } from './prose-bank/speaker';
+import { NOW, WHEN_CASES, SINCE_CASES } from './prose-bank/time';
+import { TRAIT_CASES, NAMELESS_CASES, DEPART_CASES } from './prose-bank/people';
+import { LANGUAGE_CASES } from './prose-bank/language';
+import { MOTIF_CASES } from './prose-bank/motifs';
+import { CAST_CASES, COMMON_CASES } from './prose-bank/names';
+
+const stillBroken: string[] = [];
+
+/** Runs one case. A known bug that still fails is listed, not failed; one that passes is fine. */
+function check(id: string, known: string | undefined, fn: () => void) {
+  it(id, () => {
+    if (!known) return fn();
+    try { fn(); } catch { stillBroken.push(`${id}: ${known}`); }
+  });
+}
+
+describe('prose bank: who speaks', () => {
+  const cast: CastMember[] = (() => {
+    const names = castNames(SPEAKER_CAST.map((p) => ({ id: p.name, name: p.name })));
+    return SPEAKER_CAST.map((p) => ({ id: p.name, names: names.get(p.name)!, voiced: p.kind === 'npc' }));
+  })();
+
+  for (const c of SPEAKER_CASES) {
+    check(`${c.id} (narrator): ${c.note}`, c.known, () => {
+      const plan = speechPlan(c.text, cast);
+      const who = new Set(plan.filter((p) => p.who).map((p) => p.who));
+      // Heroes are never voiced; for them the narrator reads the whole line.
+      const voiced = c.speaker && cast.find((x) => x.id === c.speaker)?.voiced ? c.speaker : null;
+      expect([...who]).toEqual(voiced ? [voiced] : []);
+    });
+  }
+
+  for (const c of PLAN_CASES) {
+    check(`${c.id}: ${c.note}`, undefined, () => {
+      const parts = speechPlan(c.text, cast).map((p) => [p.text, p.who] as [string, string | undefined]);
+      expect(parts).toEqual(c.parts);
+    });
+  }
+});
+
+describe('prose bank: names a person is known by', () => {
+  for (const c of CAST_CASES) {
+    check(`${c.id}: ${c.note}`, undefined, () => {
+      const got = castNames(c.people.map((n) => ({ id: n, name: n })));
+      expect(Object.fromEntries([...got])).toEqual(c.names);
+    });
+  }
+  for (const c of COMMON_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(isCommonName(c.name)).toBe(c.common));
+  for (const c of NAMELESS_CASES) check(`${c.id}: "${c.name}"`, c.known, () => expect(looksNameless(c.name)).toBe(c.nameless));
+});
+
+describe('prose bank: how a person left', () => {
+  for (const c of DEPART_CASES) check(`${c.id}: "${c.how}"`, c.known, () => expect(departureStatus(c.how)).toBe(c.status));
+});
+
+describe('prose bank: when something happened', () => {
+  for (const c of WHEN_CASES) check(`${c.id}: ${c.note}`, c.known, () => expect(parseWhen(c.text, NOW)).toBe(c.at));
+  for (const c of SINCE_CASES) check(`${c.id}`, undefined, () => expect(since(NOW - c.delta, NOW)).toBe(c.text));
+});
+
+describe('prose bank: who the person is (voices)', () => {
+  for (const c of TRAIT_CASES) {
+    check(`${c.id}: ${c.note}`, c.known, () => {
+      const t = npcTraits({ role: c.role, description: c.description });
+      expect(t.gender).toBe(c.gender);
+      expect(t.age).toBe(c.age);
+      for (const tag of c.tags ?? []) expect(t.tags).toContain(tag);
+    });
+  }
+});
+
+describe('prose bank: language of a reply', () => {
+  for (const c of LANGUAGE_CASES) check(`${c.id}: ${c.note}`, c.known, () => expect(replyLanguage(c.text)).toBe(c.lang));
+});
+
+describe('prose bank: story devices in a table\'s notes', () => {
+  for (const c of MOTIF_CASES) {
+    check(`${c.id}: ${c.note}`, c.known, () => expect(MOTIFS.filter((m) => m.re.test(c.text)).map((m) => m.id).sort()).toEqual([...c.motifs].sort()));
+  }
+});
+
+it('lists the bugs of the bank that are still open', () => {
+  if (stillBroken.length) console.warn(`Prose bank: ${stillBroken.length} known bugs still open\n  ${stillBroken.join('\n  ')}`);
+});

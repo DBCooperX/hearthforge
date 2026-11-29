@@ -8,6 +8,7 @@ import { SLOT_IDS } from '../../../shared/types';
 import type { Game } from '../game/engine';
 import type { PlayerLine } from './types';
 import { logEvent, secret } from '../game/timeline';
+import { departureStatus } from '../game/prose';
 import { settleFact } from '../game/facts';
 import { currentZone } from '../game/zone';
 import { WEATHER_TEXT, isWeather } from '../../../shared/weather';
@@ -344,7 +345,7 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
     for (const d of list(f.departed).slice(0, 3)) {
       const who = text(d.who);
       const npc = game.s.memory.npcs.find((n) => n.name.toLowerCase() === who.toLowerCase());
-      if (npc && !game.s.characters.some((c) => c.name.toLowerCase() === who.toLowerCase())) tryIt(`departed ${who}`, () => game.setNpcStatus(npc, /die|dead|tot|starb/i.test(text(d.how)) ? 'dead' : 'gone'));
+      if (npc && !game.s.characters.some((c) => c.name.toLowerCase() === who.toLowerCase())) tryIt(`departed ${who}`, () => game.setNpcStatus(npc, departureStatus(text(d.how))));
     }
   }
 

@@ -41,9 +41,9 @@ quest rumour rumor mystery missing stolen`.split(/\s+/));
 
 /** Story devices that become predictable when every table uses them. Found by word, in English and German, in what the table wrote down. */
 export const MOTIFS: { id: string; label: string; re: RegExp }[] = [
-  { id: 'symbol', label: 'a mysterious carved or stamped symbol on an object (anchor, tower, eye, wave lines)', re: /\b(sigil|emblem|insignia|carved (?:mark|symbol|sign)|symbol|mysterious (?:mark|sign)|engraved (?:mark|sign|symbol))\b|\b(wappen|siegel|eingeritzt\w*|eingravier\w*|symbol\w*|(?:geheimnisvolle|seltsame)\w* zeichen)\b/i },
+  { id: 'symbol', label: 'a mysterious carved or stamped symbol on an object (anchor, tower, eye, wave lines)', re: /\b(sigil|emblem|insignia|carved (?:mark|symbol|sign)|symbol|mysterious (?:mark|sign)|engraved (?:mark|sign|symbol))\b|\b(siegel|eingeritzt\w*|eingravier\w*|symbol\w*|(?:geheimnisvolle|seltsame)\w* zeichen)\b/i },
   { id: 'society', label: 'a secret society, order or brotherhood behind it all', re: /\b(secret (?:society|order|brotherhood|circle)|brotherhood|hidden order|shadow (?:hand|guild))\b|\b(geheimbund|geheimorden|bruderschaft|schattenhand|orden des)\b/i },
-  { id: 'cult', label: 'a cult with a ritual or an awakening', re: /\b(cult|cultists?|ritual)\b|\b(kult|kultisten?|ritual\w*)\b/i },
+  { id: 'cult', label: 'a cult with a ritual or an awakening', re: /\b(cult|cultists?|(?:dark|secret|forbidden|blood|strange|midnight|unholy) ritual)\b|\b(kult|kultisten?|(?:dunkle[sr]?|geheime[sr]?|verbotene[sr]?|blutige[sr]?|seltsame[sr]?|unheilige[sr]?|nächtliche[sr]?) ritual\w*)\b/i },
   { id: 'hooded', label: 'a hooded or cloaked stranger who watches them', re: /\b(hooded|cloaked) (?:stranger|figure|man|woman)\b|\b(vermummt\w*|gestalt im umhang|kapuzenträger\w*|fremde[rn]? mit kapuze)\b/i },
   { id: 'letter', label: 'a sealed or anonymous letter that sets things in motion', re: /\b(anonymous|sealed|unsigned) (?:letter|note|message)\b|\b(anonyme[rn]? brief|versiegelte[rn]? brief|ungezeichnete[rn]? brief)\b/i },
   { id: 'relic', label: 'an ancient relic or artefact that everybody wants', re: /\b(ancient (?:relic|artefact|artifact|amulet)|relic|artefact|artifact)\b|\b(relikt\w*|artefakt\w*|uralte[rn]? amulett)\b/i },
