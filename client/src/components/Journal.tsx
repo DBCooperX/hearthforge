@@ -11,6 +11,8 @@ import { TROPHIES } from '../../../shared/achievements';
 import { TIER_PRICE, TIER_TEXT, type FactionView } from '../../../shared/reputation';
 import { useLang, useT } from '../i18n';
 import { RichText } from './Story';
+import { useNarratorState } from '../narrator';
+import { voiceRefLabel, voiceSlot } from '../../../shared/npcVoices';
 import { Icon, type IconName } from '../ui/icons';
 import { JOURNAL_EMPTY, JOURNAL_TABS, QUEST_HEADS } from '../ui/labels';
 import { sfx } from '../ui/sound';
@@ -67,6 +69,8 @@ export function Journal({ state, onClose, onShowMap }: Props) {
   const { lang } = useLang();
   const w = state.world!;
   const { quests, deeds, npcs } = state.memory;
+  const narration = useNarratorState();
+  const slot = narration.manifest.enabled ? voiceSlot(narration.manifest.provider, state.language) : null;
   const mysteries = state.memory.mysteries ?? [];
   const { factions, rumours, trophies } = state;
   const [tab, setTabState] = useState<Tab>(remembered.tab);
@@ -188,6 +192,7 @@ export function Journal({ state, onClose, onShowMap }: Props) {
         <dl className="facts">
           <div><dt>{t('Disposition')}</dt><dd className={`disposition ${n.disposition}`}>{t(n.disposition)}</dd></div>
           <div><dt>{t('Last seen')}</dt><dd>{place ? <button type="button" className="inklink" onClick={() => { setTab('places'); remembered.entry = { ...picked, places: place.id }; setPicked(remembered.entry); sfx('page'); }}>{place.name}</button> : t('parts unknown')}</dd></div>
+          {(() => { const v = slot ? voiceRefLabel(n.voices?.[slot]) : null; return v && <div><dt>{t('Voice')}</dt><dd>{t(v.label)}{v.extra ? ` (${v.extra})` : ''}</dd></div>; })()}
         </dl>
         <p className="lead"><RichText text={n.description} /></p>
         {n.notes.length > 0 && (
