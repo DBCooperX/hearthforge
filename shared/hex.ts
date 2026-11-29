@@ -158,6 +158,30 @@ export function formatTime(minutes: number, lang: Lang = 'en'): string {
   return `${tr(lang, 'Day')} ${day}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+/** The hours in which a reply may describe each part of the day, as [from, to] on a 24-hour clock (night wraps over midnight). */
+export const DAY_BANDS: Record<string, [number, number]> = {
+  dawn: [4, 8], morning: [6, 12], midday: [10, 15], afternoon: [12, 19], dusk: [17, 21], evening: [17, 23], night: [20, 6],
+};
+export const inBand = (band: string, minutes: number): boolean => {
+  const range = DAY_BANDS[band];
+  if (!range) return true;
+  const h = (minutes / 60) % 24;
+  return range[0] <= range[1] ? h >= range[0] && h < range[1] : h >= range[0] || h < range[1];
+};
+
+/** What the hour looks like, so the Dungeon Master paints the right light, crowd and shops. Dusk falls about 19:30. */
+export function dayCues(minutes: number): string {
+  const h = (minutes / 60) % 24;
+  const left = Math.max(0, Math.round((19.5 - h) * 2) / 2);
+  if (h < 4.5 || h >= 21) return 'deep night: dark, streets empty, only taverns and watchmen awake';
+  if (h < 6.5) return 'dawn: first grey light, mist, early risers, shops still shut';
+  if (h < 11) return 'morning: fresh light, markets filling, shops opening, workers on their way';
+  if (h < 14) return 'midday: high sun, markets and shops busy, people at their meal';
+  if (h < 17) return `afternoon: bright warm light, markets and shops still busy, dusk about ${left} hours away; no evening, closing-time or sunset cues yet`;
+  if (h < 19.5) return `late afternoon: long shadows, shops starting to close, dusk in about ${left} hours`;
+  return 'dusk and evening: fading light, lanterns lit, markets packed up, taverns filling';
+}
+
 export function timeOfDay(minutes: number): string {
   const h = Math.floor(minutes / 60) % 24;
   if (h < 5) return 'night';

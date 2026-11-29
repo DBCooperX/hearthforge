@@ -119,3 +119,23 @@ describe('walking inside a place', () => {
     expect(g.world.minutes - before).toBe(walked + 5);
   });
 });
+
+describe('the light of the hour', () => {
+  it('gives the Dungeon Master cues for the hour, and flags an evening scene in the afternoon', () => {
+    const g = newGame();
+    g.world.minutes = 15 * 60 + 5;
+    expect(describeWorld(g)).toContain('no evening, closing-time or sunset cues yet');
+    applyFindings(g, { daypart: 'dusk' }, turn(g));
+    expect(g.guardLog.at(-1)).toMatchObject({ kind: 'time' });
+    expect(g.nudges[0]).toContain('afternoon');
+    // A scene that fits the hour is fine, and so is one at its edge.
+    applyFindings(g, { daypart: 'afternoon' }, turn(g));
+    expect(g.nudges).toEqual([]);
+    g.world.minutes = 18 * 60;
+    applyFindings(g, { daypart: 'dusk' }, turn(g));
+    expect(g.nudges).toEqual([]);
+    g.world.minutes = 23 * 60;
+    applyFindings(g, { daypart: 'night' }, turn(g));
+    expect(g.nudges).toEqual([]);
+  });
+});
