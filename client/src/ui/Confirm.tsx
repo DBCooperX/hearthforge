@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { sfx } from './sound';
 
-export interface AskOptions {
+interface AskOptions {
   /** The button that confirms. Defaults to "Yes". */
   ok?: string;
   /** Paints the confirm button red: for deleting, removing, ending. */

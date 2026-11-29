@@ -7,7 +7,6 @@ import type { Disposition, ItemDef } from './types';
 export const SHOP_KINDS = ['general', 'smith', 'alchemist', 'curio', 'peddler'] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
 
-export const SHOP_ICONS: Record<ShopKind, string> = { general: '🛒', smith: '⚒️', alchemist: '⚗️', curio: '🔮', peddler: '🎒' };
 /** What each kind of merchant is called when the Dungeon Master has not named the shop. */
 export const SHOP_NAMES: Record<ShopKind, string> = { general: 'General store', smith: 'Smithy', alchemist: 'Apothecary', curio: 'Curio shop', peddler: 'Travelling peddler' };
 export const SHOP_BLURBS: Record<ShopKind, string> = {

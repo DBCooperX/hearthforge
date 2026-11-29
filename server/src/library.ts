@@ -17,6 +17,7 @@ import { WEATHER_TAGS, moodOfTags, stingOfTags, type MusicManifest, type MusicTr
 const WEATHER_LOOP_TAGS = new Set(Object.values(WEATHER_TAGS).flat().filter((x) => x !== 'wind'));
 import type { SfxEvent, SfxManifest } from '../../shared/sfx';
 import { dayOf } from './day';
+import { oneLine as clean } from './text';
 
 export class LibraryError extends Error {
   constructor(readonly code: LibraryErrorCode, readonly detail = '') { super(detail ? `${code}: ${detail}` : code); }
@@ -32,7 +33,7 @@ interface Saved {
 
 /** Who pays for a take: the account that pressed the button, or the table that asked. */
 export interface Payer { account?: string; table?: string }
-export interface LibraryHooks {
+interface LibraryHooks {
   fetchFn?: typeof fetch;
   /** A take was paid for, in dollars. */
   onCost?: (usd: number, entry: LibraryEntry, payer: Payer) => void;
@@ -42,7 +43,7 @@ export interface LibraryHooks {
   onDone?: (entry: LibraryEntry) => void;
 }
 
-export interface MakeInput {
+interface MakeInput {
   kind?: unknown; description?: unknown; title?: unknown; tags?: unknown; scene?: unknown; event?: unknown; seconds?: unknown;
 }
 
@@ -51,7 +52,6 @@ const MAX_BYTES = 40_000_000;
 /** Takes running at the same time. ElevenLabs allows a few per account; music is slow, so two keeps the queue moving. */
 const PARALLEL = 2;
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'sound';
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
@@ -78,9 +78,9 @@ function reasonOf(body: string): { status: string; message: string } {
 }
 
 /** Newest ElevenLabs models (music_v1 goes away Jan 31 2027). Loops stay on the v2 effects model, whose docs still list loop support; v2 goes away Mar 1 2027. */
-export const MUSIC_MODEL = 'music_v2_5';
-export const SFX_MODEL = 'eleven_text_to_sound_v3';
-export const AMBIENT_MODEL = 'eleven_text_to_sound_v2';
+const MUSIC_MODEL = 'music_v2_5';
+const SFX_MODEL = 'eleven_text_to_sound_v3';
+const AMBIENT_MODEL = 'eleven_text_to_sound_v2';
 
 /** Ask ElevenLabs for one sound. Returns the mp3. Throws LibraryError with the provider's reason. */
 export async function elevenSound(key: string, kind: LibraryKind, prompt: string, seconds: number, fetchFn: typeof fetch = fetch): Promise<Uint8Array> {

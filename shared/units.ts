@@ -2,7 +2,7 @@
 // the German editions use metres, kilometres and kilograms.
 
 /** A number the German way: 1,5 instead of 1.5. */
-export const deNum = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
+const deNum = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 /** Feet in metres as the German rulebooks count them: 5 feet are 1,5 m. */
 export const feetToMetres = (ft: number) => deNum(ft * 0.3);
 

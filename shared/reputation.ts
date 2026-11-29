@@ -3,17 +3,17 @@
 
 import type { Disposition, LocationKind } from './types';
 
-export const FACTION_IDS = ['commons', 'guild', 'faith', 'outlaws'] as const;
+const FACTION_IDS = ['commons', 'guild', 'faith', 'outlaws'] as const;
 export type FactionId = (typeof FACTION_IDS)[number];
 
-export const STANDING_MIN = -100;
-export const STANDING_MAX = 100;
+const STANDING_MIN = -100;
+const STANDING_MAX = 100;
 /** The most one call of the Dungeon Master may move a standing. */
 export const MAX_STEP = 12;
 /** The most a standing may rise or fall in one day, so a single scene cannot buy or burn a name. */
 export const MAX_PER_DAY = 30;
 
-export const TIERS = ['hated', 'distrusted', 'neutral', 'liked', 'honoured'] as const;
+const TIERS = ['hated', 'distrusted', 'neutral', 'liked', 'honoured'] as const;
 export type Tier = (typeof TIERS)[number];
 
 export const clampStanding = (n: number) => Math.max(STANDING_MIN, Math.min(STANDING_MAX, Math.round(n) || 0));
@@ -30,7 +30,7 @@ export function tierOf(standing: number): Tier {
 export const TIER_PRICE: Record<Tier, number> = { hated: 1.25, distrusted: 1.1, neutral: 1, liked: 0.95, honoured: 0.9 };
 
 /** How many steps toward hostile a faction's people move from what they felt to begin with. */
-export const TIER_SHIFT: Record<Tier, number> = { hated: 2, distrusted: 1, neutral: 0, liked: -1, honoured: -2 };
+const TIER_SHIFT: Record<Tier, number> = { hated: 2, distrusted: 1, neutral: 0, liked: -1, honoured: -2 };
 
 const MOODS: Disposition[] = ['friendly', 'neutral', 'wary', 'hostile'];
 
@@ -49,7 +49,7 @@ export const TIER_TEXT: Record<Tier, string> = {
   honoured: 'They would stand beside you.',
 };
 
-export interface FactionDef {
+interface FactionDef {
   id: FactionId;
   /** Names a region may use for it: [English, German]. A region picks one by its seed. */
   names: readonly (readonly [string, string])[];

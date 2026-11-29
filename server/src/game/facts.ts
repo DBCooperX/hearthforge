@@ -5,9 +5,10 @@
 // chose on purpose, and the first person repeats what they said before instead of a new version.
 // A settled truth is never replaced: the story moves on, it does not rewrite itself.
 import { GameError, type Game } from './engine';
+import { oneLine as clean } from '../text';
 
 /** One thing someone said to the party about a settled question, true or not. */
-export interface Statement {
+interface Statement {
   /** The speaker's name, as the Dungeon Master gave it. */
   who: string;
   /** The speaker in the DM's memory, when they are there. */
@@ -35,7 +36,6 @@ const MAX_TOLD = 8;
 /** How many facts the Dungeon Master sees each turn, besides those of people in the scene. */
 const SHOWN = 20;
 
-const clean = (v: string | undefined, max: number) => (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const STOP = new Set([
   'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'for', 'and', 'or', 'is', 'was', 'were', 'did', 'does', 'do', 'it', 'that', 'this', 'with', 'from', 'by',
   'who', 'what', 'where', 'when', 'why', 'how', 'which', 'whom', 'whose',

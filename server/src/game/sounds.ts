@@ -6,6 +6,7 @@ import { musicContext, moodWord, type MusicMood } from '../../../shared/music';
 import type { LibraryKind } from '../../../shared/library';
 import type { SoundPick, Soundtrack } from '../../../shared/types';
 import type { Game } from './engine';
+import { oneLine as clean } from '../text';
 
 /** A sound as the Dungeon Master sees it. */
 export interface SoundHit {
@@ -29,7 +30,6 @@ export interface SoundHooks {
   order(kind: LibraryKind, description: string): SoundHit;
 }
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** The DM's words for a kind, which it writes as it likes: "effect", "sfx", "loop", "ambience". */
 export function kindOf(raw: unknown): LibraryKind | null {

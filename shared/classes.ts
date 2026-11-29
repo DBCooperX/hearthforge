@@ -29,7 +29,7 @@ export const CLASS_IDS: ClassId[] = ['fighter', 'rogue', 'wizard', 'cleric', 'ba
 export const SUBCLASS_LEVEL = 3;
 export const EPIC_BOON_LEVEL = 19;
 
-export interface FeatureDef {
+interface FeatureDef {
   id: string;
   classId: ClassId;
   /** English name; translated like other game terms. */
@@ -69,7 +69,7 @@ export const hasFeature = (c: Who, id: string) => featureRank(c, id) > 0;
 export const featuresAt = (classId: ClassId, level: number) => CLASS_FEATURES[classId].filter((f) => f.levels.includes(level));
 
 /** A number from the class table that grows with level: rages, focus points, sneak attack dice. */
-export const classSpec = (c: Who, key: string): number => SRD_CLASSES[c.classId]?.table[Math.min(20, Math.max(1, c.level)) - 1]?.spec?.[key] ?? 0;
+const classSpec = (c: Who, key: string): number => SRD_CLASSES[c.classId]?.table[Math.min(20, Math.max(1, c.level)) - 1]?.spec?.[key] ?? 0;
 
 export const profBonusFor = (level: number) => 2 + Math.floor((Math.max(1, level) - 1) / 4);
 
@@ -138,7 +138,7 @@ export function saveProfs(c: Who): AbilityKey[] {
 
 type Spender = Hero & { abilities: Abilities; uses?: Record<string, number> };
 
-export interface ResourceDef {
+interface ResourceDef {
   id: string;
   name: string;
   de: string;
@@ -239,7 +239,7 @@ export const classAbilities = (classId: ClassId, level: number) =>
 
 // ----------------------------------------------------------------- choices
 
-export interface ClassOption {
+interface ClassOption {
   id: string;
   group: string;
   name: string;
@@ -319,7 +319,7 @@ export const OPTIONS: Record<string, ClassOption> = Object.fromEntries(options.m
 /** The line a chosen option puts on the character sheet. */
 export const optionLine = (o: ClassOption) => `${o.name}: ${o.text.en}`;
 
-export interface GroupDef { id: string; name: string; de: string; text: L }
+interface GroupDef { id: string; name: string; de: string; text: L }
 const groups: GroupDef[] = [
   { id: 'style', name: 'Fighting Style', de: 'Kampfstil', text: L('A combat specialty that shapes how you fight.', 'Eine Kampfspezialisierung, die prägt, wie du kämpfst.') },
   { id: 'order', name: 'Divine Order', de: 'Göttliche Ordnung', text: L('The sacred role you were trained for.', 'Die heilige Rolle, für die du ausgebildet wurdest.') },
@@ -342,7 +342,7 @@ export function optionsFor(c: Hero, group: string): ClassOption[] {
   return options.filter((o) => o.group === group && !have.includes(o.id) && (o.minLevel ?? 1) <= c.level && (!o.needs || have.includes(o.needs)));
 }
 
-export interface ChoiceRule {
+interface ChoiceRule {
   level: number;
   group: string;
   /** Picks added at that level. */

@@ -27,7 +27,7 @@ export type SlotId = (typeof SLOT_IDS)[number];
 
 export const BAG_SIZE = 20;
 
-export type ItemKind = 'weapon' | 'armor' | 'shield' | 'consumable' | 'wondrous' | 'misc';
+type ItemKind = 'weapon' | 'armor' | 'shield' | 'consumable' | 'wondrous' | 'misc';
 
 export const ITEM_CATEGORIES = ['quest', 'clue', 'key', 'document', 'trinket', 'material', 'consumable', 'weapon', 'armor', 'tool'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
@@ -35,7 +35,7 @@ export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export const RARITIES = ['common', 'uncommon', 'rare'] as const;
 
 /** What sets an item the Dungeon Master invented apart from a catalogue item. */
-export interface StoryItemInfo {
+interface StoryItemInfo {
   category: ItemCategory;
   /** Quest items stay with the party until the story itself uses them up. */
   quest: boolean;
@@ -313,7 +313,7 @@ export interface Character {
  * hero, built from a simple SRD stat block, but no player: the server plays their turns in a fight, as their stance
  * says. They earn no experience and never level up.
  */
-export interface CompanionInfo {
+interface CompanionInfo {
   /** The person in the party's memory, or null for someone nameless ("a hired guard"). */
   npcId: string | null;
   /** What they do for the party, a few words in the table's language: "Guide, no fighter". */
@@ -332,7 +332,7 @@ export interface CompanionInfo {
 }
 
 /** How a companion fights: in the thick of it, by the heroes' side, or out of harm's way. */
-export const COMPANION_STANCES = ['fight', 'guard', 'back'] as const;
+const COMPANION_STANCES = ['fight', 'guard', 'back'] as const;
 export type CompanionStance = (typeof COMPANION_STANCES)[number];
 /** At most this many companions travel with the party. */
 export const MAX_COMPANIONS = 3;
@@ -379,7 +379,7 @@ export interface MonsterView {
 }
 
 /** `feature` is a class feature with rules of its own; the engine runs it by its id. */
-export type AbilityKind = 'attack' | 'save' | 'auto' | 'heal' | 'self_heal' | 'dodge' | 'surge' | 'dash' | 'ward' | 'feature'
+type AbilityKind = 'attack' | 'save' | 'auto' | 'heal' | 'self_heal' | 'dodge' | 'surge' | 'dash' | 'ward' | 'feature'
   // Spells beyond damage and healing: effects on allies, cures, raising the dead, reactions, smites, a weapon strike, a jump, and those the Dungeon Master narrates.
   | 'buff' | 'cure' | 'revive' | 'react' | 'smite' | 'weapon' | 'step' | 'story';
 
@@ -457,7 +457,7 @@ export interface AbilityDef {
 }
 
 /** One condition on a monster, as players see it: what it is and how it ends. */
-export interface MonsterEffectView {
+interface MonsterEffectView {
   condition: string;
   /** Its own turns it still lasts. */
   turns?: number;
@@ -643,9 +643,9 @@ export interface LevelUpInfo {
 }
 
 /** What a story event is about. The story log shows these as framed cards with an icon instead of a small grey line. */
-export const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush', 'handout'] as const;
+const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush', 'handout'] as const;
 export type StoryEventType = (typeof STORY_EVENTS)[number];
-export interface StoryEvent {
+interface StoryEvent {
   type: StoryEventType;
   /** For 'item': the item whose own icon the card shows. */
   itemId?: string;
@@ -771,7 +771,7 @@ export type LocationKind = (typeof LOCATION_KINDS)[number];
  * The saved look of a character or place. Phase 3 generates one reference image
  * from the description and reuses it, so later pictures stay consistent.
  */
-export interface VisualBible {
+interface VisualBible {
   description: string;
   imageId: string | null;
 }
@@ -866,7 +866,7 @@ export interface WorldView {
 }
 
 /** Something the party found out, filed under the question it helps to answer. */
-export interface Clue {
+interface Clue {
   day: number;
   text: string;
   /** Who or what it came from: "Griet Möllner", "the wet coin". */
@@ -883,7 +883,7 @@ export interface Mystery {
   clues: Clue[];
 }
 
-export interface MemoryView {
+interface MemoryView {
   /** People the party has met. */
   npcs: Npc[];
   quests: Quest[];

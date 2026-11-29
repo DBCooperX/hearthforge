@@ -6,7 +6,7 @@ import type { Lang } from './i18n';
 import { PIPER_VOICES, speechParts, type ElevenVoice, type VoiceProvider } from './voice';
 
 export type Gender = 'm' | 'f';
-export type Age = 'young' | 'adult' | 'old';
+type Age = 'young' | 'adult' | 'old';
 
 /** A voice a person of the story can be given. `key` is what is saved with the person. */
 export interface NpcVoiceOption {
@@ -21,7 +21,7 @@ export interface NpcVoiceOption {
 }
 
 /** What is saved with a person of the story, per narrator setup. `none` means the narrator reads their lines. */
-export interface NpcVoiceRef { key: string; /** The ElevenLabs voice's own name, to show it without asking ElevenLabs. */ name?: string }
+interface NpcVoiceRef { key: string; /** The ElevenLabs voice's own name, to show it without asking ElevenLabs. */ name?: string }
 
 /** Which narrator setup a voice belongs to: Piper voices speak one language, ElevenLabs voices speak both. */
 export function voiceSlot(provider: VoiceProvider, lang: Lang): string | null {
@@ -33,8 +33,8 @@ export function voiceSlot(provider: VoiceProvider, lang: Lang): string | null {
 export const NPC_NO_VOICE = 'none';
 
 /** The key of a Piper voice, or of one speaker inside it. */
-export const piperKey = (model: string, speaker?: string) => `piper:${model}${speaker ? `#${speaker}` : ''}`;
-export const elevenKey = (id: string) => `eleven:${id}`;
+const piperKey = (model: string, speaker?: string) => `piper:${model}${speaker ? `#${speaker}` : ''}`;
+const elevenKey = (id: string) => `eleven:${id}`;
 
 /** Splits a key back into its parts, or null when it is not one. */
 export function parseVoiceKey(key: string): { provider: 'piper'; model: string; speaker?: string } | { provider: 'elevenlabs'; id: string } | null {
@@ -175,7 +175,7 @@ export function castNames(people: { id: string; name: string }[]): Map<string, s
 }
 
 /** Who speaks in a paragraph: the first named person before the first quotation mark, or after it when the quote opens the paragraph. */
-export function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast)): CastMember | null {
+function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast)): CastMember | null {
   if (!pattern) return null;
   const q = text.search(OPEN_QUOTE);
   if (q < 0) return null;
@@ -216,7 +216,7 @@ export function quoteRuns(text: string): { text: string; quoted: boolean }[] {
 }
 
 /** One part of a story entry as the narrator reads it, with the person who says it when it is theirs. */
-export interface SpeechPart { text: string; who?: string }
+interface SpeechPart { text: string; who?: string }
 
 const hasWords = (t: string) => /[\p{L}\p{N}]/u.test(t);
 

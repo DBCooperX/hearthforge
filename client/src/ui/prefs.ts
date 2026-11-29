@@ -10,7 +10,7 @@ import { isSkin, type DiceSkin } from '../dice/skins';
 /** How big the faces beside the speakers of the story are. */
 export type StoryPortraits = 'large' | 'small' | 'off';
 
-export interface Prefs {
+interface Prefs {
   sounds: boolean;
   /** 0 to 1. */
   soundVolume: number;

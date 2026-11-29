@@ -13,7 +13,7 @@ export interface Hex {
 export type TerrainCode = 'p' | 'f' | 'h' | 'm' | 's' | 'w' | 'r';
 export const UNKNOWN = '?';
 
-export interface TerrainDef {
+interface TerrainDef {
   name: string;
   /** Hours to cross one hex on foot. */
   hours: number;
@@ -76,7 +76,9 @@ export function direction(from: Hex, to: Hex): Compass {
   return COMPASS[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
-export const isNight = (minutes: number) => { const h = Math.floor(minutes / 60) % 24; return h >= 21 || h < 5; };
+/** The hour of the day, with its fraction (14.5 is half past two), for any number of minutes on the clock. */
+export const hourOf = (minutes: number) => (((minutes % 1440) + 1440) % 1440) / 60;
+export const isNight = (minutes: number) => { const h = hourOf(minutes); return h >= 21 || h < 5; };
 
 /** Chance of an encounter on entering a hex of this terrain at this time. Nights are more dangerous. */
 export function encounterChance(code: string, minutes: number): number {
@@ -121,7 +123,7 @@ export function findRoute(width: number, height: number, terrainAt: (h: Hex) => 
   return path;
 }
 
-export interface RouteSummary {
+interface RouteSummary {
   hexes: number;
   miles: number;
   hours: number;

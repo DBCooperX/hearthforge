@@ -18,8 +18,8 @@ export interface IconPainter {
   paint(prompt: string): Promise<{ data: Buffer; mime: string }>;
 }
 
-export interface IconPayer { account?: string }
-export interface IconHooks {
+interface IconPayer { account?: string }
+interface IconHooks {
   /** The picture service in use, or null when none has a key. Asked again for every sheet. */
   painter: () => IconPainter | null;
   onCost?: (usd: number, payer: IconPayer) => void;

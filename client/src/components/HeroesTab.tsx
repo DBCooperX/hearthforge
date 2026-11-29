@@ -20,7 +20,7 @@ import { useDismiss } from './Lobby';
 import { accountErrorText } from './SignIn';
 
 /** Where a saved hero plays: each table with a copy of them, and the level that copy has reached. */
-export interface HeroAt { table: TableSummary; level: number }
+interface HeroAt { table: TableSummary; level: number }
 
 interface Props {
   heroes: HeroTemplate[];

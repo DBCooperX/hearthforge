@@ -191,7 +191,7 @@ export const SPELL_TIPS: Record<string, L> = {
 };
 
 /** How the creator explains each class and which picks it recommends. */
-export interface ClassGuide extends Option {
+interface ClassGuide extends Option {
   role: L;
   /** Ability priority from most to least important; also the recommended standard array assignment. */
   priority: AbilityKey[];
@@ -470,7 +470,7 @@ export const CLASS_GUIDE = Object.fromEntries(CLASS_IDS.map((id) => [id, { ...GU
 
 // ------------------------------------------------------------------ species
 
-export interface SpeciesDef extends Option {
+interface SpeciesDef extends Option {
   id: SpeciesId;
   size: 'Small' | 'Medium';
   speed: number;
@@ -609,7 +609,7 @@ export const SPECIES = Object.fromEntries(species.map((s) => [s.id, s])) as Reco
 
 // -------------------------------------------------------------- backgrounds
 
-export interface BackgroundDef extends Option {
+interface BackgroundDef extends Option {
   id: BackgroundId;
   /** The three abilities the background may raise. */
   abilities: AbilityKey[];
@@ -677,7 +677,7 @@ export const BACKGROUNDS = Object.fromEntries(backgrounds.map((b) => [b.id, b]))
 
 // -------------------------------------------------------------------- feats
 
-export interface FeatDef extends Option {
+interface FeatDef extends Option {
   id: FeatId;
   /** Origin feats can be taken at level 1; the others only from level 4. */
   origin: boolean;
@@ -831,7 +831,7 @@ export const ORIGIN_FEATS = feats.filter((f) => f.origin).map((f) => f.id);
 
 // ----------------------------------------------------------- fighting styles
 
-export interface StyleDef extends Option { feature: string }
+interface StyleDef extends Option { feature: string }
 
 const styles: StyleDef[] = [
   {
@@ -867,7 +867,7 @@ export const STYLES: Record<string, StyleDef> = Object.fromEntries(styles.map((s
 
 // ---------------------------------------------------------- equipment kits
 
-export interface KitDef extends Option {
+interface KitDef extends Option {
   classId: ClassId;
   equipment: Partial<Record<SlotId, string>>;
   bag: { id: string; qty?: number }[];
@@ -1037,7 +1037,7 @@ export const SKILL_HELP: Record<string, L> = {
 // ----------------------------------------------------------------- glossary
 
 /** Rules terms that get a hover explanation wherever they appear in creator text. */
-export interface Term { id: string; name: L; text: L; match: { en: string; de: string } }
+interface Term { id: string; name: L; text: L; match: { en: string; de: string } }
 
 export const GLOSSARY: Term[] = [
   { id: 'd20', name: L('d20', 'W20'), match: { en: 'd20', de: 'W20' },

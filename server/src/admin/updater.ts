@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { HTTPS_DNS_PROVIDERS, type HttpsRequest, type HttpsStatus, type UpdaterStatus } from '../../../shared/admin';
 
-export type UpdaterJob = 'check' | 'update' | 'https';
+type UpdaterJob = 'check' | 'update' | 'https';
 
 /** Seconds without a sign of life after which the updater counts as not running. */
 const ALIVE_S = 90;

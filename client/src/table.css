@@ -14,8 +14,6 @@
 }
 .table-card.mine { box-shadow: 0 0 0 2px var(--gold), 0 3px 10px rgba(0, 0, 0, 0.5), inset 0 0 22px rgba(120, 80, 30, 0.22); }
 .table-card.invited { box-shadow: 0 0 0 2px var(--ember), 0 0 18px rgba(238, 143, 60, 0.45), inset 0 0 22px rgba(120, 80, 30, 0.22); }
-.table-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; }
-.table-head b { font-family: var(--font-head); font-size: 18px; color: #4a2c10; overflow-wrap: anywhere; }
 .table-group { display: grid; gap: 8px; }
 .table-group-title { margin: 6px 0 0; font-family: var(--font-head); font-size: 16px; color: var(--gold); letter-spacing: 0.04em; }
 .table-name { all: unset; cursor: pointer; font: inherit; color: inherit; overflow-wrap: anywhere; border-bottom: 1px dashed rgba(74, 44, 16, 0.5); }
@@ -36,11 +34,8 @@
 .table-join { grid-column: 2; grid-row: 2 / span 2; display: grid; gap: 6px; justify-items: end; }
 .table-join input { text-transform: uppercase; letter-spacing: 0.14em; text-align: center; }
 .warn { color: #9a2f1c; max-width: 190px; text-align: right; }
-.lobby-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; }
 .by-code { display: flex; gap: 6px; }
 .by-code input { text-transform: uppercase; letter-spacing: 0.14em; }
-.open-table { width: 100%; display: grid; }
-.open-table label, .open-table .field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick button.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 label.check { display: flex; grid-template-columns: none; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text); }
@@ -153,9 +148,6 @@ button.link.danger:hover:not(:disabled) { color: #ff9f8f; border-bottom-color: #
 /* ---------- lobby, many tables: compact rows, folding sections, who is here in a slim side column ---------- */
 .lobby-cols { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 18px; align-items: start; }
 .lobby-main { display: grid; gap: 12px; min-width: 0; }
-.tables-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
-.tables-bar h2 { margin: 0; }
-.table-search { width: min(280px, 100%); }
 .table-group { gap: 6px; }
 .table-group-title { margin: 0; }
 .table-group-title .fold { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 4px; border-radius: 4px; }

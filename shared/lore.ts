@@ -11,7 +11,7 @@ import { SPELLS, SPELLS_DE } from './spells';
 
 const L = (en: string, de: string): L => ({ en, de });
 
-export type LoreKind = 'rule' | 'condition' | 'spell';
+type LoreKind = 'rule' | 'condition' | 'spell';
 
 export interface LoreCard {
   id: string;
@@ -133,7 +133,7 @@ export function loreCards(): LoreCard[] {
   ]);
 }
 
-export interface LoreIndex {
+interface LoreIndex {
   /** Finds every word of every card in a text, longest alternatives first. */
   all: RegExp;
   find: (word: string) => LoreCard | undefined;

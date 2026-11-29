@@ -5,7 +5,7 @@ import type { Weather } from './weather';
 export const MUSIC_CONTEXTS = ['tavern', 'town', 'overworld', 'dungeon', 'combat', 'boss'] as const;
 export type MusicContext = (typeof MUSIC_CONTEXTS)[number];
 
-export type MusicLayer = 'music' | 'ambient';
+type MusicLayer = 'music' | 'ambient';
 
 /**
  * Moods: music that follows how the story feels instead of where the party stands. Night and camp come from the
@@ -36,7 +36,7 @@ export function moodWord(raw: unknown): MusicMood | 'reveal' | 'clear' | null {
 }
 
 /** A mood the story has put on: held for one kind of scene at one place, and for a few hours of game time. */
-export interface MoodPick { mood: MusicMood; context: string; place?: string | null; /** World minutes at which it ends. */ until?: number | null }
+interface MoodPick { mood: MusicMood; context: string; place?: string | null; /** World minutes at which it ends. */ until?: number | null }
 
 /**
  * The mood the music should have now. A fight has its own music. The story's mood (Dungeon Master, camp) beats

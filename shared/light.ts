@@ -14,12 +14,12 @@
 import { cheb, tileBlocksSight, tilesBetween, type Biome } from './battlemap';
 import type { SpeciesId } from './types';
 
-export const LIGHT_LEVELS = ['dark', 'dim', 'bright'] as const;
+const LIGHT_LEVELS = ['dark', 'dim', 'bright'] as const;
 export type LightLevel = (typeof LIGHT_LEVELS)[number];
 export const isLightLevel = (v: unknown): v is LightLevel => typeof v === 'string' && (LIGHT_LEVELS as readonly string[]).includes(v);
 
 /** Radii in feet: bright light out to `bright`, then dim light for `dim` feet more. */
-export interface LightKind { bright: number; dim: number; carried: boolean }
+interface LightKind { bright: number; dim: number; carried: boolean }
 
 /**
  * Every kind of light the game knows. Carried ones are held by a hero or monster and move
@@ -67,7 +67,7 @@ const rank = (l: LightLevel) => LIGHT_LEVELS.indexOf(l);
 const brighter = (a: LightLevel, b: LightLevel) => (rank(a) >= rank(b) ? a : b);
 
 /** Nothing but a wall stands between two tiles. */
-export function clearLine(rows: string[], a: Pt, b: Pt): boolean {
+function clearLine(rows: string[], a: Pt, b: Pt): boolean {
   return !tilesBetween(a, b).some((p) => tileBlocksSight(rows[p.y]?.[p.x] ?? '#'));
 }
 

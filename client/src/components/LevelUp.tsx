@@ -25,7 +25,7 @@ import type { Translate } from '../i18n';
 export const levelUpWaiting = (c: Character) => c.pending.length > 0 || !!c.levelNews?.length;
 
 /** A character in play, in the shape the stat preview understands. */
-export function sheetOf(c: Character, items?: Record<string, ItemDef>): Sheet {
+function sheetOf(c: Character, items?: Record<string, ItemDef>): Sheet {
   const worn = Object.fromEntries(SLOT_IDS.map((s) => [s, c.equipment[s]?.defId])) as Sheet['equipment'];
   const defs = Object.fromEntries(SLOT_IDS.map((s) => [s, c.equipment[s] ? itemDef(items, c.equipment[s]!.defId) : null]));
   const atk = weaponAttack(c, defs.mainHand);
@@ -250,7 +250,7 @@ export function LevelUp({ character: c, items, conn, onClose }: Props) {
 }
 
 /** What changed between two levels of a class, read from the SRD tables. */
-export function levelChanges(c: Pick<Character, 'classId'>, level: number) {
+function levelChanges(c: Pick<Character, 'classId'>, level: number) {
   const table = SRD_CLASSES[c.classId].table;
   const row = table[level - 1], before = table[Math.max(0, level - 2)];
   const slots = row?.slots ?? [], old = before?.slots ?? [];

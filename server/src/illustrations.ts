@@ -39,7 +39,7 @@ const SAMPLE: PictureAsk = {
   ],
 };
 
-export interface PaintJob {
+interface PaintJob {
   table: string;
   tableTitle: string;
   entry: number;

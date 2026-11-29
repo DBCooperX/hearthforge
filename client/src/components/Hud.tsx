@@ -503,7 +503,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
  * of life (the mouse moving, a click, a key, a touch) puts it away at once and starts the wait
  * again, and the note fades by itself after a few seconds, leaving only the glow on End turn.
  */
-export function useTurnNudge(canAct: boolean, combat: GameState['combat'] | null, logLength: number): { kind: 'idle' | 'spent'; note: boolean } | null {
+function useTurnNudge(canAct: boolean, combat: GameState['combat'] | null, logLength: number): { kind: 'idle' | 'spent'; note: boolean } | null {
   const { turnReminder } = usePrefs();
   const [nudge, setNudge] = useState<'idle' | 'spent' | null>(null);
   const [note, setNote] = useState(false);

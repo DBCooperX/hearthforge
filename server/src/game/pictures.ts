@@ -12,6 +12,7 @@ import { SPECIES } from '../../../shared/rules';
 import type { Game } from './engine';
 import type { Character, Npc } from '../../../shared/types';
 import { ITEMS } from '../../../shared/content';
+import { oneLine as clean } from '../text';
 
 /** What the Dungeon Master asked to be shown. */
 export interface PictureAsk {
@@ -36,7 +37,6 @@ export interface PictureHooks {
   note?(moment: PictureMoment | 'none', outcome: PictureAskOutcome): void;
 }
 
-const clean = (raw: unknown, max: number) => String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const look = (k: string) => (LOOK_NAMES[k] ?? k).toLowerCase();
 
 /** How a hero looks, in one sentence for an image model. */
@@ -46,7 +46,7 @@ function heroLine(game: Game, name: string): string | null {
 }
 
 /** A hero's looks as the creator set them, in words. */
-export function describeHero(c: Character): string {
+function describeHero(c: Character): string {
   const l = heroLook(c);
   const species = SPECIES[c.speciesId]?.name ?? c.speciesId;
   const gender = c.gender === 'female' ? 'woman' : c.gender === 'male' ? 'man' : 'person';

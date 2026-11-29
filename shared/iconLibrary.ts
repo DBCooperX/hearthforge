@@ -37,10 +37,10 @@ export function slotWords(slot: string): string {
 }
 
 /** The one look every icon shares. It follows the hero portraits and battle figures, so the game looks of a piece. */
-export const ICON_STYLE = 'Painted fantasy game icons in the same look as Hearthforge\'s hero portraits: oil brushwork over a fine ink underdrawing, rich but muted colours, warm candlelit light from the upper left, a bold clean silhouette with a thin dark outline so it still reads when shown very small. Each icon is one simple object or symbol, centred, seen straight on, filling about three quarters of its square with a clear margin all round. No scenery, no ground, no cast shadow.';
+const ICON_STYLE = 'Painted fantasy game icons in the same look as Hearthforge\'s hero portraits: oil brushwork over a fine ink underdrawing, rich but muted colours, warm candlelit light from the upper left, a bold clean silhouette with a thin dark outline so it still reads when shown very small. Each icon is one simple object or symbol, centred, seen straight on, filling about three quarters of its square with a clear margin all round. No scenery, no ground, no cast shadow.';
 
 /** The flat colour icons are painted on, which the browser takes out again (image models cannot paint transparency). */
-export const ICON_BACKDROP = 'Background: one perfectly flat, uniform pure magenta (#FF00FF) colour filling the whole image edge to edge, no gradient, no texture, no vignette. Do not use that magenta anywhere on the icons. No text, no letters, no numbers, no labels, no frame, no border, no grid lines, no watermark, no signature.';
+const ICON_BACKDROP = 'Background: one perfectly flat, uniform pure magenta (#FF00FF) colour filling the whole image edge to edge, no gradient, no texture, no vignette. Do not use that magenta anywhere on the icons. No text, no letters, no numbers, no labels, no frame, no border, no grid lines, no watermark, no signature.';
 
 const describe = (s: IconSubject) => `${s.name} (shown for ${s.slots.slice(0, 3).map(slotWords).join(', ')})`;
 

@@ -35,7 +35,7 @@ async function call(path: string, init?: RequestInit): Promise<Shelf> {
 }
 
 /** The shelf as this browser sees it, refreshed while a book is being read. */
-export function useShelf(enabled: boolean) {
+function useShelf(enabled: boolean) {
   const [shelf, setShelf] = useState<Shelf | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => call('/api/campaigns').then((s) => { setShelf(s); return s; }).catch((e: Error) => { setError(e.message); return null; }), []);

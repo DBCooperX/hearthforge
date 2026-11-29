@@ -9,7 +9,7 @@ import { searchBook, SECTION_MAX } from './read';
 /** Index lines with a gist are kept for books of up to this many sections. */
 const GIST_SECTIONS = 60;
 
-export function campaignOf(game: Game): CampaignState | null {
+function campaignOf(game: Game): CampaignState | null {
   return game.s.setting?.campaign ?? null;
 }
 

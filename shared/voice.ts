@@ -13,7 +13,7 @@ export const PROVIDER_LABELS: Record<VoiceProvider, string> = {
 };
 
 /** A Piper voice. Voices are downloaded from Piper's own collection on Hugging Face, never mirrored. */
-export interface PiperVoice {
+interface PiperVoice {
   /** The file name without .onnx, as Piper names it, for example de_DE-thorsten-high. */
   id: string;
   lang: Lang;
@@ -31,7 +31,7 @@ export interface PiperVoice {
 }
 
 /** One speaker inside a Piper voice with several. `name` is the key in the voice's speaker_id_map. */
-export interface PiperSpeaker { name: string; gender: 'm' | 'f'; label: string; tags?: string[] }
+interface PiperSpeaker { name: string; gender: 'm' | 'f'; label: string; tags?: string[] }
 
 const vctk = (names: string, gender: 'm' | 'f', label: string, tags?: string[]): PiperSpeaker[] =>
   names.split(' ').map((name) => ({ name, gender, label, ...(tags ? { tags } : {}) }));
@@ -83,7 +83,7 @@ export const PIPER_VOICES: PiperVoice[] = [
 ];
 
 /** George, one of ElevenLabs' own voices: a warm British storyteller. */
-export const ELEVENLABS_DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
+const ELEVENLABS_DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
 /** Quality is Eleven v4 ($0.08 per 1000 characters); Cheaper is Eleven v4 Turbo, which costs half as much. Both speak German. */
 export const VOICE_QUALITIES = ['quality', 'cheaper'] as const;
 export type VoiceQuality = (typeof VOICE_QUALITIES)[number];
@@ -123,7 +123,7 @@ export interface VoiceManifest {
   langs: Lang[];
 }
 
-export interface PiperVoiceState extends PiperVoice { installed: boolean; downloading: boolean; card: string }
+interface PiperVoiceState extends PiperVoice { installed: boolean; downloading: boolean; card: string }
 
 /** A voice of the ElevenLabs account, with what ElevenLabs says about it. */
 export interface ElevenVoice { id: string; name: string; gender?: 'm' | 'f'; age?: 'young' | 'adult' | 'old'; tags?: string[] }

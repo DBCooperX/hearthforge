@@ -28,7 +28,7 @@ export interface NpcState extends Npc {
   met: boolean;
 }
 
-export interface QuestState extends Quest {
+interface QuestState extends Quest {
   rewardXp?: number;
   rewardGold?: number;
 }
@@ -89,7 +89,7 @@ export interface MemoryState {
 }
 
 /** Where and how this table's story is set. Saved with the game; tables from before start options have none. */
-export interface HeroThread {
+interface HeroThread {
   characterId: string;
   backstory: string;
   hook: string;
@@ -277,7 +277,7 @@ function wildStart(home: Hex, shore: boolean, locations: SeedLocation[], cells: 
   return choice;
 }
 
-export interface NewWorld {
+interface NewWorld {
   world: WorldState;
   memory: MemoryState;
   setting: SettingState;

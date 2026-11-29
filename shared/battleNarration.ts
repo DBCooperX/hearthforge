@@ -7,7 +7,7 @@ export type BattleNarrationMode = (typeof BATTLE_NARRATION_MODES)[number];
 export const DEFAULT_BATTLE_NARRATION: BattleNarrationMode = 'key';
 
 /** 'key' is a big moment (a kill, a hero down, a critical hit, the start or end), 'note' is a passing comment. */
-export type BattleLine = 'key' | 'note';
+type BattleLine = 'key' | 'note';
 
 /** Between the big moments, the Dungeon Master comments once in this many monster turns. */
 export const COMMENT_EVERY = 3;
@@ -36,7 +36,7 @@ export function speaksBattleLine(mode: BattleNarrationMode, line: BattleLine): b
 /** How long a fight line may wait to be read before it is out of date and dropped, in milliseconds. */
 export const BATTLE_STALE_MS = 12_000;
 
-export interface QueuedLine { entry: number; battle: boolean; at: number }
+interface QueuedLine { entry: number; battle: boolean; at: number }
 
 /** Adds a line to the reading queue. In a fight only the newest line waits; older fight lines are dropped. */
 export function addToQueue<T extends QueuedLine>(queue: T[], line: T, max: number): T[] {

@@ -87,7 +87,7 @@ export function tr(lang: Lang, text: string, vars?: Record<string, string | numb
 }
 
 /** The lookup key of a tagged template: its literal parts joined by `{0}`, `{1}`, … */
-export const templateKey = (strings: readonly string[]) => strings.reduce((out, s, i) => `${out}{${i - 1}}${s}`);
+const templateKey = (strings: readonly string[]) => strings.reduce((out, s, i) => `${out}{${i - 1}}${s}`);
 
 /**
  * A template tag that translates the whole sentence and then fills in the values,

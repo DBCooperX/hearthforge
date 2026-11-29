@@ -4,7 +4,7 @@ import type { Lang } from './i18n';
 
 type L = Record<Lang, string>;
 
-export interface TraitGroup {
+interface TraitGroup {
   id: string;
   title: L;
   /** The one-line hint under the title. */

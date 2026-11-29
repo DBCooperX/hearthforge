@@ -35,7 +35,7 @@ interface Settings { muted: boolean; volume: number; ambient: number; ambientMut
 interface Voice { track: MusicTrack; context: MusicContext; mood: MusicMood | null; el: HTMLAudioElement; gain: GainNode }
 /** Where a piece was left is kept per scene and mood, so the tavern tune resumes after a mood has passed. */
 const slot = (context: MusicContext, mood: MusicMood | null) => (mood ? `${context}:${mood}` : context);
-export interface MusicSnapshot extends Settings {
+interface MusicSnapshot extends Settings {
   /** The server has music switched on. */
   enabled: boolean;
   /** At least one track is on the server. */

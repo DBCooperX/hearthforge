@@ -5,7 +5,6 @@
 import { CLASS_ABILITIES } from './classAbilities';
 import { SPELLS } from './spells';
 import { buildMagicItems } from './magicItems';
-import { CLASS_IDS, SRD_CLASSES } from './classes';
 import type { AbilityDef, AbilityKey, ClassId, ItemDef } from './types';
 
 const items: ItemDef[] = [
@@ -126,5 +125,3 @@ export const ABILITY_NAMES: Record<AbilityKey, string> = {
   str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma',
 };
 
-/** Saving throw proficiencies by class. */
-export const SAVE_PROFS = Object.fromEntries(CLASS_IDS.map((id) => [id, SRD_CLASSES[id].saves])) as Record<ClassId, AbilityKey[]>;

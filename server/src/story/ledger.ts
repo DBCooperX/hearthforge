@@ -5,11 +5,11 @@
 import type { InternalState } from '../game/engine';
 
 /** One table's contribution: what the Dungeon Master made up there. */
-export interface LedgerEntry { npcs: string[]; places: string[]; quests: string[] }
-export interface LedgerRow extends LedgerEntry { room: string; savedAt: number }
+interface LedgerEntry { npcs: string[]; places: string[]; quests: string[] }
+interface LedgerRow extends LedgerEntry { room: string; savedAt: number }
 
 /** The part of the store the ledger needs. */
-export interface LedgerStore {
+interface LedgerStore {
   ledgerPut(room: string, savedAt: number, data: string): void;
   ledgerAll(): { room: string; savedAt: number; data: string }[];
   ledgerClear(): void;

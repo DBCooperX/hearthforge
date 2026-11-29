@@ -5,6 +5,7 @@
 import { setItemIcons } from './itemArt';
 import { battleTileGrid } from './battleTiles';
 import { mulberry32 } from '../../../shared/start';
+import { loadImage } from '../ui/image';
 
 export const TILE = 16;
 type Grid = (string | null)[][];
@@ -222,14 +223,6 @@ const TILE_SPRITES = /^(floor|wall)/;
 /** Sprites that came from an art pack. A monster with one keeps it unless the Dungeon Master restyled it. */
 export const packSprites = new Set<string>();
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`failed to load ${src}`));
-    img.src = src;
-  });
-}
 
 /**
  * Load the server's own icons (and any sprite it names). Anything missing or oddly sized keeps the

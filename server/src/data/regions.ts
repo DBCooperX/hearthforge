@@ -130,7 +130,7 @@ export const LOOKS = {
 
 // ------------------------------------------------------------------ themes
 
-export interface Theme {
+interface Theme {
   id: string;
   name: PlaceName;
   /** "in" for English; the German locative is built from the gender, except where given. */
@@ -175,7 +175,7 @@ export const THEMES: Theme[] = [
 
 // ------------------------------------------------------------------- towns
 
-export interface TownTpl {
+interface TownTpl {
   id: string;
   themes?: string[];
   water?: boolean;
@@ -272,7 +272,7 @@ export const INNKEEPER = {
 
 // ---------------------------------------------------------------- villages
 
-export interface VillageTpl {
+interface VillageTpl {
   id: string;
   themes?: string[];
   site: Siting;
@@ -360,7 +360,7 @@ export const VILLAGES: VillageTpl[] = [
 
 // ------------------------------------------------------------- sanctuaries
 
-export interface SanctuaryTpl {
+interface SanctuaryTpl {
   id: string;
   themes?: string[];
   kind: LocationKind;
@@ -439,7 +439,7 @@ export const KEEPER_TEXT: L[] = [
 
 // ------------------------------------------------------------ lesser sites
 
-export interface MinorTpl {
+interface MinorTpl {
   id: string;
   /** Not used beside a main threat with the same tag. */
   tag: string;
@@ -564,13 +564,13 @@ export const MINOR_SITES: MinorTpl[] = [
 
 // ------------------------------------------------------------ main threats
 
-export interface LairTpl {
+interface LairTpl {
   name: PlaceName;
   description: L;
   appearance: string;
 }
 
-export interface ThreatTpl {
+interface ThreatTpl {
   id: string;
   tag: string;
   site: Siting;

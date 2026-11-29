@@ -25,7 +25,7 @@ export class BookError extends Error {
 /** About two thousand words: long enough for a room-by-room dungeon, short enough to send every turn. */
 export const SECTION_MAX = 12_000;
 const SECTION_MIN = 300;
-export const SECTIONS_MAX = 160;
+const SECTIONS_MAX = 160;
 const PAGES_PER_CHUNK = 2;
 
 const tidy = (text: string) =>
@@ -112,7 +112,7 @@ export function readText(raw: string, fallbackTitle: string): Book {
 interface OutlineNode { title: string; dest: unknown; items?: OutlineNode[] }
 
 /** A PDF book. */
-export async function readPdf(data: Uint8Array, fallbackTitle: string): Promise<Book> {
+async function readPdf(data: Uint8Array, fallbackTitle: string): Promise<Book> {
   if (String.fromCharCode(...data.subarray(0, 5)) !== '%PDF-') throw new BookError('not_a_book');
   const { getDocumentProxy } = await import('unpdf');
   let doc: Awaited<ReturnType<typeof getDocumentProxy>>;

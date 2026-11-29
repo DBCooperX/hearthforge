@@ -6,7 +6,7 @@ import { castingAbility } from './build';
 import { cantripScale, hasFeature } from './classes';
 import { diceAtLevel } from './spells';
 
-export type OddsMode = 'normal' | 'advantage' | 'disadvantage';
+type OddsMode = 'normal' | 'advantage' | 'disadvantage';
 
 /** Why the odds are what they are. `good` reasons help the hero, the rest hinder them. */
 export type OddsReason =

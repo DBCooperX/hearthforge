@@ -37,7 +37,7 @@ export function makeFactions(seed: string, lang: Lang, classic: boolean): Factio
   });
 }
 
-export function factionBy(g: Game, ref: string): FactionState | undefined {
+function factionBy(g: Game, ref: string): FactionState | undefined {
   const key = ref.trim().toLowerCase();
   if (!key) return undefined;
   const all = g.s.factions;
@@ -152,7 +152,7 @@ export function rumourViews(g: Game): RumourView[] {
 
 // ----------------------------------------------------------------- trophies
 
-export function trophyContext(g: Game): TrophyContext {
+function trophyContext(g: Game): TrophyContext {
   const s = g.s, w = s.world;
   const standings = s.factions.map((f) => f.standing);
   return {

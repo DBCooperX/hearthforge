@@ -5,6 +5,7 @@
 // out, and the server refuses one whose earliest time has not come yet.
 import { formatTime } from '../../../shared/hex';
 import { GameError, type Game } from './engine';
+import { oneLine as clean } from '../text';
 
 /** One thing that happened, or is planned, at a fixed moment on the world clock. */
 export interface TimelineEvent {
@@ -34,9 +35,9 @@ export interface SecretState {
 }
 
 /** Every new adventure starts at 08:00 on day 1. */
-export const ADVENTURE_START = 8 * 60;
+const ADVENTURE_START = 8 * 60;
 /** When this table's adventure began: the time of day its opening plays at, on day 1. */
-export const startOf = (g: Game) => g.s.setting?.startMinutes ?? ADVENTURE_START;
+const startOf = (g: Game) => g.s.setting?.startMinutes ?? ADVENTURE_START;
 const MAX_EVENTS = 80;
 const MAX_SECRETS = 30;
 const HOUR = 60, DAY = 1440;
@@ -116,7 +117,6 @@ function span(abs: number): string {
             : `${Math.round(abs / (365 * DAY))} years`;
 }
 
-const clean = (v: string | undefined, max: number) => (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function newId(prefix: string, taken: { id: string }[]) {

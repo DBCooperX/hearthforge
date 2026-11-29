@@ -64,7 +64,7 @@
 .gallery-grid.figures .gallery-tile { aspect-ratio: 2 / 3; }
 .gallery-tile:hover, .gallery-tile:focus-visible { border-color: var(--gold); }
 .gallery-tile img, .gallery-tile .picture-figure { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-.gallery-tile.figure, .gallery-box-img .figure-ground { background: radial-gradient(ellipse at 50% 85%, #3a3128 0%, #16120f 70%); }
+.gallery-tile.figure { background: radial-gradient(ellipse at 50% 85%, #3a3128 0%, #16120f 70%); }
 .gallery-tile.figure img, .gallery-tile.figure .picture-figure { object-fit: contain; object-position: center bottom; }
 .gallery-name, .gallery-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gallery-name { font-size: 14px; }

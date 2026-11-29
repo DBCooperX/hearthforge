@@ -6,7 +6,7 @@ import { SPELL_BUFF_HELP } from './spells';
 
 /** Conditions the engine applies and lifts by itself. "asleep" is the Unconscious condition of a hero who still has hit points. */
 export const HERO_CONDITIONS = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'paralyzed', 'petrified', 'poisoned', 'prone', 'restrained', 'stunned', 'asleep'] as const;
-export type HeroCondition = (typeof HERO_CONDITIONS)[number];
+type HeroCondition = (typeof HERO_CONDITIONS)[number];
 
 /** A hero with one of these loses the turn. */
 export const INCAPACITATING: readonly string[] = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'asleep'];

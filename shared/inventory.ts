@@ -50,7 +50,7 @@ export type InvSort = (typeof INV_SORTS)[number];
 const GROUP_ORDER: ItemGroup[] = ['quest', 'weapon', 'armor', 'consumable', 'other'];
 const RARITY_ORDER = ['artifact', 'legendary', 'very_rare', 'rare', 'uncommon', 'common'];
 
-export interface BagEntry { item: ItemInstance; def: ItemDef; index: number }
+interface BagEntry { item: ItemInstance; def: ItemDef; index: number }
 
 /**
  * The backpack as the player asked to see it. Entries keep the index they have in the real bag,
@@ -88,13 +88,13 @@ export function diceAverage(expr: string): number {
 
 type Wearer = Pick<Character, 'classId' | 'abilities' | 'feats' | 'profBonus' | 'conditions' | 'equipment'>;
 
-export interface StatChange {
+interface StatChange {
   stat: 'ac' | 'toHit' | 'damage';
   now: number;
   then: number;
 }
 
-export interface EquipPreview {
+interface EquipPreview {
   slot: SlotId;
   /** The hero's class is trained to use it. */
   usable: boolean;

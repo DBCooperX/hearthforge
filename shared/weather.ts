@@ -23,7 +23,7 @@ export type Weather = (typeof WEATHERS)[number];
 export const isWeather = (v: unknown): v is Weather => typeof v === 'string' && (WEATHERS as readonly string[]).includes(v);
 
 /** The natural weather changes at most every six hours. */
-export const WEATHER_BLOCK_MINUTES = 6 * 60;
+const WEATHER_BLOCK_MINUTES = 6 * 60;
 /** Weather the Dungeon Master calls for lasts this long unless it says otherwise. */
 export const WEATHER_DEFAULT_HOURS = 6;
 export const WEATHER_MAX_HOURS = 24;
@@ -31,7 +31,7 @@ export const WEATHER_MAX_HOURS = 24;
 /** Weather the Dungeon Master called for, until the world clock reaches `until`. Saved with the world. */
 export interface WeatherOverride { kind: Weather; until: number }
 
-export interface WeatherRule {
+interface WeatherRule {
   /** Lightly or heavily obscured outdoors. */
   obscured: 'none' | 'light' | 'heavy';
   /** Heavily obscured beyond this many feet: creatures farther apart cannot see each other. */
@@ -144,7 +144,7 @@ export function weatherUntil(world: { minutes: number; weather?: WeatherOverride
 
 /** Battle maps under the open sky, where the weather counts. */
 const OPEN_SKY: Partial<Record<Biome, true>> = { plains: true, forest: true, hills: true, mountains: true, swamp: true, road: true, bridge: true, camp: true, town: true, ruin: true };
-export const underOpenSky = (biome: Biome | undefined | null): boolean => !!biome && !!OPEN_SKY[biome];
+const underOpenSky = (biome: Biome | undefined | null): boolean => !!biome && !!OPEN_SKY[biome];
 
 /** The weather that counts on a battle map: none indoors and underground. */
 export const battleWeather = (biome: Biome | undefined | null, weather: Weather | undefined | null): Weather =>

@@ -16,7 +16,7 @@ const KEY = 'hearthforge.narrator';
 const MAX_QUEUE = 3;
 
 interface Settings { muted: boolean; volume: number }
-export interface NarratorSnapshot extends Settings {
+interface NarratorSnapshot extends Settings {
   manifest: VoiceManifest;
   /** The story entry being read, if any. */
   playing: number | null;
@@ -34,7 +34,7 @@ function storedSettings(): Settings {
 
 interface Job { table: string; entry: number; /** A line of a fight: only the newest waits, and it goes stale. */ battle: boolean; at: number }
 
-export class NarratorPlayer {
+class NarratorPlayer {
   private settings = storedSettings();
   private manifest: VoiceManifest = { enabled: false, provider: 'off', langs: [] };
   private queue: Job[] = [];

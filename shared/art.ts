@@ -17,38 +17,14 @@ export interface ArtManifest {
   pack: 'generated';
   sprites: Record<string, ArtRef>;
   iconPack: string;
-  /** Icon slot id (see ICON_SLOTS) or picture key ("spell:fire_bolt") to picture. */
+  /** Icon slot id (see iconSlotsOf) or picture key ("spell:fire_bolt") to picture. */
   icons: Record<string, ArtRef>;
 }
 
-export interface IconSlot {
-  id: string;
-  /** Emoji shown when there is no picture. */
-  emoji: string;
-  /** Item name for catalogue items; story item kinds have none and show their emoji. */
-  name?: string;
-}
-
-function slots(): IconSlot[] {
-  const out = new Map<string, IconSlot>();
-  // Magic items borrow the picture of the gear they are built on, or of their kind (ring, amulet, vial).
-  for (const def of Object.values(ITEMS)) {
-    if (def.base || def.srd === def.id) continue;
-    out.set(def.id, { id: def.id, emoji: def.icon, name: def.name });
-  }
-  for (const [id, emoji] of ICON_SET) {
-    if (!out.has(id)) out.set(id, { id, emoji });
-  }
-  return [...out.values()];
-}
-
-/** Everything an icon pack can give a picture to: the item catalogue, then the kinds of story items. */
-export const ICON_SLOTS: IconSlot[] = slots();
-const SLOT_IDS = new Set(ICON_SLOTS.map((s) => s.id));
+/** Story items are found through their emoji: the first icon slot that uses it. */
 const BY_EMOJI = new Map<string, string>();
 for (const [id, emoji] of ICON_SET) if (!BY_EMOJI.has(emoji)) BY_EMOJI.set(emoji, id);
 
-export const isIconSlot = (id: unknown): id is string => typeof id === 'string' && SLOT_IDS.has(id);
 
 /** The slots to try for an item, most specific first. Story items are found through their emoji. */
 export function iconSlotsOf(def: Pick<ItemDef, 'id' | 'icon'>): string[] {

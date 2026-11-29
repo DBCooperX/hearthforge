@@ -614,7 +614,7 @@ export function fitCrop(c: HTMLCanvasElement, pad = 0.06, min = 0.5): { x: numbe
   return { x: Math.max(0, Math.min(1 - size, cx - size / 2)), y: Math.max(0, Math.min(1 - size, cy - size / 2)), size };
 }
 
-export type FrameKind = 'hero' | 'monster';
+type FrameKind = 'hero' | 'monster';
 
 const FRAME = {
   hero: { back: ['#7a6040', '#3a2a1a', '#140e09'], ring: ['#f6dc96', '#c99a4a', '#7a5320', '#e2b660', '#8a5e24'], edge: '#2a1a0a' },

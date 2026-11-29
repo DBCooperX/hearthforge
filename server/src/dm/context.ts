@@ -29,7 +29,7 @@ const ITEM_RULES = itemRules as Record<string, string>;
 export const itemRulesText = (id: string, max = 320) => { const r = ITEM_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
 
 /** The SRD rules text of a spell, for the Dungeon Master to narrate it by. */
-export const spellRulesText = (id: string, max = 1400) => { const r = SPELL_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
+const spellRulesText = (id: string, max = 1400) => { const r = SPELL_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
 import { trueTerrain, type SettingState } from '../game/world';
 import { describeTimeline } from '../game/timeline';
 import { describeZone } from '../game/zone';
@@ -149,7 +149,7 @@ ${itemIndex()}`;
  * The catalogue for the system prompt: everyday gear with its text, then the magic items of the
  * SRD as ids by rarity. The server runs what they do; their full rules come with the party's gear.
  */
-export function itemIndex(): string {
+function itemIndex(): string {
   const plain = Object.values(ITEMS).filter((i) => !i.base && i.srd !== i.id && !/_plus\d$/.test(i.id));
   const lines = plain.map((i) => `- ${i.id}: ${i.name}, ${i.value} gp. ${i.description}`);
   lines.push('- <weapon, armor or shield id>_plus1, _plus2, _plus3: the same with +1 to +3 (uncommon, rare, very rare; armor one step rarer). Example: greataxe_plus2, plate_plus1, shield_plus3.');
@@ -226,7 +226,7 @@ export function settingOf(game: Game): Pick<SettingState, 'name' | 'premise' | '
 }
 
 /** How this table wants its story told, sent with every turn so a change by the host takes effect at once. */
-export function styleNote(game: Game): string[] {
+function styleNote(game: Game): string[] {
   return ['Table style (set by the host; follow it in every scene):', styleText(game.s.table.style), ''];
 }
 
@@ -271,7 +271,7 @@ export function languageNote(game: Game): string[] {
  * A hero's gender as the DM must use it. Stated on every turn so it never drifts,
  * with the exact German words where the table plays in German.
  */
-export function genderNote(c: Character, lang: Lang): string {
+function genderNote(c: Character, lang: Lang): string {
   const de = lang === 'de';
   const cls = classLabel('de', c.className, c.gender);
   if (c.gender === 'female') return de ? `female, she/her (German: sie/ihr, "die ${cls}")` : 'female, she/her';
@@ -353,7 +353,7 @@ function partyLines(game: Game, withBackstory: boolean): string[] {
 }
 
 /** Companions travelling with the party, one line each. Empty when there are none. */
-export function companionLines(game: Game, combat = false): string[] {
+function companionLines(game: Game, combat = false): string[] {
   const list = game.s.companions;
   if (!list.length) return [];
   return [
@@ -483,7 +483,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
 }
 
 /** A monster's look in a few words, so narration matches the token. */
-export function describeLook(l: MonsterLook): string {
+function describeLook(l: MonsterLook): string {
   const parts = [`${l.size} ${l.color} ${l.body}`];
   if (l.heads > 1) parts.push(`${l.heads} heads`);
   if (l.arms > 2) parts.push(`${l.arms} arms`);

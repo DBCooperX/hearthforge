@@ -31,7 +31,7 @@ interface Saved {
   accounts: Record<string, Ledger>;
 }
 
-export interface CreditAccount { id: string; username: string; role: 'player' | 'innkeeper' }
+interface CreditAccount { id: string; username: string; role: 'player' | 'innkeeper' }
 
 /** What a cost was for. */
 export type CostKind = 'claude' | 'voice' | 'images' | 'sound';
