@@ -14,6 +14,7 @@ import { MapView } from './components/MapView';
 import { FightEndBanner, SurpriseBanner, useFightEnd } from './components/FightEnd';
 import { TurnCallout } from './components/TurnCallout';
 import { CheckRoll } from './components/CheckRoll';
+import { DiceTray } from './components/DiceTray';
 import { BattleReady } from './components/BattleReady';
 import { PartyPanel } from './components/PartyPanel';
 import { PartyOverview } from './components/PartyOverview';
@@ -536,6 +537,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
         {overlay === 'map' && !combat && <MapOverlay {...travel} onClose={() => setOverlay(null)} />}
         <MobileTabs pane={shownPane} fighting={fighting} storyNew={logLength > storySeen.current} onPane={setPane} />
         {inn}
+        <DiceTray state={state} />
         <CheckRoll state={state} playerId={playerId} send={send} />
         <BattleReady state={state} playerId={playerId} onReady={() => send({ t: 'battle_ready' })} />
         <Toasts conn={conn} />

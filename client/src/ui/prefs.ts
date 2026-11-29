@@ -5,6 +5,7 @@ import type { InvFilter, InvSort } from '../../../shared/inventory';
 
 import { DEFAULT_BATTLE_NARRATION, type BattleNarrationMode } from '../../../shared/battleNarration';
 import type { TextSize } from './labels';
+import { isSkin, type DiceSkin } from '../dice/skins';
 
 /** How big the faces beside the speakers of the story are. */
 export type StoryPortraits = 'large' | 'small' | 'off';
@@ -39,6 +40,10 @@ export interface Prefs {
   battleGround: 'painted' | 'pixel';
   /** Rain, snow, fog and the light of the hour drawn over the maps. Off shows plain maps (and saves battery on phones). */
   weatherFx: boolean;
+  /** Dice that roll in 3D when a roll is made. Off shows the flat die. */
+  dice3d: boolean;
+  /** The look of the dice. */
+  diceSkin: DiceSkin;
   /** A short buzz on a phone that supports it (Android) when your hero is hurt or lands a critical hit. */
   vibrate: boolean;
   /** The campfire screen that opens after a long rest in the open. Off keeps the camp as a card in the story. */
@@ -46,11 +51,15 @@ export interface Prefs {
 }
 
 const KEY = 'hearthforge.prefs';
-const DEFAULTS: Prefs = { sounds: true, soundVolume: 0.5, master: 1, masterMuted: false, mixerOpen: false, textSize: 'normal', invSort: 'manual', invFilter: 'all', creatorDetailed: false, edgeScroll: true, turnReminder: 20, chatChime: true, chatChimeVolume: 0.5, battleNarration: DEFAULT_BATTLE_NARRATION, storyPortraits: 'large', battleGround: 'painted', weatherFx: true, vibrate: true, campfire: true };
+const DEFAULTS: Prefs = { sounds: true, soundVolume: 0.5, master: 1, masterMuted: false, mixerOpen: false, textSize: 'normal', invSort: 'manual', invFilter: 'all', creatorDetailed: false, edgeScroll: true, turnReminder: 20, chatChime: true, chatChimeVolume: 0.5, battleNarration: DEFAULT_BATTLE_NARRATION, storyPortraits: 'large', battleGround: 'painted', weatherFx: true, dice3d: true, diceSkin: 'ivory', vibrate: true, campfire: true };
 const SCALE: Record<TextSize, string> = { normal: '1', large: '1.12', larger: '1.25' };
 
 function load(): Prefs {
-  try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) }; } catch { return { ...DEFAULTS }; }
+  try {
+    const p = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) };
+    if (!isSkin(p.diceSkin)) p.diceSkin = DEFAULTS.diceSkin;
+    return p;
+  } catch { return { ...DEFAULTS }; }
 }
 
 let current = load();

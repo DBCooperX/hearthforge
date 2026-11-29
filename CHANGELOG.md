@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Rolling 3D dice
+- **A real d20.** When you press Roll for a check, a solid twenty-sided die (opposite faces add up to 21, like a real one) is thrown, bounces and settles on the number the server rolled. The die never decides anything: it always lands on the game's number, and the details of the roll (the total, success or failure) appear when it has landed. Other players watching the check see the same die. A natural 20 glows gold, a natural 1 red.
+- **Every other roll too.** Attacks, saves and the monsters' rolls in the story throw a die across the top of the screen, with two dice for advantage or disadvantage (the one that counted stays bright) and the total beneath. The roll in the story log and the blow on the battle map wait for the die to land.
+- **Looks.** Settings → Game → **3D dice**: switch them off for the flat die, or pick Ivory, Obsidian, Emerald, Ruby, Sapphire or Gilded. The choice is kept in this browser. Reduced motion shows the die already at rest. Drawn by the browser with CSS 3D, no library and nothing downloaded; it works on phones.
+- English and German.
+
 ### Rule tooltips everywhere
 - **Rules cards in the story.** Spells, conditions and rules words in the story log now explain themselves: hover (or tap on a phone or tablet) **Fireball**, *poisoned*, *opportunity attack* or *concentration* and a short card shows the SRD rule. Names of people, places, items, heroes and monsters keep their own cards and win where a word is both. Spells show their level, their cost and what they do; conditions show what they do in a fight.
 - **One index, used everywhere.** The same words also explain themselves in the hotbar tips, the character sheet, item descriptions and the creator (the old glossary words are part of it). The condition chips on the party cards and the sheet now use the same floating tooltip, and the words inside it have cards too.

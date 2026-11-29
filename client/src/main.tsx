@@ -32,6 +32,7 @@ import './handout.css';
 import './camp.css';
 import './home.css';
 import './mobile.css';
+import './dice.css';
 import './ui/prefs';
 
 // The server's own icons are optional; never wait long for them.

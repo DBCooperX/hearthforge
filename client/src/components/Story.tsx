@@ -17,7 +17,9 @@ import { HEX_MILES, direction, formatHours, hexDistance } from '../../../shared/
 import type { CombatState, GameState, LogEntry, RollInfo, SceneMeta } from '../../../shared/types';
 import { monsterUrl, monsterVariant } from '../game/monsterArt';
 import { artOfCharacter, heroPortraitUrl, onPortraitLoaded, paintedPortraitUrl } from '../game/heroArt';
-import { usePrefs } from '../ui/prefs';
+import { getPrefs, usePrefs } from '../ui/prefs';
+import { DICE_MS } from '../dice/geometry';
+import { reducedMotion } from './Die3D';
 import type { CreatureType, Size } from '../../../shared/monsterLook';
 import { playerId, useTypingSignal, type Connection } from '../net';
 import { useT, type Translate } from '../i18n';
@@ -240,13 +242,15 @@ const signed = (n: number) => (n >= 0 ? `+ ${n}` : `− ${-n}`);
 /** A d20 roll with its breakdown. New rolls tumble for a moment before the result lands. */
 function DiceRoll({ roll, animate }: { roll: RollInfo; animate: boolean }) {
   const t = useT();
+  // With 3D dice the number waits for them to land.
+  const settle = getPrefs().dice3d && !reducedMotion() ? Math.ceil(DICE_MS / 70) : 9;
   const [face, setFace] = useState<number | null>(animate ? 1 + Math.floor(Math.random() * 20) : null);
   useEffect(() => {
     if (!animate) return;
     let ticks = 0;
     const timer = setInterval(() => {
       ticks++;
-      if (ticks >= 9) { clearInterval(timer); setFace(null); }
+      if (ticks >= settle) { clearInterval(timer); setFace(null); }
       else setFace(1 + Math.floor(Math.random() * 20));
     }, 70);
     return () => clearInterval(timer);
