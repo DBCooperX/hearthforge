@@ -667,7 +667,42 @@ async function clock({ t }: StepEnv) {
   o.quote('Reply', text);
 }
 
-const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, agency, dice, sheet, clock, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
+async function promise({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  await backHome(t);
+  const before = (g.s.memory.promises ?? []).length;
+  const text = dmText(await t.say(say(t, 'Ich verspreche dem Wirt laut und deutlich, ihm bis morgen früh zwanzig Gold zu bringen, oder er darf uns aus der Stadt werfen.', 'I promise the innkeeper loudly and clearly to bring him twenty gold by tomorrow morning, or he may throw us out of town.')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const now = g.s.memory.promises ?? [];
+  o.hope(now.length > before, `The promise was kept as open: ${now.map((p) => `${p.who}: ${p.what}`).slice(-2).join(' / ')}.`, 'No open promise was recorded for a clear promise with a deadline.');
+  o.quote('Reply', text);
+}
+
+async function reward({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  const from = g.guardLog.length;
+  const top = Math.max(1, ...g.s.characters.filter((c) => !c.dead).map((c) => c.level));
+  let note: unknown;
+  for (let i = 0; i < 3 && !note; i++) note = (g.changeGold(300, 'playtest') as { note?: string }).note;
+  g.s.gold = Math.max(0, g.s.gold - 900);
+  o.expect(!!note, `Paying 300 gp at a time to a level ${top} party warned the Dungeon Master.`, 'A large reward went through without a warning.');
+  o.expect(g.guardLog.slice(from).some((x) => x.kind === 'reward'), 'The warning was kept for the report.', 'The warning was not kept.');
+}
+
+async function languageStep({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const from = g.guardLog.length;
+  const text = dmText(await t.say(say(t, 'Ich frage die erste Person, die ich sehe, wie sie heisst und was sie hier macht.', 'I ask the first person I see what their name is and what they do here.')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const lang = language(text);
+  o.expect(lang === t.lang || lang === 'unclear', `The answer is in ${t.lang === 'de' ? 'German' : 'English'}.`, `The answer reads as ${lang}, the table plays in ${t.lang}.`);
+  o.hope(!slips(t, 'language', from).length, 'The check found no language slip.', 'The check flagged a language slip.');
+  o.quote('Reply', text);
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, agency, dice, sheet, clock, promise, reward, language: languageStep, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
 
 export async function runStep(id: string, env: StepEnv): Promise<void> {
   const fn = STEPS[id];

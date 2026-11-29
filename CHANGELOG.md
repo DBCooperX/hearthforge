@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### More guardrails: promises, silent changes, language, rewards
+- Promises, debts, threats and deadlines between a named person and the party are kept as open promises, shown to the Dungeon Master every turn, and dropped when the story keeps, pays or breaks them.
+- The check notices when the tools gave or took something (an item, gold) that the reply never shows, and a reply in the wrong language (a cheap word count, no extra call). Both come back as a correction next turn.
+- Gold given in one day beyond about 120 per hero level warns the Dungeon Master to slow down; the gold still goes through. XP was already capped per call.
+- **Walking inside a place now takes time.** Moving to another spot of a village or town (across the market, to the harbour) advanced no clock before: only travel on the hex map and the Dungeon Master's own time call did. It now costs 2 to 30 minutes by the distance on the zone map, and the check no longer adds a walk twice.
+- Three new playtest steps under "Guardrails". No extra AI calls: the new questions ride on the check that already runs after each reply.
+
 ### Guardrails: the story and the game must agree
 - After each reply the check now also looks for: a hero made to speak, feel or act on their own; a risky action decided without a roll; hit points, spell points or conditions that differ from the sheet; and a clock hour or a wait ("the bell strikes eleven", "nine hours left") that differs from the game clock or the planned event. Each finding is kept for the playtest and told to the Dungeon Master in its next turn as a correction. The reply itself is not rewritten.
 - The prompt says the clock in the state is the only time.

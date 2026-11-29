@@ -499,8 +499,16 @@ export class DmToolsPart {
     if (this.s.gold + delta < 0) throw new GameError(this.t`The party only has ${this.s.gold} gp`);
     this.s.gold += delta;
     this.spoils({ gold: delta });
+    let rich: string | undefined;
+    if (delta > 0) {
+      const day = this.day();
+      const led = (this.goldToday = this.goldToday?.day === day ? this.goldToday : { day, total: 0 });
+      led.total += delta;
+      const top = Math.max(1, ...this.s.characters.filter((c) => !c.dead).map((c) => c.level));
+      if (led.total > 120 * top) { rich = `The party has been given ${led.total} gp today, a lot for level ${top}. Rewards should grow slowly; make the next ones small or in kind.`; this.guardLog.push({ kind: 'reward', text: rich }); }
+    }
     if (delta) this.log('system', (delta > 0 ? this.t`The party gains ${delta} gp` : this.t`The party pays ${-delta} gp`) + (reason.trim() ? ` (${reason.trim().slice(0, 100)})` : '') + '.', { event: { type: 'gold', amount: delta } });
-    return { gold: this.s.gold };
+    return { gold: this.s.gold, ...(rich ? { note: rich } : {}) };
   }
 
   spoils(this: Game, add: { item?: string; gold?: number }) {
