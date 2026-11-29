@@ -1,0 +1,72 @@
+/* ---------- top bar (look review, phase 4) ----------
+   Lettering over the room instead of a row of web buttons: each window is a painted icon with its name
+   under the light, the open one lit in gold. Desktop and tablet in landscape only. */
+
+.ico-painted { display: block; flex: none; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+.ghost .ico-slot { opacity: 0.38; filter: grayscale(0.85) brightness(0.85); }
+
+@media (min-width: 1001px) {
+  .game { grid-template-rows: 50px minmax(0, 1fr); }
+  .topbar { gap: 14px; padding: 0 18px; background: linear-gradient(rgba(8, 6, 4, 0.92), rgba(8, 6, 4, 0.55)); border-bottom: none; box-shadow: none; }
+  .topbar .table-name { font-family: var(--font-story); font-size: var(--fs-lg); }
+
+  .topbar .nav { gap: 2px; margin: 0 6px; }
+  .topbar .nav-btn {
+    height: 44px; padding: 0 12px; gap: 8px; border: none; border-radius: 0; background: none; box-shadow: none; position: relative;
+    font-family: var(--font-story); font-size: var(--fs-md); color: #cdbb98;
+  }
+  .topbar .nav-btn .ico { opacity: 0.8; transition: opacity 0.15s, transform 0.15s; }
+  .topbar .nav-btn:hover:not(:disabled) { background: none; color: var(--gold-hi); }
+  .topbar .nav-btn:hover:not(:disabled) .ico { opacity: 1; transform: translateY(-1px); }
+  .topbar .nav-btn.on, .topbar .nav-btn.on:hover { background: none; color: var(--gold-hi); border: none; box-shadow: none; }
+  .topbar .nav-btn.on .ico { opacity: 1; filter: drop-shadow(0 0 6px rgba(243, 207, 136, 0.55)); }
+  .topbar .nav-btn.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 1px; background: var(--gold-hi); box-shadow: 0 0 8px rgba(243, 207, 136, 0.6); }
+  .topbar .nav-btn:disabled { opacity: 0.4; }
+  .topbar .nav-btn .kbd { position: absolute; top: 2px; right: 0; }
+  .topbar .nav-btn.icon-only { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+  .topbar .nav-btn.icon-only:hover:not(:disabled), .topbar .nav-btn.icon-only.on { background: rgba(217, 168, 91, 0.12); }
+  .topbar .nav-btn.icon-only.on::after { display: none; }
+  .topbar .chat-toggle { font-family: var(--font-story); font-size: var(--fs-md); }
+}
+
+/* ---------- home screen (look review, phase 4) ----------
+   No big framed panel: the tables are lines of lettering on the dim tavern, the one you sit at lit in gold. */
+@media (min-width: 1001px) {
+  .panel.lobby.home { background: linear-gradient(rgba(10, 8, 6, 0.5), rgba(10, 8, 6, 0.78)); border: none; box-shadow: none; }
+  .panel.lobby.home::before, .panel.lobby.home::after, .lobby.home .win-corner { display: none; }
+  .lobby.home .home-head { border-bottom: 1px solid rgba(217, 168, 91, 0.16); }
+  .lobby.home .home-tab-btn, .lobby.home .home-tab-btn.on { background: none; border-color: transparent; }
+  .lobby.home .home-tab-text small { font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); }
+
+  .lobby.home .table-group-title { font-size: var(--fs-lg); }
+  .lobby.home .tables { gap: 0; }
+  .lobby.home .table-card {
+    padding: 14px 16px; border: none; border-radius: 0; color: var(--text); background: none; box-shadow: none;
+    border-bottom: 1px solid rgba(217, 168, 91, 0.12); transition: background 0.15s;
+  }
+  .lobby.home .table-card:hover { background: linear-gradient(90deg, rgba(217, 168, 91, 0.1), transparent 85%); }
+  .lobby.home .table-card.mine, .lobby.home .table-card.invited { box-shadow: inset 3px 0 0 var(--gold); }
+  .lobby.home .table-card.invited { box-shadow: inset 3px 0 0 var(--ember); }
+  .lobby.home .table-title { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); color: var(--gold-hi); letter-spacing: 0; }
+  .lobby.home .table-name { border-bottom-color: rgba(243, 207, 136, 0.3); }
+  .lobby.home .table-name:hover, .lobby.home .table-name:focus-visible { color: #fff2d6; }
+  .lobby.home .table-meta { font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); color: var(--muted); }
+  .lobby.home .table-meta .status { font-family: var(--font-body); font-style: normal; font-size: var(--fs-xs); color: #e0a060; }
+  .lobby.home .table-meta .status:not(.playing) { color: #8fc27f; }
+  .lobby.home .table-card .muted { color: var(--muted); }
+  .lobby.home .table-players { gap: 4px 14px; font-size: var(--fs-md); }
+  .lobby.home .who { padding: 0; background: none; color: var(--muted); }
+  .lobby.home .who.here { color: var(--text); }
+  .lobby.home .table-join button:not(.more) {
+    padding: 8px 18px; border-radius: 22px; font-family: var(--font-story); font-size: var(--fs-md);
+    background: rgba(10, 8, 6, 0.5); border: 1px solid rgba(217, 168, 91, 0.45); color: var(--gold-hi); box-shadow: none;
+  }
+  .lobby.home .table-join button.seat-back { background: linear-gradient(#e9b25c, #b8782c); border-color: transparent; color: #24160a; }
+  .lobby.home .table-join .more { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: none; border: 1px solid rgba(217, 168, 91, 0.25); color: var(--gold); box-shadow: none; }
+  .lobby.home .table-manage { border-top-color: rgba(217, 168, 91, 0.2); }
+  .lobby.home .table-manage .link { color: var(--gold-hi); }
+  .lobby.home .table-manage .link.danger { color: #e48a78; }
+
+  .lobby.home .online-now { border: none; background: none; padding: 4px 6px; }
+  .lobby.home .online-now li, .lobby.home .online-list > * { background: none; }
+}

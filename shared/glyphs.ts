@@ -259,6 +259,14 @@ const SHOP: Table = {
 const UI: Table = {
   short_rest: 'campfire', long_rest: 'moon', gold: 'two-coins', level_up: 'upgrade', inspiration: 'sparkles', flag: 'flying-flag', lock: 'padlock', crown: 'crown', bolt: 'lightning-helix', star: 'star-medal', haggle: 'conversation', hero: 'shield', npc: 'human-face', monster: 'orc-head', sparks: 'sparkles', party: 'three-friends', rules: 'gears', story: 'open-book', quill: 'quill-ink',
   hp: 'heart', ambush: 'plain-dagger', dice: 'dice-six-faces-six', edit: 'quill-ink', reaction: 'crossed-swords', delve: 'stairs', book: 'spell-book',
+  // The interface's own symbols (ui/icons.tsx): the top bar, window titles, footers. The line drawing stays until one is painted.
+  icon_character: 'visored-helm', icon_inventory: 'knapsack', icon_journal: 'book-cover', icon_map: 'treasure-map', icon_settings: 'cog',
+  icon_table: 'round-table', icon_weight: 'weight', icon_coin: 'two-coins', icon_quest: 'scroll-unfurled', icon_people: 'human-face',
+  icon_places: 'map-pin', icon_lore: 'open-book', icon_sword: 'broadsword', icon_shield: 'shield', icon_heart: 'heart', icon_boot: 'leather-boot',
+  icon_innkeeper: 'old-key',
+  // Empty equipment slots in the inventory, shown faded.
+  slot_head: 'barbute', slot_amulet: 'gem-pendant', slot_armor: 'breastplate', slot_cloak: 'cloak', slot_mainHand: 'broadsword', slot_offHand: 'round-shield',
+  slot_ring: 'diamond-ring', slot_hands: 'gauntlet', slot_waist: 'belt', slot_boots: 'leather-boot',
 };
 
 /** Trophies of the journal. */

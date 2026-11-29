@@ -178,11 +178,11 @@
   .journal .notes small, .journal .stamp { font-size: var(--fs-xs); }
 
   /* ---- map window ---- */
-  .win.bigmap .maptabs { gap: 24px; margin-bottom: 10px; border-bottom: 1px solid rgba(217, 168, 91, 0.14); max-width: none; }
-  .win.bigmap .maptabs button { flex: none; padding: 4px 0 9px; border: none; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-story); font-size: var(--fs-lg); color: var(--muted); position: relative; }
-  .win.bigmap .maptabs button:hover:not(:disabled) { color: var(--text); filter: none; }
-  .win.bigmap .maptabs button.on { color: var(--gold-hi); }
-  .win.bigmap .maptabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--gold); }
+  .maptabs { gap: 24px; margin-bottom: 10px; border-bottom: 1px solid rgba(217, 168, 91, 0.14); max-width: none; }
+  .maptabs button { flex: none; padding: 4px 0 9px; border: none; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-story); font-size: var(--fs-lg); color: var(--muted); position: relative; }
+  .maptabs button:hover:not(:disabled) { color: var(--text); filter: none; }
+  .maptabs button.on { color: var(--gold-hi); }
+  .maptabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--gold); }
   .win.bigmap .zonemap, .win.bigmap .hexmap { border: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.6), 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 0 60px rgba(60, 35, 10, 0.45); }
   .win.bigmap .hexmap-hint { border-top: none; background: none; padding: 10px 2px 0; font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); color: #cbbda3; }
   .win.bigmap .hexmap-hint b { font-style: normal; color: var(--gold-hi); }
