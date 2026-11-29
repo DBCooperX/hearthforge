@@ -1,6 +1,8 @@
-# Play-test checklist for 0.9.0
+# Play-test checklist for 0.99
 
 These features pass their automated tests and the scripted fallback, but have **not** been played against the live AI Dungeon Master (set `ANTHROPIC_API_KEY`). Play a short session with a spellcaster and a martial hero, tick what works and note what does not (the Innkeeper's **Log** page shows every DM call).
+
+Since 0.9.0 many features were added (see the [changelog](../CHANGELOG.md)). Play-test the newest ones first: the new sections below (Campfire rests, Guided level up, Rolling dice, Companions and voices, Backups, Phones) have the least real play behind them.
 
 ## Spells
 - [ ] Cast an attack cantrip, a saving-throw spell (Fireball on a group) and a healing spell in a fight.
@@ -49,6 +51,27 @@ These features pass their automated tests and the scripted fallback, but have **
 
 ## Sound and art
 - [ ] Combat action bar icons (Attack, spells, features) and skill, feat and spell icons show on the sheet.
+
+## Campfire rests
+- [ ] Take a long rest outside a safe place with two or more heroes: the camp opens, asks for the watch order, and a night attack falls on whoever is on watch.
+- [ ] Companions at the fire speak and can ask a hero a question; answer one and leave the camp. A rest the Dungeon Master calls itself gets the same scene.
+
+## Guided level up
+- [ ] Level a hero up (test mode is fine): the guide opens by itself when nothing else is going on, shows what the level brought and walks through each choice, in English and German.
+
+## Rolling dice
+- [ ] Press Roll on a check: the d20 lands on the server's number and the result appears afterwards. Advantage shows two dice. Try every dice look and the flat die, on a phone too.
+
+## Companions and voices
+- [ ] Take a companion along: it travels, fights by stance and speaks in its own voice. With ElevenLabs on, different people sound different.
+- [ ] Settled facts: ask a named person the same thing in two scenes and get the same answer.
+
+## Backups and the own library
+- [ ] Innkeeper → Backups: back up now, download the zip and restore it on a spare install: pictures, sounds and icons come back.
+- [ ] Ask the Dungeon Master for a sound or music mood and check that the library finds or orders one that fits.
+
+## Phones and tablets
+- [ ] Play a short session on an Android phone and a tablet: battle board first, the story, the hotbar, the party overview and the inventory all usable.
 
 ## Multiplayer
 - [ ] Two browsers at one table: seats, ready check, whisper in table talk, an opportunity-attack prompt that waits for the right player only.
