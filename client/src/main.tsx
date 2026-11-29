@@ -34,6 +34,7 @@ import './camp.css';
 import './home.css';
 import './explore.css';
 import './battle.css';
+import './windows.css';
 import './mobile.css';
 import './dice.css';
 import './ui/prefs';

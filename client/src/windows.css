@@ -1,0 +1,69 @@
+/* ---------- windows (look review, after the battle screen) ----------
+   The inventory is the pattern: the hero stands painted in the middle, the gear sits in round sockets
+   around them, numbers stand on their own without boxes, and the hero tabs are portrait rings. The help
+   text moves into a tooltip. Desktop and tablet in landscape only; the phone layout is untouched. */
+
+.inv-help { display: none; }
+
+@media (min-width: 1001px) {
+  /* ---- hero tabs: portrait rings with the name beside them, no folder tabs ---- */
+  .hero-tabs { gap: 4px; padding: 12px 22px 0; border-bottom: 1px solid rgba(217, 168, 91, 0.14); }
+  .hero-tab { flex: 0 1 200px; gap: 10px; padding: 4px 10px 10px 4px; border: none; border-radius: 0; background: none; top: 0; }
+  .hero-tab:hover:not(:disabled) { background: none; border: none; }
+  .hero-tab.on { background: none; box-shadow: inset 0 -2px 0 var(--gold); }
+  .hero-tab.drop { box-shadow: inset 0 -2px 0 var(--ok); }
+  .hero-tab-face { width: 46px; height: 46px; }
+  .hero-tab-face img.hero-art { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; opacity: 0.65; box-shadow: 0 0 0 2px rgba(217, 168, 91, 0.3); transition: opacity 0.15s, box-shadow 0.15s; }
+  .hero-tab:hover .hero-tab-face img.hero-art { opacity: 0.9; }
+  .hero-tab.on .hero-tab-face img.hero-art { opacity: 1; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px rgba(243, 207, 136, 0.4); }
+  .hero-tab-hp { height: 2px; background: rgba(0, 0, 0, 0.5); }
+  .hero-tab.on .hero-tab-text b { color: var(--gold-hi); }
+
+  /* ---- inventory ---- */
+  .win.inventory { --win-w: 1000px; }
+  .win.inventory .inv-body { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); }
+  .win.inventory .doll { border-right: none; background: none; padding: 18px 22px 20px 26px; }
+  .win.inventory .doll-name h2 { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); letter-spacing: 0; }
+  .win.inventory .doll-name small { font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); }
+  .win.inventory .doll-stage { border: none; box-shadow: none; padding: 4px 0; background: radial-gradient(ellipse 46% 50% at 50% 50%, rgba(255, 170, 80, 0.15), transparent 70%); }
+  .win.inventory .doll-stage .col { gap: 14px; }
+  .win.inventory .figure { min-height: 380px; }
+  .win.inventory .figure::after { bottom: 6px; width: 190px; }
+  .win.inventory .figure:has(.painted-portrait)::after { display: none; }
+  .win.inventory .figure img.painted-figure { width: 250px; height: 380px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.7)); }
+  .win.inventory .figure img.painted-portrait { width: 230px; height: 230px; border-radius: 50%; object-fit: cover; filter: none; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7); }
+
+  /* Gear sockets: round, sunk into the dark. */
+  .win.inventory .slot-cell { width: 62px; height: 62px; border-radius: 50%; border: none; background: radial-gradient(circle, #231b14, #0e0b08); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(217, 168, 91, 0.14); }
+  .win.inventory .slot-cell.filled { box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 0 1px color-mix(in srgb, var(--rar) 70%, transparent); }
+  .win.inventory .slot-cell.valid { box-shadow: 0 0 0 2px var(--ok), 0 0 12px rgba(108, 192, 108, 0.6); }
+  .win.inventory .slot-cell .ghost { opacity: 0.45; }
+  .win.inventory .slot-cell.unusable::after { border-radius: 50%; }
+
+  /* Numbers on their own. */
+  .win.inventory .doll-stats { gap: 0; padding: 4px 0 0; }
+  .win.inventory .doll-stats > div { background: none; border: none; grid-template-columns: auto; padding: 4px 2px; border-radius: 4px; }
+  .win.inventory .doll-stats > div svg { display: none; }
+  .win.inventory .doll-stats b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; text-align: center; }
+  .win.inventory .doll-stats small { font-size: var(--fs-xs); }
+
+  /* ---- the backpack ---- */
+  .win.inventory .bag { padding: 18px 26px 20px 8px; }
+  .win.inventory .filters { gap: 18px; border-bottom: 1px solid rgba(217, 168, 91, 0.14); flex: 1 1 100%; padding-bottom: 8px; }
+  .win.inventory .filters button { padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-story); font-size: var(--fs-md); position: relative; }
+  .win.inventory .filters button:hover:not(:disabled) { color: var(--text); filter: none; }
+  .win.inventory .filters button.on { background: none; color: var(--gold-hi); }
+  .win.inventory .filters button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 2px; background: var(--gold); }
+  .win.inventory .bag-grid { grid-template-columns: repeat(5, 84px); gap: 12px; justify-content: start; padding: 4px 0; border: none; background: none; box-shadow: none; }
+  .win.inventory .bag-grid .cell { width: 84px; height: 84px; border-radius: 8px; }
+  .win.inventory .bag-grid .cell.filled { border: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 75%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.6); }
+  .win.inventory .bag-grid .cell.filled.rare, .win.inventory .bag-grid .cell.filled.very_rare, .win.inventory .bag-grid .cell.filled.legendary, .win.inventory .bag-grid .cell.filled.artifact { box-shadow: 0 0 0 1px var(--rar), 0 0 14px color-mix(in srgb, var(--rar) 40%, transparent); }
+  .win.inventory .bag-grid .item-name { display: none; }
+  .win.inventory .qty { background: none; border: none; font-family: var(--font-story); font-size: var(--fs-sm); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+
+  /* ---- footer: weight, help and gold ---- */
+  .win.inventory .win-foot { background: none; border-top: 1px solid rgba(217, 168, 91, 0.12); padding: 12px 26px; }
+  .win.inventory .inv-hint { display: none; }
+  .win.inventory .inv-help { display: inline; flex: 1; text-align: center; font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); color: var(--muted); cursor: help; text-decoration: underline dotted rgba(217, 168, 91, 0.4); text-underline-offset: 3px; }
+  .win.inventory .purse { font-size: var(--fs-xl); color: var(--gold-hi); }
+}
