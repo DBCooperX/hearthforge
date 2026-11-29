@@ -8,6 +8,7 @@
 import { tileWalkable, type Biome } from '../../../shared/battlemap';
 import { LOOKS, type Look } from './battleTiles';
 import { INK, canvas, hex, mix, seeded, smoothClosed, type P, type RGB } from './ink';
+import type { GroundArt } from './groundArt';
 
 const css = (c: RGB, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 const lit = (c: RGB, t: number) => mix(c, hex('#fff1d6'), t);
@@ -40,6 +41,8 @@ interface Ctx {
   rnd: () => number;
   n1: (x: number, y: number) => number;
   n2: (x: number, y: number) => number;
+  /** Painted textures and things from the server, when this kind of place has them. */
+  art: GroundArt | null;
 }
 
 /**
@@ -117,6 +120,78 @@ function wash(ctx: CanvasRenderingContext2D, g: Ctx, base: RGB, light: RGB, dark
     ctx.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (rnd() - 0.5) * 3, y + Math.sin(a) * len * 0.5 + (rnd() - 0.5) * 3, x + Math.cos(a) * len, y + Math.sin(a) * len);
     ctx.stroke();
   }
+}
+
+// ---- Painted textures ---------------------------------------------------------------------------
+
+/** Soft patches over the picture (white where they are), about three squares across. */
+function patches(g: Ctx, salt: number, size = 3): HTMLCanvasElement {
+  const R = 4, w = g.W * R, h = g.H * R;
+  const small = canvas(w, h);
+  const sctx = small.getContext('2d')!;
+  const img = sctx.createImageData(w, h);
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const n = g.n2(px / R / size + salt * 17.3, py / R / size - salt * 9.1);
+    const a = Math.max(0, Math.min(1, (n - 0.42) / 0.16));
+    const i = (py * w + px) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+    img.data[i + 3] = Math.round(a * a * (3 - 2 * a) * 255);
+  }
+  sctx.putImageData(img, 0, 0);
+  const big = canvas(g.W * g.S, g.H * g.S);
+  const bctx = big.getContext('2d')!;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(small, 0, 0, big.width, big.height);
+  return big;
+}
+
+/**
+ * A seamless painted texture over the whole picture, one repeat to span squares. A second copy, shifted, shows through
+ * soft patches so the repeat does not catch the eye, and broad light and dark washes keep the ground from looking even.
+ */
+function texFill(ctx: CanvasRenderingContext2D, g: Ctx, img: HTMLCanvasElement, span = 4, salt = 1) {
+  const w = g.W * g.S, h = g.H * g.S, k = (span * g.S) / img.width;
+  const fill = (c: CanvasRenderingContext2D, dx: number, dy: number) => {
+    const pat = c.createPattern(img, 'repeat');
+    if (!pat) return;
+    pat.setTransform(new DOMMatrix().translateSelf(dx, dy).scaleSelf(k, k));
+    c.fillStyle = pat;
+    c.fillRect(0, 0, w, h);
+  };
+  fill(ctx, -g.S * span * 0.21 * salt, -g.S * span * 0.13 * salt);
+  const c2 = canvas(w, h);
+  const x2 = c2.getContext('2d')!;
+  fill(x2, g.S * span * 0.47, g.S * span * 0.61);
+  x2.globalCompositeOperation = 'destination-in';
+  x2.drawImage(patches(g, salt), 0, 0);
+  ctx.drawImage(c2, 0, 0);
+  // Broad washes of light and shade, a few squares across.
+  const rnd = seeded(salt * 7919 + g.W * 31 + g.H);
+  for (let i = 0; i < g.W * g.H * 0.12; i++) {
+    const x = rnd() * w, y = rnd() * h, r = g.S * (1.5 + rnd() * 3);
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const c = rnd() > 0.45 ? 'rgba(14,10,8,' : 'rgba(255,236,200,';
+    grad.addColorStop(0, `${c}${0.07 + rnd() * 0.08})`);
+    grad.addColorStop(1, `${c}0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+
+/**
+ * Where a painted tree, boulder or piece of furniture stands up on the board (the browser draws it upright on top):
+ * a soft dark patch on its square, thrown a little down and to the right, so it sits on the ground and does not float.
+ */
+function footShadow(ctx: CanvasRenderingContext2D, g: Ctx, x: number, y: number, r: number) {
+  const S = g.S, cx = (x + 0.58) * S, cy = (y + 0.66) * S, R = S * r;
+  const grad = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R);
+  grad.addColorStop(0, 'rgba(10,7,6,0.55)');
+  grad.addColorStop(0.6, 'rgba(10,7,6,0.3)');
+  grad.addColorStop(1, 'rgba(10,7,6,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, R * 1.15, R * 0.85, 0.25, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 const each = (g: Ctx, test: Test, fn: (x: number, y: number, ch: string) => void) => {
@@ -431,23 +506,28 @@ function wallTop(ctx: CanvasRenderingContext2D, g: Ctx) {
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** The painted ground for a map, size pixels per square. Always the same picture for the same map. */
-export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanvasElement {
-  const key = `${biome}|${size}|${rows.join('/')}`;
+export function paintedGround(rows: string[], biome: Biome, size = 64, art: GroundArt | null = null): HTMLCanvasElement {
+  const key = `${biome}|${size}|${art?.stamp ?? ''}|${rows.join('/')}`;
   const hit = cache.get(key);
   if (hit) return hit;
   let seed = 7;
   for (const ch of key) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0;
   const look = LOOKS[biome] ?? LOOKS.dungeon;
-  const g: Ctx = { rows, W: rows[0]?.length ?? 1, H: rows.length || 1, S: size, look, rnd: seeded(seed), n1: noise2(seed), n2: noise2(seed ^ 0x5bd1e995) };
+  const g: Ctx = { rows, W: rows[0]?.length ?? 1, H: rows.length || 1, S: size, look, rnd: seeded(seed), n1: noise2(seed), n2: noise2(seed ^ 0x5bd1e995), art };
+  const L = art?.layers ?? {}, things = art?.things ?? {};
   const out = canvas(g.W * g.S, g.H * g.S);
   const ctx = out.getContext('2d')!;
   const S = g.S;
   const [g0, g1, g2] = look.ground.map(hex) as [RGB, RGB, RGB];
 
   // The ground everywhere, then what this kind of place has underfoot.
-  wash(ctx, g, g0, lit(g2, 0.1), dim(g1, 0.1), 30);
   const floorLike: Test = (c) => c === '.' || c === 't';
-  if (biome === 'tavern') {
+  if (L.ground) {
+    texFill(ctx, g, L.ground, 4, 1);
+  } else wash(ctx, g, g0, lit(g2, 0.1), dim(g1, 0.1), 30);
+  if (L.ground) {
+    // The painted ground already has its planks, flagstones or grass.
+  } else if (biome === 'tavern') {
     layer(ctx, g, mask(g, floorLike, 0.1), (c) => planks(c, g, hex('#7f5a37')));
   } else if (biome === 'dungeon') {
     flagstones(ctx, g);
@@ -459,14 +539,15 @@ export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanv
   const isRough: Test = (c) => c === ',';
   if (any(g, isRough)) {
     const m = mask(g, isRough, 0.35, 0.02);
-    switch (look.rough) {
+    if (L.rough) layer(ctx, g, m, (c) => texFill(c, g, L.rough!, 3, 2));
+    else switch (look.rough) {
       case 'mud': layer(ctx, g, m, (c) => wash(c, g, hex('#56432f'), hex('#6e573f'), hex('#3a2d20'), 30, 0.1)); break;
       case 'brush': layer(ctx, g, m, (c) => wash(c, g, dim(g0, 0.15), hex('#4f7a3c'), dim(g1, 0.3), 20)); break;
       case 'grass': layer(ctx, g, m, (c) => wash(c, g, mix(g0, hex('#8fa650'), 0.4), hex('#a8b860'), g1, 20, -1.4)); break;
       case 'scree': layer(ctx, g, m, (c) => wash(c, g, mix(g0, hex('#8f8a84'), 0.4), hex('#b0aba4'), hex('#4a4744'), 20)); break;
       default: layer(ctx, g, m, (c) => wash(c, g, dim(g0, 0.12), lit(g2, 0.15), dim(g1, 0.3), 20));
     }
-    if (look.rough === 'brush') tufts(ctx, g, hex('#6f9a4a'), 9, isRough);
+    if (L.rough) { /* painted */ } else if (look.rough === 'brush') tufts(ctx, g, hex('#6f9a4a'), 9, isRough);
     else if (look.rough === 'grass') tufts(ctx, g, hex('#a8b860'), 12, isRough);
     else if (look.rough === 'scree') pebbles(ctx, g, hex('#8f8a84'), 6, 0.05, isRough);
     else if (look.rough === 'rubble') pebbles(ctx, g, hex(look.wall[0]), 5, 0.06, isRough);
@@ -477,7 +558,8 @@ export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanv
   const isDeck: Test = (c) => c === '=' || (look.prop === 'table' && c === 't' && biome !== 'tavern');
   if (any(g, isDeck)) {
     const m = mask(g, isDeck, look.deck === 'dirt' ? 0.4 : 0.12, look.deck === 'dirt' ? 0.03 : 0);
-    if (look.deck === 'planks') layer(ctx, g, m, (c) => planks(c, g, hex('#8d6e4a')));
+    if (L.deck) layer(ctx, g, m, (c) => texFill(c, g, L.deck!, 3, 3));
+    else if (look.deck === 'planks') layer(ctx, g, m, (c) => planks(c, g, hex('#8d6e4a')));
     else if (look.deck === 'cobble') layer(ctx, g, m, (c) => cobbles(c, g, hex('#8a857b')));
     else layer(ctx, g, m, (c) => wash(c, g, hex('#8a7250'), hex('#9a825e'), hex('#6a5a44'), 30, 0));
   }
@@ -488,10 +570,13 @@ export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanv
     const [shallow, deep] = look.water.map(hex) as [RGB, RGB];
     layer(ctx, g, mask(g, isWater, 0.3, 0.1), (c) => { c.fillStyle = css(dim(g1, 0.45)); c.fillRect(0, 0, out.width, out.height); }, 0.6);
     const wm = mask(g, isWater, 0.3);
-    layer(ctx, g, wm, (c) => wash(c, g, shallow, lit(shallow, 0.2), dim(shallow, 0.15), 10, 0));
+    layer(ctx, g, wm, (c) => (L.water ? texFill(c, g, L.water, 4, 4) : wash(c, g, shallow, lit(shallow, 0.2), dim(shallow, 0.15), 10, 0)));
     const isDeep: Test = (c) => c === 'W';
-    if (any(g, isDeep)) layer(ctx, g, mask(g, isDeep, 0.25), (c) => wash(c, g, deep, shallow, dim(deep, 0.3), 8, 0));
-    layer(ctx, g, wm, (c) => {
+    if (any(g, isDeep)) {
+      if (L.water) layer(ctx, g, mask(g, isDeep, 0.25), (c) => { c.fillStyle = css(dim(deep, 0.35)); c.fillRect(0, 0, out.width, out.height); }, 0.55);
+      else layer(ctx, g, mask(g, isDeep, 0.25), (c) => wash(c, g, deep, shallow, dim(deep, 0.3), 8, 0));
+    }
+    if (!L.water) layer(ctx, g, wm, (c) => {
       c.lineCap = 'round';
       each(g, isWater, (x, y) => {
         for (let i = 0; i < 3; i++) {
@@ -507,7 +592,7 @@ export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanv
     layer(ctx, g, wm, (c) => {
       c.drawImage(mask(g, (ch) => !isWater(ch), 0.3, 0.06), 0, 0);
       c.globalCompositeOperation = 'source-in';
-      c.fillStyle = css(INK, 0.55);
+      c.fillStyle = css(INK, L.water ? 0.3 : 0.55);
       c.fillRect(0, 0, out.width, out.height);
     });
   }
@@ -526,17 +611,30 @@ export function paintedGround(rows: string[], biome: Biome, size = 64): HTMLCanv
     sctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(sh, 0, 0);
     ctx.restore();
-    layer(ctx, g, mask(g, isWall, 0.15, 0.05), (c) => { c.fillStyle = css(INK, 0.9); c.fillRect(0, 0, out.width, out.height); });
-    layer(ctx, g, mask(g, isWall, 0.15, -0.01), (c) => wallTop(c, g));
+    layer(ctx, g, mask(g, isWall, 0.15, 0.05), (c) => { c.fillStyle = css(INK, L.wall ? 0.7 : 0.9); c.fillRect(0, 0, out.width, out.height); });
+    layer(ctx, g, mask(g, isWall, 0.15, -0.01), (c) => (L.wall ? texFill(c, g, L.wall, 3, 5) : wallTop(c, g)));
   }
 
   // Trees, boulders and furniture, each with its shadow and ink.
-  each(g, (c) => c === 'T', (x, y) => tree(ctx, g, x, y));
-  each(g, (c) => c === 'o', (x, y) => boulder(ctx, g, x, y));
-  each(g, (c) => c === 't', (x, y) => prop(ctx, g, x, y));
+  // Trees, boulders and furniture: painted ones stand up on the board (the renderer draws them), so only their shadow
+  // goes on the ground; otherwise they are inked flat, from above.
+  each(g, (c) => c === 'T', (x, y) => (things.tree?.length ? footShadow(ctx, g, x, y, 0.62) : tree(ctx, g, x, y)));
+  each(g, (c) => c === 'o', (x, y) => (things.rock?.length ? footShadow(ctx, g, x, y, 0.5) : boulder(ctx, g, x, y)));
+  each(g, (c) => c === 't', (x, y) => (things.prop?.length ? footShadow(ctx, g, x, y, 0.5) : prop(ctx, g, x, y)));
 
-  // A faint grid, so every square can still be counted.
-  ctx.strokeStyle = css(INK, 0.13);
+  // Light: the middle of the board a little brighter, the rim falling into shade, like a lamp over the table.
+  {
+    const w = out.width, h = out.height;
+    const grad = ctx.createRadialGradient(w * 0.45, h * 0.4, Math.min(w, h) * 0.2, w * 0.5, h * 0.5, Math.max(w, h) * 0.68);
+    grad.addColorStop(0, 'rgba(255,232,190,0.06)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(10,6,4,0.38)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // A faint grid, so every square can still be counted. The squares you can reach get a clearer one when it is your move.
+  ctx.strokeStyle = css(INK, art ? 0.09 : 0.11);
   ctx.lineWidth = Math.max(1, S / 64);
   ctx.beginPath();
   for (let x = 1; x < g.W; x++) { ctx.moveTo(x * S, 0); ctx.lineTo(x * S, out.height); }

@@ -109,6 +109,18 @@ export function mediaRoutes(d: MediaDeps) {
     try {
       if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
       if (req.method === 'GET' && url.pathname === '/api/icons') return json(200, { ...icons.view(), money: moneyNow() });
+      if (url.pathname === '/api/icons/boards') {
+        // Battle boards: the ground and the standing things of each kind of place.
+        if (req.method === 'POST') {
+          const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
+          const payer = { account: accounts.account(req.headers[SESSION_HEADER])?.id };
+          if (body.do === 'make') icons.makeBoards(payer);
+          else if (body.do === 'repaint') icons.repaintBoard(body.biome, body.part, body.hint, payer);
+          else if (body.do === 'enable') icons.setBoardEnabled(body.biome, body.on !== false);
+          else throw new IconError('bad_request');
+        } else if (req.method !== 'GET') return json(405, { error: 'bad_request' });
+        return json(200, { ...icons.boardView(), money: moneyNow() });
+      }
       if (req.method !== 'POST') return json(405, { error: 'bad_request' });
       if (url.pathname === '/api/icons/restore') {
         const restored = icons.restoreZip(new Uint8Array(await readBody(req, ZIP_MAX)));

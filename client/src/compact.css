@@ -226,3 +226,16 @@
 .po-uses { display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--fs-micro); color: var(--muted); }
 .po-uses span { background: #1c1917; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; white-space: nowrap; }
 .po-uses span.out { opacity: 0.45; }
+
+/* Innkeeper → Art → Battle boards */
+.board-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.board-list > li { padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.22); }
+.board-list > li.off { opacity: 0.55; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.board-on { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.board-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.board-part { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.board-part img, .board-empty { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #ff00ff22; }
+.board-empty { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted, #998); font-size: var(--fs-sm); border: 1px dashed rgba(201, 168, 106, 0.35); background: none; }
+.board-part figcaption { font-size: var(--fs-sm); }
+.board-hint { width: 100%; font-size: var(--fs-sm); }

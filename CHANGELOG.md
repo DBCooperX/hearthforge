@@ -12,6 +12,12 @@
 - People of the story now have a status: dead or gone. They are taken out of the scene header and the "who is here" list, the Dungeon Master is told so every turn, and a scene cannot bring them back. Coming back needs `remember_npc` with status alive and a reason in note. The after-reply check marks a person who died or left in the text, and a person killed in a fight is marked dead.
 - New playtest step "The dead stay dead".
 
+### Painted battle board
+- **Painted ground per kind of place.** The picture service paints, once for the whole server, a sheet of ground textures for each of the 13 kinds of place (open ground, rough ground, path or floor, water, wall tops, as that place needs) and a sheet of scenery (trees, boulders, crates, tables). About 25 pictures in all. A place without them keeps the board painted in the browser.
+- **Scenery stands up.** In the 2.5D view, painted trees, rocks and furniture stand on their squares like the miniatures. They turn see-through when they would hide a figure, or the square you point at, behind them, and the row along the near edge stays faint. In the flat view they stand on their square.
+- **Lighter move marks.** The squares you can reach are no longer solid blue: a faint warm tint, a thin grid inside the area, and one fine gold line round its edge. The board's rim falls into shade like a lamp over the table.
+- **Innkeeper → Art → Battle boards** paints the missing pictures (with the cost asked first), paints one again with an optional wish, and switches a place off. The pictures live with the server's own icons, so backups and restores keep them.
+
 ### Live playtest from the Innkeeper
 - **Innkeeper → Server → Playtest** plays the checks of docs/PLAYTEST.md against the live Dungeon Master and writes one downloadable Markdown report: results per step, what the Dungeon Master said, the log lines that matter, the tools it used and what it cost, by model.
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
