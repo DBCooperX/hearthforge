@@ -31,7 +31,7 @@ const STANCE_HELP: Record<CompanionStance, string> = {
 const MIME = 'application/x-hearthforge-item';
 
 
-function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
+export function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
   const t = useT();
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
@@ -46,7 +46,7 @@ function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; m
  * In a fight, what a hero still has: action, bonus action and reaction on the hero whose turn it
  * is, and the reaction on everyone else, as the same pips as the hotbar. Spent ones empty.
  */
-function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
+export function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
   const t = useT();
   const combat = state.phase === 'combat' ? state.combat : null;
   if (!combat || c.dead || c.hp <= 0 || !combat.order.some((o) => o.id === c.id)) return null;

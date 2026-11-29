@@ -20,7 +20,7 @@ export const ITEM_KIND_LABELS = {
   shield: 'Shield', consumable: 'Consumable', wondrous: 'Wondrous item', item: 'Item',
 } as const;
 
-export const NAV_LABELS = { sheet: 'Character', inventory: 'Inventory', journal: 'Journal', map: 'Map' } as const;
+export const NAV_LABELS = { sheet: 'Character', inventory: 'Inventory', party: 'Party', journal: 'Journal', map: 'Map' } as const;
 
 export const JOURNAL_TABS = { quests: 'Quests', clues: 'Clues', people: 'People', places: 'Places', standing: 'Standing', lore: 'Lore' } as const;
 /** How a faction rates the party, in the order from worst to best. */
@@ -46,6 +46,7 @@ export const SHORTCUTS: { keys: string[]; text: string; combo?: boolean }[] = [
   { keys: ['Ctrl', 'M'], text: 'Hold to speak instead of typing', combo: true },
   { keys: ['C'], text: 'Character sheet' },
   { keys: ['I'], text: 'Inventory' },
+  { keys: ['P'], text: 'Party overview' },
   { keys: ['J'], text: 'Journal' },
   { keys: ['M'], text: 'Map' },
   { keys: ['T'], text: 'Trade, where there is a merchant' },
