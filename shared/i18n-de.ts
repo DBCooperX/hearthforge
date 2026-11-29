@@ -2740,4 +2740,18 @@ export const DE: Record<string, string> = {
   '100 gold': '100 Gold',
   'Torn page': 'Zerrissene Seite',
   'Third night. The lights in the cellar are back, and the dog will not go down. If anything happens to me, the key is under the third stone.': 'Dritte Nacht. Im Keller brennen wieder Lichter, und der Hund will nicht hinunter. Falls mir etwas zustösst: Der Schlüssel liegt unter dem dritten Stein.',
+  // Level-up guide
+  'Epic boon': 'Epische Gabe', 'Spell': 'Zauber', 'Next: {step}': 'Weiter: {step}', 'Hit die (d{n})': 'Trefferwürfel (W{n})',
+  'Proficiency bonus': 'Übungsbonus', 'Spell slots': 'Zauberplätze', 'Grade {n}': '{n}. Grad',
+  'Spells are paid for with mana here: every spell slot adds its worth to your mana.': 'Zauber kosten hier Mana: Jeder Zauberplatz fügt deinem Mana seinen Wert hinzu.',
+  'Spells of grade {n} are within reach': 'Zauber des {n}. Grades sind in Reichweite',
+  'You can now learn and cast spells of grade {n}.': 'Du kannst jetzt Zauber des {n}. Grades lernen und wirken.',
+  'Stronger cantrips': 'Stärkere Zaubertricks', 'Your damaging cantrips now roll {n} dice.': 'Deine Schadens-Zaubertricks würfeln jetzt {n} Würfel.',
+  'Subclass': 'Unterklasse', 'Improves': 'Verbessert', 'Subclass feature': 'Unterklassenmerkmal', 'New feature': 'Neues Merkmal',
+  'The Dungeon Master brings this into the story.': 'Der Spielleiter bringt das in die Geschichte ein.',
+  'Learned': 'Gelernt', 'Your choices': 'Deine Wahl', 'At level {n} ({xp} XP): {features}': 'Auf Stufe {n} ({xp} EP): {features}',
+  'new': 'neu', '{name} is ready for what comes next': '{name} ist bereit für das, was kommt',
+  'Maximum hit points {from} to {to}': 'Maximale Trefferpunkte {from} auf {to}',
+  'Everything is saved on your hero. You find it again on the character sheet.': 'Alles ist bei deinem Helden gespeichert. Du findest es auf dem Charakterbogen wieder.',
+  'Finish': 'Abschliessen', 'New at this level': 'Neu auf dieser Stufe',
 };
