@@ -215,6 +215,8 @@ export interface LivePlayDeps {
 }
 
 export class Table {
+  /** The place the story began in, where there are people to talk to; steps that need company go back there. */
+  home: string | null = null;
   bot = new Bot();
   readonly hostId = 'playtest-host';
   readonly room: Room;
