@@ -180,6 +180,16 @@ export type PendingChoice =
   /** Picks from a group of class options: a fighting style, metamagic, invocations, skills for expertise. */
   | { id: string; kind: 'option'; level: number; group: string; count: number; from?: string[] };
 
+/** What one level brought that the shared class tables cannot tell afterwards. Everything else
+ * (features, proficiency bonus, spell slots, the subclass) the guide reads from the tables. */
+export interface LevelNews {
+  level: number;
+  /** Maximum hit points gained. */
+  hp: number;
+  /** Abilities and spells learned without a choice. */
+  learned: string[];
+}
+
 export type ChoicePick = { feat: FeatPick } | { spell: string } | { options: string[] };
 
 export interface ItemInstance {
@@ -258,6 +268,8 @@ export interface Character {
   refId?: string;
   /** Level-up choices the player has not made yet. */
   pending: PendingChoice[];
+  /** Levels gained that the player has not looked through yet in the level-up guide. Missing: none. */
+  levelNews?: LevelNews[];
   /** How much of each class resource is spent: rages, focus points, the Lay on Hands pool. Missing in old saves: nothing. */
   uses?: Record<string, number>;
   /** Class options chosen: an order, metamagic, invocations. Fighting styles are feats, expertise is in `expertise`. */
@@ -1025,6 +1037,8 @@ export type ClientMessage =
   | { t: 'add_template'; templateId: string }
   | { t: 'roll_abilities' }
   | { t: 'choose'; characterId: string; choiceId: string; pick: ChoicePick }
+  /** The player has looked through the level-up guide up to this level. */
+  | { t: 'level_seen'; characterId: string; level: number }
   | { t: 'remove_character'; characterId: string }
   | { t: 'start' }
   | { t: 'move'; characterId: string; x: number; y: number }

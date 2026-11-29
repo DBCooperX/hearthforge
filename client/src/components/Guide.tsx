@@ -228,7 +228,7 @@ function Stat({ label, now, next, text }: { label: string; now: number | undefin
  * `next` is the sheet that option would produce, and every number that would change is
  * marked with its difference.
  */
-export function Preview({ now, next, title }: { now: Sheet | null; next: Sheet | null; title?: string }) {
+export function Preview({ now, next, title, tag }: { now: Sheet | null; next: Sheet | null; title?: string; /** The mark beside the title while the two differ. */ tag?: string }) {
   const t = useT();
   const { lang } = useLang();
   const s = next ?? now;
@@ -241,7 +241,7 @@ export function Preview({ now, next, title }: { now: Sheet | null; next: Sheet |
   const preview = next && now && next !== now;
   return (
     <aside className={preview ? 'preview previewing' : 'preview'}>
-      <h3>{title ?? t('Your hero')}{preview && <small>{t('preview')}</small>}</h3>
+      <h3>{title ?? t('Your hero')}{preview && <small>{tag ?? t('preview')}</small>}</h3>
       <div className="pv-stats">
         <Stat label={t('Hit points')} now={base.maxHp} next={s.maxHp} />
         <Stat label={t('Armor class')} now={base.ac} next={s.ac} />
