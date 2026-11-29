@@ -21,6 +21,8 @@ import type { Updater } from './updater';
 import { dayOf, type Usage } from './usage';
 import { CreditsError, type Credits } from '../credits';
 import type { Money } from '../../../shared/credits';
+import { PlaytestError, type LivePlay } from './liveplay';
+import { PLAYTEST_STEPS } from '../../../shared/admin';
 
 export const NOTICES = {
   restart5: 'The server restarts in 5 minutes. Your game is saved.',
@@ -57,6 +59,7 @@ export interface AdminContext {
   usage: Usage;
   credits: Credits;
   logs: Logs;
+  playtest: LivePlay;
   updater: Updater;
   store: { save(room: string, state: InternalState): void; info?(): { room: string; savedAt: string; bytes: number }[] };
   rooms: Map<string, Room>;
@@ -142,8 +145,8 @@ export class AdminApi {
     try {
       const out = await this.route(req, url);
       if (out && typeof out === 'object' && 'download' in out) {
-        const d = out as { download: string; name: string };
-        return send(200, d.download, { 'content-disposition': `attachment; filename="${d.name}"` });
+        const d = out as { download: string; name: string; type?: string };
+        return send(200, d.download, { 'content-disposition': `attachment; filename="${d.name}"`, ...(d.type ? { 'content-type': d.type } : {}) });
       }
       send(200, out ?? { ok: true });
     } catch (err) {
@@ -193,6 +196,13 @@ export class AdminApi {
           ?? (id.startsWith('campaign:') ? `${campaignShelf()?.info(id.slice(9))?.title ?? id.slice(9)}` : id)), money: this.money() };
         case '/credits': return this.credits();
         case '/logs': return { lines: ctx.logs.since(Number(url.searchParams.get('after')) || 0) };
+        case '/playtest': return { ...ctx.playtest.plan(), money: this.money() };
+        case '/playtest/report': {
+          const name = url.searchParams.get('name') ?? '';
+          const text = ctx.playtest.read(name);
+          if (text === null) throw new Refused(404, 'not_found');
+          return { download: text, name, type: 'text/markdown; charset=utf-8' };
+        }
         case '/backups': return { backups: this.backups() };
         case '/backup': {
           const name = url.searchParams.get('name');
@@ -290,6 +300,25 @@ export class AdminApi {
         else throw new Refused(400, 'bad_request');
         ctx.tablesChanged();
         return this.tables();
+      }
+      case '/playtest': {
+        const body = await this.json(req);
+        if (body.do === 'start') {
+          const steps = Array.isArray(body.steps) ? body.steps.map(String).filter((id) => PLAYTEST_STEPS.some((s) => s.id === id)) : PLAYTEST_STEPS.map((s) => s.id);
+          try {
+            ctx.playtest.start({ steps, language: body.language === 'de' ? 'de' : 'en', cap: Number(body.cap), cheap: body.cheap === true });
+          } catch (err) {
+            if (err instanceof PlaytestError) throw new Refused(err.code === 'running' ? 409 : 400, err.code);
+            throw err;
+          }
+          console.log(`[innkeeper] ${me.username} started a live playtest (${steps.length} steps, cap $${Number(body.cap) || 2}).`);
+        } else if (body.do === 'stop') {
+          ctx.playtest.stop();
+          console.log(`[innkeeper] ${me.username} stopped the live playtest.`);
+        } else if (body.do === 'remove') {
+          if (!ctx.playtest.remove(String(body.name ?? ''))) throw new Refused(404, 'not_found');
+        } else throw new Refused(400, 'bad_request');
+        return { ...ctx.playtest.plan(), money: this.money() };
       }
       case '/variety': {
         const body = await this.json(req);

@@ -5,7 +5,7 @@ import type { QuestStatus } from '../../../shared/types';
 import { type SfxEvent } from '../../../shared/sfx';
 import { LIBRARY_ERRORS, type LibraryKind } from '../../../shared/library';
 import { PIPER_VOICES, PROVIDER_LABELS, VOICE_ERRORS } from '../../../shared/voice';
-import { ADMIN_ERRORS, SETTINGS, SETTING_GROUPS } from '../../../shared/admin';
+import { ADMIN_ERRORS, PLAYTEST_STEPS, SETTINGS, SETTING_GROUPS, type PlaytestResult, type PlaytestRunView } from '../../../shared/admin';
 import { PICTURE_ERRORS, PICTURE_MODELS, PICTURE_MOMENT_LABELS, PICTURE_OUTCOME_LABELS, PICTURE_PROVIDER_LABELS, PICTURE_STYLE_LABELS } from '../../../shared/illustrations';
 import { ACCOUNT_ERRORS } from '../../../shared/accounts';
 import { SHOP_BLURBS, SHOP_NAMES } from '../../../shared/trade';
@@ -83,7 +83,9 @@ export const ICON_ERRORS: Record<string, string> = {
   too_big: 'This file is too large (600 MB at most).',
   bad_request: 'That is not a zip you downloaded from this page.',
 };
-export const SERVER_TABS = { server: 'Updates and restart', backups: 'Backups', logs: 'Log' } as const;
+export const SERVER_TABS = { server: 'Updates and restart', backups: 'Backups', logs: 'Log', playtest: 'Playtest' } as const;
+export const PLAYTEST_RESULTS: Record<PlaytestResult, string> = { wait: 'Waiting', running: 'Running', pass: 'Passed', review: 'Read it', warn: 'Warning', fail: 'Failed', skipped: 'Skipped' };
+export const PLAYTEST_STATES: Record<PlaytestRunView['state'], string> = { running: 'In progress', done: 'Finished', stopped: 'Stopped', capped: 'Stopped at the spending limit', failed: 'Broke down' };
 export const INN_SECTIONS = {
   ai: 'AI and models', newTables: 'New tables start with', timing: 'Timing at the table', switches: 'On and off for everyone',
   soundKeys: 'Keys for sound services', pictureKeys: 'Keys for picture services', server: 'Server settings',
@@ -112,7 +114,7 @@ export const ALL_LABELS: string[] = [
   ...Object.values(SETTINGS_TABS),
   ...Object.values(PICTURE_ERRORS), ...Object.values(PICTURE_PROVIDER_LABELS), ...Object.values(PICTURE_MOMENT_LABELS), ...Object.values(PICTURE_OUTCOME_LABELS), ...Object.values(PICTURE_STYLE_LABELS), ...Object.values(PICTURE_MODELS).flat().map((m) => m.label),
   ...Object.values(SHOP_NAMES), ...Object.values(SHOP_BLURBS), ...TRADE_MOODS,
-  ...Object.values(LOG_FILTERS), ...Object.values(CLOSED_REASONS), ...Object.values(INN_MISC), ...Object.values(INN_TABS), ...Object.values(SOUND_TABS), ...Object.values(ART_TABS), ...Object.values(SERVER_TABS), ...Object.values(INN_SECTIONS), ...Object.values(SOURCE_LABELS), ...Object.values(PHASE_LABELS), ...Object.values(UPDATER_STATES), ...Object.values(KEY_RESULTS),
+  ...Object.values(LOG_FILTERS), ...Object.values(CLOSED_REASONS), ...Object.values(INN_MISC), ...Object.values(INN_TABS), ...Object.values(SOUND_TABS), ...Object.values(ART_TABS), ...Object.values(SERVER_TABS), ...Object.values(PLAYTEST_RESULTS), ...Object.values(PLAYTEST_STATES), ...PLAYTEST_STEPS.flatMap((x) => [x.title, x.blurb]), ...Object.values(INN_SECTIONS), ...Object.values(SOURCE_LABELS), ...Object.values(PHASE_LABELS), ...Object.values(UPDATER_STATES), ...Object.values(KEY_RESULTS),
   ...Object.values(ADMIN_ERRORS), ...Object.values(ACCOUNT_ERRORS), ...Object.values(SETTING_GROUPS), ...SETTINGS.flatMap((d) => [d.label, d.help]),
   ...Object.values(VOICE_ERRORS), ...Object.values(PROVIDER_LABELS), ...PIPER_VOICES.map((v) => v.label), ...Object.values(SCENE_LABELS), ...Object.values(SFX_EVENT_LABELS), ...Object.values(LIBRARY_KIND_LABELS), ...Object.values(LIBRARY_ERRORS), ...Object.values(ICON_ERRORS),
   ...Object.values(FILTER_LABELS), ...Object.values(SORT_LABELS), ...Object.values(STAT_LABELS), ...Object.values(ITEM_KIND_LABELS), ...Object.values(NAV_LABELS),

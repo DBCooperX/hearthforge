@@ -4,6 +4,14 @@ These features pass their automated tests and the scripted fallback, but have **
 
 Since 0.9.0 many features were added (see the [changelog](../CHANGELOG.md)). Play-test the newest ones first: the new sections below (Campfire rests, Guided level up, Rolling dice, Companions and voices, Backups, Phones) have the least real play behind them.
 
+## Let the server play a part of it
+**Innkeeper → Server → Playtest** plays the checks it can (opening, talking, an out-of-character question, weather, walking and leaving items by typing, handout, recap, camp and companion, a fight, level up, sound from the library) against the live AI Dungeon Master and writes one Markdown report you can attach in the chat. It needs an API key and nothing else.
+
+- It shows an **estimated cost** first (from the prices of your models, with a margin) and stops at a **spending limit** you set (2 US dollars by default, 20 at most). At the limit the AI is swapped for the free scripted Dungeon Master and the run closes down. Every call also appears under Costs.
+- It plays at a **throwaway table** that is kept only in memory: not listed, not saved, not in the "fresh stories" memory.
+- It **never makes music, sound effects, ambient loops, icons, pictures or voices**: the table has no picture or voice hooks, and any order for a new sound is refused. The Dungeon Master can only find and play what the library already has; the report states that the library had the same number of entries before and after.
+- What it cannot judge (phones, several browsers, how things look, whether the story is good, spells in a fight) is listed at the end of the report for you to tick off by hand below.
+
 ## Spells
 - [ ] Cast an attack cantrip, a saving-throw spell (Fireball on a group) and a healing spell in a fight.
 - [ ] Cast at a higher level: mana drops by the right amount and the dice grow.

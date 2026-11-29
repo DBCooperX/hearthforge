@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Live playtest from the Innkeeper
+- **Innkeeper → Server → Playtest** plays the checks of docs/PLAYTEST.md against the live Dungeon Master and writes one downloadable Markdown report: results per step, what the Dungeon Master said, the log lines that matter, the tools it used and what it cost, by model.
+- **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
+- Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
+
 ## 0.99.0 (29 November 2026): final playtest release
 
 The last build before 1.0. Nothing new is planned for the game itself: this release is for playing, finding what still breaks and fixing it. The play-test checklist (docs/PLAYTEST.md) lists what has not yet met the live Dungeon Master. This release also cleans up the repository and rewrites the README from scratch.

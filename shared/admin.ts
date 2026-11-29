@@ -102,6 +102,8 @@ export const ADMIN_ERRORS = {
   name_taken: 'That name is already taken.',
   last_innkeeper: 'The server needs at least one innkeeper.',
   not_yourself: 'You cannot do that to your own account.',
+  no_dm: 'No API key is in use, so there is no live Dungeon Master to test.',
+  running: 'A playtest is already running.',
 } as const;
 export type AdminError = keyof typeof ADMIN_ERRORS;
 
@@ -297,3 +299,113 @@ export interface LogLine { id: number; at: number; level: 'info' | 'warn' | 'err
 
 /** `files` is how many audio, icon and picture files the backup names; they are kept beside the backup, not in it. */
 export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number; files: number }
+
+// ---------------------------------------------------------------------------- the live playtest
+
+/** The tier of a Dungeon Master call, which decides the model (and so the price) it runs on. */
+export type PlaytestTier = 'background' | 'standard' | 'key';
+
+/**
+ * One check of a live playtest run: what it does at the throwaway table, which part of docs/PLAYTEST.md it covers, and how
+ * many calls to the AI it takes (an API call, so one story reply with a few tool rounds is about three). Order matters:
+ * later steps build on the table the earlier ones made.
+ */
+export interface PlaytestStepDef {
+  id: string;
+  title: string;
+  /** The heading of docs/PLAYTEST.md this belongs to. */
+  section: string;
+  blurb: string;
+  /** Expected AI calls by tier; the cost estimate is made from these and the prices of the configured models. */
+  calls: Partial<Record<PlaytestTier, number>>;
+  /** The first step builds the table and is always run. */
+  required?: boolean;
+}
+
+export const PLAYTEST_STEPS: PlaytestStepDef[] = [
+  { id: 'opening', title: 'Opening scene', section: 'Story and game state', blurb: 'Starts the adventure with two heroes (a fighter and a wizard) and reads the first scene.', calls: { key: 3, background: 1 }, required: true },
+  { id: 'talk', title: 'Talking to townsfolk', section: 'Story timing', blurb: 'Asks two people about the region\'s trouble and checks that the story hangs together.', calls: { standard: 8 } },
+  { id: 'ooc', title: 'Out-of-character question', section: 'Story timing', blurb: 'Asks the Dungeon Master what it is holding back; the story must not move on.', calls: { standard: 2 } },
+  { id: 'weather', title: 'Weather', section: 'Weather', blurb: 'Sets fog from the toolbox, then asks for a storm in the story.', calls: { standard: 4 } },
+  { id: 'travel', title: 'Walking to a place by typing', section: 'Story and game state', blurb: 'Types that the party walks to a nearby place; the map, the clock and the reconcile pass must follow.', calls: { standard: 4, background: 3 } },
+  { id: 'items', title: 'Leaving and picking up an item', section: 'Story and game state', blurb: 'Leaves an item on the ground and picks it up again by typing.', calls: { standard: 6, background: 2 } },
+  { id: 'handout', title: 'Handout', section: 'Story and game state', blurb: 'Hands the party a sample letter. Costs nothing.', calls: {} },
+  { id: 'recap', title: 'Recap', section: 'Story and game state', blurb: 'Asks for the "Previously on" recap, as after hours away.', calls: { standard: 2 } },
+  { id: 'camp', title: 'Camp and long rest', section: 'Campfire rests', blurb: 'Takes a companion along, rests a night in the open and reads the campfire scene and what the companion says.', calls: { background: 3, standard: 2 } },
+  { id: 'fight', title: 'A fight', section: 'Monsters', blurb: 'Two goblins ambush the party in fog. The test plays the heroes with simple moves; the Dungeon Master plays the goblins.', calls: { standard: 12, background: 2 } },
+  { id: 'levelup', title: 'Level up', section: 'Guided level up', blurb: 'Raises the fighter to level 3 from the toolbox and checks the choices that wait.', calls: { key: 3 } },
+  { id: 'sound', title: 'Sound from the library', section: 'Backups and the own library', blurb: 'Asks for music that fits. Only the existing library is used; ordering a new sound is refused.', calls: { standard: 3 } },
+];
+
+/** What the live playtest could not look at: left to a person. Listed at the end of every report. */
+export const PLAYTEST_MANUAL: string[] = [
+  'Phones and tablets, and how anything looks or feels in the browser (dice, maps, hotbar, the level-up guide screens).',
+  'Two or more browsers at one table: seats, ready check, table talk, a prompt that waits for the right player.',
+  'Narrator voices (ElevenLabs), pictures and music that is actually heard: the run never makes or plays sound or art.',
+  'Backups: back up, download and restore on a spare install.',
+  'Whether the story is good: tone, rules strictness and content rating, and what the Dungeon Master holds back.',
+  'Spells in a fight (concentration, higher level casting, reactions), class resource counters after a rest, legendary actions and breath weapons.',
+];
+
+export type PlaytestResult = 'wait' | 'running' | 'pass' | 'review' | 'warn' | 'fail' | 'skipped';
+
+export interface PlaytestStepView {
+  id: string;
+  state: PlaytestResult;
+  /** What happened, one short line in English. */
+  note: string;
+  cost: number;
+  seconds: number;
+}
+
+export interface PlaytestReportInfo {
+  name: string;
+  at: number;
+  sizeKb: number;
+  /** Dollars the run cost. */
+  spent: number;
+  fails: number;
+  warns: number;
+  language: 'en' | 'de';
+}
+
+export interface PlaytestRunView {
+  state: 'running' | 'done' | 'stopped' | 'capped' | 'failed';
+  startedAt: number;
+  finishedAt: number | null;
+  language: 'en' | 'de';
+  /** Dollars. */
+  cap: number;
+  spent: number;
+  estimate: number;
+  steps: PlaytestStepView[];
+  /** The file name of the report once there is one. */
+  report: string | null;
+  /** Why the run ended early, in English. */
+  why: string;
+}
+
+export interface PlaytestPlan {
+  dm: 'claude' | 'scripted';
+  models: { background: string; standard: string; key: string };
+  /** What each step is expected to cost in dollars, and the whole run with the safety margin. */
+  estimates: Record<string, number>;
+  /** Fixed cost of the prompt cache being written once per model. */
+  baseline: number;
+  /** Dollars per run at most, unless changed. */
+  capDefault: number;
+  capMax: number;
+  run: PlaytestRunView | null;
+  reports: PlaytestReportInfo[];
+  /** The global currency and its fixed rate, so prices show as everywhere else. */
+  money?: { currency: string; rate: number };
+}
+
+export interface PlaytestStart {
+  steps: string[];
+  language: 'en' | 'de';
+  /** Dollars. */
+  cap: number;
+  /** Key moments run on the standard model too: cheaper, less like real play. */
+  cheap: boolean;
+}

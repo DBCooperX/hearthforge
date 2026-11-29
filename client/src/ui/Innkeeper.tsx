@@ -28,6 +28,7 @@ import { sfx } from './sound';
 import { NarratorLibrary } from './NarratorLibrary';
 import { PictureLibrary } from './PictureLibrary';
 import { LibraryPane } from './LibraryPane';
+import { PlaytestPane } from './Playtest';
 import { IconPane } from './IconPane';
 import { TabBar, Window } from './Window';
 import { ask } from './Confirm';
@@ -184,7 +185,7 @@ function ArtPane(pane: PaneProps & { go: (tab: Tab) => void }) {
 function ServerTabs(pane: PaneProps & { go: (tab: Tab) => void; firstPassword: boolean; onPassword: () => void }) {
   return (
     <SubTabs tabs={SERVER_TABS}>
-      {(sub) => sub === 'logs' ? <div className="inn-sub fill"><LogsPane {...pane} /></div> : sub === 'backups' ? <div className="inn-sub"><BackupsPane {...pane} /></div> : (
+      {(sub) => sub === 'logs' ? <div className="inn-sub fill"><LogsPane {...pane} /></div> : sub === 'playtest' ? <div className="inn-sub"><PlaytestPane {...pane} /></div> : sub === 'backups' ? <div className="inn-sub"><BackupsPane {...pane} /></div> : (
         <div className="inn-sub inn-stack">
           <ServerPane {...pane} />
           <SettingsBlock {...pane} sections={SERVER_SECTIONS} />

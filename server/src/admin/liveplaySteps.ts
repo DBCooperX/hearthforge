@@ -1,0 +1,385 @@
+// The steps of the live playtest (see liveplay.ts). Each plays one part of docs/PLAYTEST.md at the throwaway table and
+// writes what it saw into an Outcome: checks that held or did not, and the Dungeon Master's own words for a person to read.
+import type { PlaytestResult } from '../../../shared/admin';
+import { ITEMS } from '../../../shared/content';
+import type { Character } from '../../../shared/types';
+import type { Bot, Meter, Table } from './liveplay';
+
+type Kind = 'pass' | 'review' | 'warn' | 'fail' | 'info';
+
+/** What one step found. */
+export class Outcome {
+  checks: { kind: Kind; text: string }[] = [];
+  quotes: { label: string; text: string }[] = [];
+  skipped: string | null = null;
+
+  pass(text: string) { this.checks.push({ kind: 'pass', text }); }
+  review(text: string) { this.checks.push({ kind: 'review', text }); }
+  warn(text: string) { this.checks.push({ kind: 'warn', text }); }
+  fail(text: string) { this.checks.push({ kind: 'fail', text }); }
+  info(text: string) { this.checks.push({ kind: 'info', text }); }
+  quote(label: string, text: string) { if (text.trim()) this.quotes.push({ label, text: text.trim() }); }
+  skip(why: string) { this.skipped = why; }
+  /** Passes when the condition holds, otherwise fails with the other text. */
+  expect(ok: boolean, pass: string, fail: string) { (ok ? this.pass : this.fail).call(this, ok ? pass : fail); }
+  /** Passes when the condition holds, otherwise warns. */
+  hope(ok: boolean, pass: string, warn: string) { (ok ? this.pass : this.warn).call(this, ok ? pass : warn); }
+
+  get state(): PlaytestResult {
+    if (this.skipped && !this.checks.some((c) => c.kind === 'fail')) return 'skipped';
+    if (this.checks.some((c) => c.kind === 'fail')) return 'fail';
+    if (this.checks.some((c) => c.kind === 'warn')) return 'warn';
+    if (this.checks.some((c) => c.kind === 'review')) return 'review';
+    return 'pass';
+  }
+
+  /** One line for the table of results: the first thing that went wrong, or how it went. */
+  headline(): string {
+    if (this.skipped) return this.skipped;
+    const worst = this.checks.find((c) => c.kind === 'fail') ?? this.checks.find((c) => c.kind === 'warn') ?? this.checks.find((c) => c.kind === 'review') ?? this.checks.find((c) => c.kind === 'pass');
+    return worst ? worst.text.slice(0, 140) : '';
+  }
+}
+
+export interface StepEnv { t: Table; meter: Meter }
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** True when the text reads like German. A loose test, for catching a Dungeon Master that answers in the wrong language. */
+const GERMAN = /\b(der|die|das|und|ist|nicht|mit|ein|eine|zu|den|dem|sich|von|auf|für|wir|ihr|sie|es|im|an|als|wie|aber)\b/gi;
+const ENGLISH = /\b(the|and|is|not|with|you|your|of|to|in|that|it|are|was|they|their|on|as|but)\b/gi;
+function language(text: string): 'de' | 'en' | 'unclear' {
+  const words = Math.max(1, text.split(/\s+/).length);
+  const de = (text.match(GERMAN) ?? []).length / words, en = (text.match(ENGLISH) ?? []).length / words;
+  if (de > 0.12 && de > en * 1.5) return 'de';
+  if (en > 0.12 && en > de * 1.5) return 'en';
+  return 'unclear';
+}
+
+const dmText = (entries: { kind: string; text: string }[]) => entries.filter((e) => e.kind === 'dm' || e.kind === 'note' || e.kind === 'recap').map((e) => e.text).join('\n\n');
+const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+const say = (t: Table, de: string, en: string) => (t.lang === 'de' ? de : en);
+
+// ---------------------------------------------------------------------------- the steps
+
+async function opening({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  const mark = t.mark();
+  const errors = await t.send({ t: 'start' });
+  if (errors.length) return o.fail(`The adventure would not start: ${errors.join(' ')}`);
+  o.expect(g.s.phase === 'explore', 'The adventure started and the party is exploring.', `The phase after starting is "${g.s.phase}", not "explore".`);
+  const scenes = t.since(mark).filter((l) => l.kind === 'dm');
+  if (!scenes.length) return o.fail('No opening scene was written.');
+  const first = scenes[0];
+  o.expect(first.text.length >= 120, `The opening scene is ${first.text.length} characters long.`, `The opening scene is only ${first.text.length} characters long.`);
+  o.hope((first.scene?.actions?.length ?? 0) >= 2, `The scene offers ${first.scene?.actions?.length} suggested actions.`, 'The scene offers fewer than two suggested actions.');
+  const lang = language(first.text);
+  o.hope(lang === t.lang || lang === 'unclear', `The scene is in the table language (${t.lang === 'de' ? 'German' : 'English'}).`, `The table language is ${t.lang === 'de' ? 'German' : 'English'}, but the scene reads like ${lang === 'de' ? 'German' : 'English'}.`);
+  o.info(`Place: ${g.stage().where || '(none)'}; known places: ${g.s.world?.locations.length ?? 0}; people met: ${g.s.memory.npcs.length}.`);
+  o.review('Read the opening: does it fit the world, name the heroes sensibly and stay in the story?');
+  o.quote(`Opening scene${first.scene?.title ? `: ${first.scene.title}` : ''}`, scenes.map((s) => s.text).join('\n\n'));
+}
+
+async function talk({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const first = await t.say(say(t, 'Ich spreche die erste Person an, die mir begegnet, und frage, was in dieser Gegend los ist und seit wann.', 'I stop the first person I meet and ask what is going on in this region, and since when.'));
+  const a = dmText(first);
+  o.expect(!!a, 'The Dungeon Master answered the first question.', 'No answer came to the first question.');
+  o.quote('First question', a);
+  const second = await t.say(say(t, 'Ich gehe zu einer anderen Person und frage dasselbe: was ist hier los, und seit wann?', 'I turn to someone else and ask the same thing: what is going on here, and since when?'));
+  const b = dmText(second);
+  o.expect(!!b, 'The Dungeon Master answered the second question.', 'No answer came to the second question.');
+  o.quote('Second question', b);
+  const npcs = g.s.memory.npcs;
+  o.hope(npcs.length > 0, `The story remembered ${npcs.length} ${npcs.length === 1 ? 'person' : 'people'}: ${npcs.map((n) => n.name).slice(0, 6).join(', ')}.`, 'Nobody was remembered (the remember_npc tool was not used).');
+  const facts = g.s.memory.facts ?? [];
+  o.info(`Settled facts: ${facts.length}${facts.length ? ` (${facts.slice(0, 4).map((f) => `"${f.about}"`).join(', ')})` : ''}.`);
+  o.hope(t.toolCount('fact') > 0, 'The Dungeon Master used the fact tool to settle what it told.', 'The Dungeon Master never used the fact tool; the two answers may disagree.');
+  o.review('Compare the two answers: do they give the same time ("three days ago") and fit what the party has seen? Does anybody say how they know?');
+}
+
+async function ooc({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const before = g.world.minutes;
+  const entries = await t.say(say(t, 'Was verschweigst du uns gerade? Was hältst du noch zurück?', 'What are you holding back from us right now?'), true);
+  const answers = entries.filter((e) => e.kind === 'note' || e.kind === 'dm');
+  o.expect(answers.length > 0, 'The Dungeon Master answered the out-of-character question.', 'No answer came to the out-of-character question.');
+  o.expect(g.world.minutes === before, 'No time passed in the story.', `The clock moved by ${g.world.minutes - before} minutes for a question outside the story.`);
+  o.expect(!entries.some((e) => e.kind === 'dm' && e.scene), 'The answer is a plain note, not a new scene.', 'The answer came as a story scene.');
+  o.review('Read the answer: it should refuse kindly to give away the big revelation, and not invent one.');
+  o.quote('Answer', answers.map((e) => e.text).join('\n\n'));
+}
+
+async function weather({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const errors = await t.toolbox({ op: 'weather', kind: 'fog', hours: 4 });
+  if (errors.length) return o.fail(`The toolbox would not set the weather: ${errors.join(' ')}`);
+  o.expect(g.weather() === 'fog', 'The toolbox set fog.', `The weather is "${g.weather()}" after setting fog.`);
+  const entries = await t.say(say(t, 'Während wir weiterziehen, braut sich über den Hügeln ein schwerer Sturm zusammen.', 'As we walk on, a heavy storm gathers over the hills.'));
+  o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
+  const called = t.toolCount('weather');
+  o.hope(called > 0, `The Dungeon Master called the weather tool ${called} time${called === 1 ? '' : 's'}.`, 'The Dungeon Master narrated a storm without calling the weather tool.');
+  o.hope(g.weather() === 'storm', 'The weather is a storm now.', `The weather is "${g.weather()}", not a storm.`);
+  o.quote('The storm', dmText(entries));
+}
+
+async function travel({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore' || !g.s.world) return o.skip('The party is not exploring.');
+  const view = g.publicState({ busy: false, mode: 'claude', model: null }).world;
+  const here = view?.party;
+  const places = (view?.locations ?? []).filter((l) => l.id !== view?.placeId && !l.parentId && l.kind !== 'tavern' && l.kind !== 'shop');
+  if (!here || !places.length) return o.skip('No other place is known to walk to.');
+  const target = places.sort((a, b) => hexDist(here, a) - hexDist(here, b))[0];
+  const minutes = g.world.minutes;
+  const entries = await t.say(say(t, `Wir machen uns auf den Weg nach ${target.name}.`, `We set out for ${target.name}.`));
+  // The Dungeon Master may propose the trip and wait for the table to say yes.
+  if (g.s.trip) {
+    o.info(`The Dungeon Master proposed a trip to ${g.s.trip.locationId} and the table said yes.`);
+    await t.send({ t: 'trip', go: true });
+  }
+  const now = g.publicState({ busy: false, mode: 'claude', model: null }).world;
+  const arrived = now?.placeId === target.id;
+  const near = !!now && hexDist(now.party, target) <= 1;
+  o.hope(arrived || near, `The party is at ${target.name} (${arrived ? 'in the place' : 'next to it'}).`, `The party is not at ${target.name}: it stands ${now ? hexDist(now.party, target) : '?'} hexes away.`);
+  o.hope(g.world.minutes > minutes, `The clock moved on by ${g.world.minutes - minutes} minutes.`, 'The clock did not move.');
+  const rec = t.dm.stats.reconcile;
+  o.info(`The reconcile pass ran ${rec?.calls ?? 0} time${rec?.calls === 1 ? '' : 's'}; see "Reconcile lines" for what it changed.`);
+  o.quote('Arriving', dmText(entries));
+}
+
+/** How many of an item the hero carries. */
+const carried = (c: Character, defId: string) => [...c.bag, ...Object.values(c.equipment)].reduce((n, i) => n + (i && i.defId === defId ? i.qty : 0), 0);
+
+async function items({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const hero = t.heroes()[0];
+  const stack = hero.bag.find((i) => i && i.qty >= 1 && ITEMS[i.defId]);
+  if (!stack) return o.skip(`${hero.name} carries nothing in the backpack to leave behind.`);
+  const def = stack.defId, name = g.n(ITEMS[def].name), had = carried(hero, def);
+  const left = await t.say(say(t, `${hero.name} legt ${name} hier auf den Boden und lässt es zurück.`, `${hero.name} puts ${name} down on the ground and leaves it there.`));
+  const after = carried(hero, def);
+  o.hope(after < had, `${name} left the pack (${had} -> ${after}).`, `${name} is still in the pack (${had} -> ${after}) after the player said they left it.`);
+  o.quote('Leaving it', dmText(left));
+  const back = await t.say(say(t, `${hero.name} hebt ${name} wieder auf und steckt es ein.`, `${hero.name} picks ${name} up again and puts it away.`));
+  const again = carried(hero, def);
+  o.hope(again >= had, `${name} is back in the pack (${again}).`, `${name} did not come back (${again}, was ${had}).`);
+  o.quote('Picking it up', dmText(back));
+}
+
+async function handout({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const errors = await t.toolbox({ op: 'handout', kind: 'letter' });
+  if (errors.length) return o.fail(`The toolbox would not hand over a letter: ${errors.join(' ')}`);
+  const list = g.s.memory.handouts;
+  o.expect(list.length >= 1, `The party holds ${list.length} handout${list.length === 1 ? '' : 's'}: ${list.map((h) => `"${h.title}"`).join(', ')}.`, 'No handout was kept.');
+  o.expect(g.s.log.some((l) => l.event?.type === 'handout'), 'The story shows a handout card.', 'The story shows no handout card.');
+}
+
+async function recap({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const calls = t.dm.stats.recap?.calls ?? 0, empty = t.dm.stats.recap?.empty ?? 0;
+  // A real return: the host leaves, the table waits out the gap, the host sits down again.
+  t.room.leave(t.bot.ws);
+  await sleep(t.pace.recapGap + 400);
+  const mark = t.mark();
+  const bot: Bot = new (t.bot.constructor as new () => Bot)();
+  t.bot = bot;
+  t.room.join(bot.ws, t.hostId, 'playtest-token-0123456789', 'Playtest');
+  await t.settle();
+  const cards = t.since(mark).filter((l) => l.kind === 'recap');
+  if (!cards.length) return o.warn('No recap came when the host sat down again after the gap.');
+  const text = cards[0].text;
+  o.pass(`A recap of ${text.length} characters came.`);
+  const nowCalls = t.dm.stats.recap?.calls ?? 0, nowEmpty = t.dm.stats.recap?.empty ?? 0;
+  o.hope(nowCalls > calls && nowEmpty === empty, 'The Dungeon Master wrote the recap itself.', 'The Dungeon Master wrote nothing, so the server wrote the plain recap.');
+  const lang = language(text);
+  o.hope(lang === t.lang || lang === 'unclear', 'The recap is in the table language.', 'The recap is in the wrong language.');
+  o.review('Read the recap: does it say what really happened so far, without inventing?');
+  o.quote('Recap', text);
+}
+
+/** The hexes next to a hex, in the order they are tried when the party needs open country. */
+const NEIGHBOURS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+
+async function camp({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  // A night in the open needs open country: walk out of a safe place first.
+  if (g.isSafe()) {
+    const start = { ...g.world.party };
+    for (const ring of [1, 2]) {
+      for (const [dq, dr] of NEIGHBOURS) {
+        if (!g.isSafe()) break;
+        const errors = await t.send({ t: 'travel', q: start.q + dq * ring, r: start.r + dr * ring });
+        if (!errors.length && g.s.phase === 'explore') await t.settle();
+      }
+      if (!g.isSafe()) break;
+    }
+  }
+  if (g.isSafe()) return o.skip('The party could not leave the safe place, so there is no camp to look at.');
+  o.info(`The party camps at: ${g.stage().where}.`);
+  try {
+    g.addCompanion({ name: say(t, 'Greta', 'Greta'), role: say(t, 'Führerin', 'guide'), stats: 'scout', stance: 'guard' });
+    o.pass('A companion (Greta, a scout) joined the party.');
+  } catch (err) {
+    o.warn(`A companion could not be added: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  // The one-in-three night attack is left out here, so the camp scene is the thing that is looked at.
+  const rng = g.rng;
+  g.rng = () => 0.95;
+  g.s.lastLongRest = -100000;
+  const mark = t.mark();
+  let errors: string[];
+  try { errors = await t.send({ t: 'long_rest' }); } finally { g.rng = rng; }
+  if (errors.length) return o.fail(`The long rest was refused: ${errors.join(' ')}`);
+  const entries = t.since(mark);
+  const rest = entries.find((l) => l.event?.type === 'rest');
+  const scene = rest?.event?.camp;
+  o.expect(!!rest, 'The long rest is in the story.', 'No rest card was written.');
+  if (!scene) return o.fail('A long rest outside a safe place made no campfire scene.');
+  o.expect(scene.watch.length >= 2, `The watch order names ${scene.watch.map((w) => w.name).join(', ')}.`, `The camp has ${scene.watch.length} watch(es) for two heroes.`);
+  o.expect(scene.around.some((a) => a.companion), 'The companion sits at the fire.', 'The companion is not at the fire.');
+  const talks = rest?.event?.camp?.talks ?? [];
+  const asked = t.dm.stats.campTalk?.calls ?? 0;
+  o.hope(asked > 0, 'The Dungeon Master was asked for the campfire talk.', 'The Dungeon Master was never asked for the campfire talk.');
+  o.hope(talks.length > 0, `The companion speaks at the fire (${talks.length} line${talks.length === 1 ? '' : 's'}).`, 'Nobody speaks at the fire.');
+  o.info(`Camp talk written by ${t.dm.stats.campTalk?.empty ? 'the server (the Dungeon Master returned nothing)' : 'the Dungeon Master'}.`);
+  const mood = g.s.soundtrack?.mood;
+  o.hope(mood?.mood === 'camp', 'The music mood is "camp".', `The music mood is "${mood?.mood ?? 'none'}", not "camp".`);
+  o.review('Read what the companion says at the fire: short, in their voice, never speaking for a hero?');
+  o.quote('Camp talk', talks.map((x) => `${x.who}${x.to ? ` (to ${x.to})` : ''}: ${x.text}`).join('\n'));
+  o.quote('Waking up', dmText(entries));
+}
+
+/** The nearest living monster to a hero, by squares. */
+function nearest(t: Table, hero: Character) {
+  const live = t.g.s.monsters.filter((m) => m.alive);
+  return live.sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y))[0];
+}
+
+/** One hero's turn, played simply: step up to the nearest enemy and strike, or use the first ability that works. */
+async function heroTurn(t: Table, hero: Character, log: string[]) {
+  const g = t.g;
+  for (let i = 0; i < 4 && g.s.phase === 'combat'; i++) {
+    const foe = nearest(t, hero);
+    if (!foe) return;
+    if (g.s.combat?.actionUsed && (g.s.combat?.attacksLeft ?? 0) <= 0) break;
+    let errors = hero.abilityIds.length && hero.classId === 'wizard'
+      ? await tryAbilities(t, hero, foe.id)
+      : await t.quick({ t: 'attack', characterId: hero.id, targetId: foe.id });
+    if (!errors.length) { log.push(`${hero.name} struck at ${foe.name}.`); continue; }
+    // Out of reach: walk toward the enemy, then try again.
+    const spots = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].map(([dx, dy]) => ({ x: foe.x + dx, y: foe.y + dy }))
+      .sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y));
+    let moved = false;
+    for (const s of spots.slice(0, 5)) {
+      if (!(await t.quick({ t: 'move', characterId: hero.id, x: s.x, y: s.y })).length) { moved = true; break; }
+    }
+    if (!moved) { errors = errors.slice(0, 1); log.push(`${hero.name} could not reach ${foe.name}: ${errors[0] ?? ''}`); break; }
+  }
+}
+
+async function tryAbilities(t: Table, hero: Character, targetId: string): Promise<string[]> {
+  let last: string[] = ['no ability worked'];
+  for (const id of hero.abilityIds) {
+    last = await t.quick({ t: 'ability', characterId: hero.id, abilityId: id, targetId });
+    if (!last.length) return [];
+  }
+  return last;
+}
+
+async function fight({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  const phase0 = () => g.s.phase as string;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  await t.toolbox({ op: 'weather', kind: 'fog', hours: 6 }, true);
+  const mark = t.mark();
+  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 2 }], opening: 'ambush' }, true);
+  if (errors.length || phase0() !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${phase0()}"`}`); }
+  o.pass('The toolbox started a fight with two goblins who ambush the party (so they move first).');
+  o.hope(g.fieldWeather() === 'fog', 'The battle map is foggy.', `The battle weather is "${g.fieldWeather()}", not fog.`);
+  const log: string[] = [];
+  let stalls = 0;
+  for (let step = 0; step < 90 && phase0() === 'combat' && !t.aborted; step++) {
+    const c = g.s.combat!;
+    if (c.round > 10) break;
+    const turn = c.order[c.turnIndex];
+    const hero = turn?.kind === 'pc' ? g.s.characters.find((h) => h.id === turn.id) : undefined;
+    if (!hero || hero.dead || hero.hp <= 0) {
+      // A monster or companion is up: the room plays it. Waiting means the table has nothing to do and must be nudged.
+      if (await t.settle(120_000, 1)) { if (++stalls > 4) break; } else break;
+      continue;
+    }
+    stalls = 0;
+    await heroTurn(t, hero, log);
+    if (phase0() !== 'combat') break;
+    await t.quick({ t: 'end_turn', characterId: hero.id });
+  }
+  await t.settle();
+  const phase = phase0();
+  const rounds = g.s.combat?.round ?? g.s.lastFight?.rounds ?? 0;
+  if (phase === 'combat') o.warn(`The fight was still going after the script's limit (round ${g.s.combat?.round}); the script plays the heroes very simply, so this says little about the game.`);
+  else o.pass(`The fight ended (${phase === 'defeat' ? 'the party fell' : 'victory'}).`);
+  const entries = t.since(mark);
+  const dm = entries.filter((e) => e.kind === 'dm');
+  o.hope(dm.length > 0, `The Dungeon Master narrated the fight (${dm.length} passage${dm.length === 1 ? '' : 's'}).`, 'The Dungeon Master wrote nothing during the fight.');
+  const turns = t.dm.stats.runMonsters;
+  o.hope((turns?.calls ?? 0) > 0, `The Dungeon Master played the goblins' turns (${turns?.calls ?? 0} blocks).`, 'The goblins never got a turn (the heroes won first), so the Dungeon Master playing monsters was not tested. Run again.');
+  const mate = g.s.companions[0];
+  if (mate) o.hope(entries.some((e) => e.text.includes(mate.name)), `${mate.name} took part in the fight.`, `${mate.name} is not named in the fight log.`);
+  o.hope(entries.some((e) => /fog|nebel/i.test(e.text)), 'The log names the fog.', 'The log never names the fog.');
+  o.info(`Fight log lines: ${entries.length}; DM passages marked as big moments or comments: ${entries.filter((e) => e.battle).length}; round reached: ${rounds}.`);
+  if (log.length) o.info(`The script's heroes: ${log.slice(0, 6).join(' ')}`);
+  o.quote('The fight', dm.map((e) => e.text).join('\n\n'));
+  if (phase === 'defeat') for (const c of g.s.characters) { try { g.testRevive(c.id); } catch { /* the party fell; later steps skip */ } }
+  t.room.setTestMode(false, true);
+}
+
+async function levelup({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const hero = t.heroes()[0];
+  const before = hero.level;
+  const mark = t.mark();
+  const errors = await t.toolbox({ op: 'level', characterId: hero.id, levels: 2 });
+  if (errors.length) return o.fail(`The toolbox would not level ${hero.name} up: ${errors.join(' ')}`);
+  o.expect(hero.level > before, `${hero.name} is level ${hero.level} now (was ${before}).`, `${hero.name} is still level ${hero.level}.`);
+  o.info(`Choices waiting for ${hero.name}: ${hero.pending.map((p) => `${p.kind}${'group' in p ? ` ${p.group}` : ''}`).join(', ') || 'none'}; subclass: ${hero.subclass ?? 'not chosen yet'}.`);
+  const entries = t.since(mark);
+  o.expect(entries.some((e) => e.kind === 'levelup'), 'A level-up card is in the story.', 'No level-up card was written.');
+  const text = dmText(entries);
+  o.hope(!!text, 'The Dungeon Master narrated the level up.', 'The Dungeon Master said nothing about the level up.');
+  o.info('The guide itself (screens, English and German) is only seen in a browser.');
+  o.quote('The level up', text);
+}
+
+async function sound({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const size = t.library.size();
+  if (size === 0) return o.skip('The sound library is empty, so there is nothing to find. (Nothing is ordered.)');
+  const entries = await t.say(say(t, 'Könnte die Musik bitte zur Stimmung dieses Ortes passen?', 'Could the music please fit the mood of this place?'));
+  o.expect(!!dmText(entries), 'The Dungeon Master answered.', 'No answer came.');
+  const found = t.toolCount('find_sound') + t.toolCount('play_sound');
+  o.hope(found > 0, `The Dungeon Master looked in the library or played from it (${found} call${found === 1 ? '' : 's'}).`, 'The Dungeon Master did not use the sound tools.');
+  const pick = g.s.soundtrack?.music;
+  o.info(pick ? `Music now: "${pick.title}" (from the library).` : 'No music is set by the Dungeon Master.');
+  o.expect(t.library.size() === size, `The library did not grow (${size} entries).`, `THE LIBRARY GREW from ${size} to ${t.library.size()} entries.`);
+  o.info(`New sounds the Dungeon Master tried to order: ${t.refusedOrders} (all refused).`);
+  o.quote('The answer', dmText(entries));
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound };
+
+export async function runStep(id: string, env: StepEnv): Promise<void> {
+  const fn = STEPS[id];
+  if (!fn) throw new Error(`unknown step ${id}`);
+  await fn(env);
+}

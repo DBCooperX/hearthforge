@@ -731,3 +731,21 @@
 
 /* A picture that is not painted yet shows this quiet mark instead of an emoji. */
 .glyph-mark { opacity: 0.45; font-size: 0.8em; line-height: 1; }
+
+/* Innkeeper > Server > Playtest */
+.pt-form { display: grid; gap: 10px; }
+.pt-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pt-steps .inn-check { align-items: flex-start; }
+.pt-steps .inn-check input { margin-top: 4px; }
+.pt-run { display: grid; gap: 8px; }
+.pt-meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pt-meter span { display: block; height: 100%; background: #6c9a4a; transition: width 0.4s; }
+.pt-meter span.is-hot { background: #ee8f3c; }
+.pt-progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pt-progress li { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: baseline; font-size: 14px; }
+.pt-state { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.pt-progress .is-running .pt-state { color: #f0c877; }
+.pt-progress .is-pass .pt-state { color: #8fc46a; }
+.pt-progress .is-review .pt-state { color: #8fb7d9; }
+.pt-progress .is-warn .pt-state { color: #ee8f3c; }
+.pt-progress .is-fail .pt-state { color: #e08a7c; }
