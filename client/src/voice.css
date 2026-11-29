@@ -6,7 +6,7 @@
 .composer .mic:hover { border-color: #a9adb8; filter: none; color: #f0f1f5; }
 .composer .mic.on { background: #7a2a22; border-color: #e0715f; color: #fff; animation: mic-pulse 1.2s ease-in-out infinite; }
 .story.compact .composer .mic { width: 34px; }
-.mic-error { position: absolute; left: max(20px, calc((100% - 760px) / 2)); bottom: calc(100% - 4px); padding: 4px 10px; border-radius: 8px; font-size: 13px; background: #3a2422; color: #f3d7d2; border: 1px solid #8a4a40; pointer-events: none; }
+.mic-error { position: absolute; left: max(20px, calc((100% - 760px) / 2)); bottom: calc(100% - 4px); padding: 4px 10px; border-radius: 8px; font-size: var(--fs-xs); background: #3a2422; color: #f3d7d2; border: 1px solid #8a4a40; pointer-events: none; }
 @keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 113, 95, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(224, 113, 95, 0); } }
 @media (prefers-reduced-motion: reduce) { .composer .mic.on { animation: none; } }
 
@@ -19,11 +19,11 @@
 
 /* The Innkeeper's narrator page. */
 .narrator-lib fieldset.narrator-voices { margin: 4px 0 0; padding: 6px 12px 12px; border: 1px solid rgba(86, 79, 72, 0.6); border-radius: 8px; }
-.narrator-lib legend { padding: 0 6px; font-family: var(--font-head); font-size: 13px; letter-spacing: 0.06em; color: var(--gold); }
+.narrator-lib legend { padding: 0 6px; font-family: var(--font-head); font-size: var(--fs-xs); letter-spacing: 0.06em; color: var(--gold); }
 .narrator-lib .art-pack label { display: flex; align-items: center; gap: 12px; min-width: 0; cursor: pointer; }
-.narrator-lib .art-pack input[type='radio'] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #d9a851; }
+.narrator-lib .art-pack input[type='radio'] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--gold); }
 .narrator-lib .art-pack label > span { display: grid; gap: 1px; min-width: 0; }
-.narrator-lib .art-pack-actions a { color: var(--gold); font-size: 13px; }
+.narrator-lib .art-pack-actions a { color: var(--gold); font-size: var(--fs-xs); }
 .narrator-lib .setting select { max-width: 360px; }
 
 /* HTTPS in the Innkeeper. */
@@ -42,13 +42,13 @@
 .mixer { display: grid; gap: 8px; min-width: 0; }
 .mix-row { display: grid; grid-template-columns: 30px 1fr 110px; align-items: center; gap: 8px; color: var(--gold); }
 .mix-row.off { color: var(--muted); }
-.mix-label { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mix-label { font-size: var(--fs-sm); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mix-row.off .mix-label { color: var(--muted); }
 .mixer input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; padding: 0; background: none; border: none; box-shadow: none; cursor: pointer; }
-.mixer input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #0e0d0b; border: 1px solid #403b36; }
-.mixer input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: #0e0d0b; border: 1px solid #403b36; }
-.mixer input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5.5px; border-radius: 50%; background: var(--brass); border: 1px solid #f5d48c; }
-.mixer input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #d9a851; border: 1px solid #f5d48c; }
+.mixer input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #0e0d0b; border: 1px solid var(--line); }
+.mixer input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: #0e0d0b; border: 1px solid var(--line); }
+.mixer input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5.5px; border-radius: 50%; background: var(--brass); border: 1px solid var(--gold-hi); }
+.mixer input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); border: 1px solid var(--gold-hi); }
 .mix-row.off input[type='range']::-webkit-slider-thumb { background: #8a7a63; border-color: #b5a48b; }
 .mix-now { margin: 2px 0 0; line-height: 1.35; }
 .mixer p { margin: 0; }
@@ -61,10 +61,10 @@
 .mix-pop { width: 340px; }
 .mix-channels .mix-row { grid-template-columns: 30px 1fr 84px; }
 .setting-mix .mixer { width: 340px; }
-.mix-row.master .mix-label { font-family: var(--font-display, inherit); letter-spacing: 0.04em; font-size: 15px; }
+.mix-row.master .mix-label { font-family: var(--font-display, inherit); letter-spacing: 0.04em; font-size: var(--fs-md); }
 .mix-row.master input[type='range']::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, #8d6420, #e6b765); border-color: #6b4a22; }
 .mix-row.master input[type='range']::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; }
-.mix-more { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; background: none; border: none; box-shadow: none; color: var(--muted); font-size: 13px; text-align: left; }
+.mix-more { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; background: none; border: none; box-shadow: none; color: var(--muted); font-size: var(--fs-xs); text-align: left; }
 .mix-more:hover, .mix-more[aria-expanded='true'] { color: var(--gold); background: none; }
 .mix-more-icons { display: inline-flex; gap: 6px; margin-left: auto; opacity: 0.75; }
 .mix-more-icons svg { width: 14px; height: 14px; }

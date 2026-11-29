@@ -39,10 +39,10 @@
 .ho-hill { fill: none; stroke: #7a5732; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ho-way { fill: none; stroke: #9a2f1c; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
 .ho-x { stroke: #9a2f1c; stroke-width: 3; stroke-linecap: round; fill: none; }
-.ho-place { font-family: Alegreya, Georgia, serif; font-style: italic; font-size: 14px; fill: #2c1e12; paint-order: stroke; stroke: rgba(236, 222, 176, 0.85); stroke-width: 3px; }
+.ho-place { font-family: Alegreya, Georgia, serif; font-style: italic; font-size: var(--fs-sm); fill: #2c1e12; paint-order: stroke; stroke: rgba(236, 222, 176, 0.85); stroke-width: 3px; }
 .ho-rose { fill: #6b4a28; stroke: #6b4a28; stroke-width: 1; }
 .ho-rose circle { stroke: #6b4a28; }
-.ho-rose text { font-family: Cinzel, Georgia, serif; font-size: 12px; font-weight: 700; stroke: none; text-anchor: middle; }
+.ho-rose text { font-family: Cinzel, Georgia, serif; font-size: var(--fs-xs); font-weight: 700; stroke: none; text-anchor: middle; }
 .ho-cartouche { text-align: center; font-family: var(--font-head); font-weight: 700; letter-spacing: 0.08em; color: #5a3a1d; }
 .ho-caption { text-align: center; font-style: italic; font-size: 0.95em; }
 
