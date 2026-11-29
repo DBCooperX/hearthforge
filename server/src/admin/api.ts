@@ -2,9 +2,10 @@
 // a live session may do anything beyond asking whether the panel exists and signing in.
 import { campaignShelf } from '../campaign/registry';
 import { storyLedger } from '../story/ledger';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { SETTINGS, type AdminCampaign, type AdminVariety, type AdminConnection, type AdminError, type AdminOverview, type AdminStatus, type AdminTable, type BackupInfo, type HttpsRequest } from '../../../shared/admin';
 import type { InternalState } from '../game/engine';
 import type { Room } from '../room';
@@ -32,6 +33,8 @@ export const NOTICES = {
 const BACKUP_FORMAT = 'hearthforge-backup';
 const KEEP_BACKUPS = 14;
 const MAX_RESTORE = 128 * 1024 * 1024;
+/** The biggest backup zip (data and every audio, icon and picture file) that can be put back. */
+const MAX_ZIP = 600 * 1024 * 1024;
 
 export interface KeyTest {
   ok: boolean;
@@ -59,8 +62,12 @@ export interface AdminContext {
   rooms: Map<string, Room>;
   openRoom(id: string): Room;
   bin: TableBin;
-  /** The server's own sounds and icons. The audio and pictures stay in their folders; a backup keeps the lists. */
-  sounds: { exportable(): { library: unknown; icons: unknown }; restoreList(d: { library?: unknown; icons?: unknown }): number };
+  /** The server's own sounds, icons and painted pictures. A backup keeps their lists in its data and the files next to it (see `media`). */
+  sounds: { exportable(): { library: unknown; icons: unknown; pictures: unknown }; restoreList(d: { library?: unknown; icons?: unknown }): number };
+  /** Pictures of a backup go back with the tables that show them; `withSetup` also takes the painting setup. */
+  pictures: { restoreList(d: unknown, withSetup: boolean): number };
+  /** Every audio, icon and picture file in use, as a backup path ("library/…", "icons/…", "pictures/…") with where it is, and where a path of a backup goes (null when the name is not one of ours). */
+  media: { list(): { rel: string; abs: string }[]; target(rel: string): string | null };
   restoreTable(binId: number, by: { id: string; innkeeper: boolean }): { room: string; title: string };
   tablesChanged(): void;
   connections(): AdminConnection[];
@@ -93,11 +100,13 @@ export class AdminApi {
   private restartTimers: NodeJS.Timeout[] = [];
   private now: () => number;
   private backupDir: string;
+  private mediaDir: string;
   readonly enabled: boolean;
 
   constructor(private ctx: AdminContext) {
     this.now = ctx.now ?? Date.now;
     this.backupDir = join(ctx.dataDir, 'backups');
+    this.mediaDir = join(this.backupDir, 'media');
     this.enabled = (ctx.env.HEARTHFORGE_ADMIN ?? 'on').toLowerCase() !== 'off';
   }
 
@@ -367,6 +376,7 @@ export class AdminApi {
         const name = String(body.name ?? '');
         if (!backupNameOk(name)) throw new Refused(400, 'bad_request');
         rmSync(join(this.backupDir, name), { force: true });
+        this.pruneMedia();
         return { backups: this.backups() };
       }
       case '/restore': {
@@ -375,10 +385,30 @@ export class AdminApi {
         if (name) {
           if (!backupNameOk(name) || !existsSync(join(this.backupDir, name))) throw new Refused(404, 'not_found');
           raw = readFileSync(join(this.backupDir, name), 'utf8');
-        } else raw = (await readBody(req, MAX_RESTORE)).toString('utf8');
+        } else {
+          // A downloaded backup is a zip with backup.json and the media files; a plain .json from before still works.
+          const body = await readBody(req, MAX_ZIP);
+          if (body.length > 3 && body[0] === 0x50 && body[1] === 0x4b) {
+            let files: Record<string, Uint8Array>;
+            try { files = unzipSync(new Uint8Array(body)); } catch { throw new Refused(400, 'bad_backup'); }
+            if (!files['backup.json']) throw new Refused(400, 'bad_backup');
+            let data: unknown;
+            try { data = JSON.parse(new TextDecoder().decode(files['backup.json'])); } catch { throw new Refused(400, 'bad_backup'); }
+            return this.restore(data, url.searchParams.get('settings') === '1', () => {
+              for (const [path, bytes] of Object.entries(files)) {
+                const target = path.startsWith('media/') ? this.ctx.media.target(path.slice(6)) : null;
+                if (target && !existsSync(target)) { mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, bytes); }
+              }
+            });
+          }
+          if (body.length > MAX_RESTORE) throw new Refused(413, 'too_big');
+          raw = body.toString('utf8');
+        }
         let data: unknown;
         try { data = JSON.parse(raw); } catch { throw new Refused(400, 'bad_backup'); }
-        return this.restore(data, url.searchParams.get('settings') === '1');
+        // A backup the server made itself keeps its files in its own media folder.
+        const fromServer = name ? (): void => { for (const rel of this.mediaOf(data)) this.placeFromMirror(rel); } : undefined;
+        return this.restore(data, url.searchParams.get('settings') === '1', fromServer);
       }
     }
     throw new Refused(404, 'not_found');
@@ -528,7 +558,7 @@ export class AdminApi {
     return this.ctx.credits.report(this.ctx.accounts.list().map((a) => ({ id: a.id, username: a.username, role: a.role })));
   }
 
-  private snapshot(only?: string[]) {
+  private snapshot(only?: string[], media?: string[]) {
     const { ctx } = this;
     const tables: Record<string, InternalState> = {};
     for (const room of ctx.rooms.values()) if (!only || only.includes(room.name)) tables[room.name] = room.game.s;
@@ -538,16 +568,102 @@ export class AdminApi {
       createdAt: new Date(this.now()).toISOString(),
       app: ctx.version,
       tables,
-      ...(only ? {} : { ...ctx.sounds.exportable(), settings: ctx.config.exportable(), ...ctx.auth.exportable(), accounts: ctx.accounts.exportable(), credits: ctx.credits.exportable() }),
+      ...(only ? {} : { media: media ?? ctx.media.list().map((f) => f.rel), ...ctx.sounds.exportable(), settings: ctx.config.exportable(), ...ctx.auth.exportable(), accounts: ctx.accounts.exportable(), credits: ctx.credits.exportable() }),
     };
   }
 
   private writeBackup(name: string) {
     mkdirSync(this.backupDir, { recursive: true });
     for (const room of this.ctx.rooms.values()) room.saveNow();
-    writeFileSync(join(this.backupDir, name), JSON.stringify(this.snapshot()), { mode: 0o600 });
+    writeFileSync(join(this.backupDir, name), JSON.stringify(this.snapshot(undefined, this.syncMedia())), { mode: 0o600 });
     const all = this.backups();
     for (const old of all.slice(KEEP_BACKUPS)) rmSync(join(this.backupDir, old.name), { force: true });
+    this.pruneMedia();
+  }
+
+  // The audio, icon and picture files are copied into backups/media once and shared by every backup that names them:
+  // a file never changes after it is written, so fourteen backups cost one copy, and each day only what is new.
+
+  /** Copy the files the backup folder does not hold yet. Returns the paths every file of this backup has there. */
+  private syncMedia(): string[] {
+    const rels: string[] = [];
+    for (const f of this.ctx.media.list()) {
+      const dest = join(this.mediaDir, f.rel);
+      try {
+        if (!existsSync(dest)) {
+          mkdirSync(dirname(dest), { recursive: true });
+          copyFileSync(f.abs, `${dest}.part`);
+          renameSync(`${dest}.part`, dest);
+        }
+        rels.push(f.rel);
+      } catch (err) { console.warn(`[innkeeper] ${f.rel} could not be copied into the backup:`, err instanceof Error ? err.message : err); }
+    }
+    return rels;
+  }
+
+  /** The media paths a backup names. */
+  private mediaOf(data: unknown): string[] {
+    const list = (data as { media?: unknown } | null)?.media;
+    return Array.isArray(list) ? list.filter((r): r is string => typeof r === 'string' && /^(library|icons|pictures)\/[0-9a-z]{18,20}\.[a-z0-9]{3,4}$/.test(r)) : [];
+  }
+
+  /** Remove copied files that none of the kept backups names any more. Does nothing when a backup cannot be read. */
+  private pruneMedia() {
+    if (!existsSync(this.mediaDir)) return;
+    const keep = new Set<string>();
+    for (const name of readdirSync(this.backupDir).filter(backupNameOk)) {
+      try { for (const rel of this.mediaOf(JSON.parse(readFileSync(join(this.backupDir, name), 'utf8')))) keep.add(rel); } catch { return; }
+    }
+    for (const dir of ['library', 'icons', 'pictures']) {
+      const folder = join(this.mediaDir, dir);
+      if (!existsSync(folder)) continue;
+      for (const file of readdirSync(folder)) if (!keep.has(`${dir}/${file}`)) rmSync(join(folder, file), { force: true });
+    }
+  }
+
+  /** Put one file of a server backup back where it belongs, unless it is there. */
+  private placeFromMirror(rel: string) {
+    const target = this.ctx.media.target(rel);
+    const from = join(this.mediaDir, rel);
+    if (!target || existsSync(target) || !existsSync(from)) return;
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(from, target);
+  }
+
+  /** Stream a backup as one zip: backup.json and every file it names. A name picks a backup of the server; none takes a fresh one. */
+  archiveBackup(name: string | null, res: ServerResponse) {
+    let json: string;
+    let files: { rel: string; abs: string }[];
+    if (name) {
+      if (!backupNameOk(name) || !existsSync(join(this.backupDir, name))) throw new Refused(404, 'not_found');
+      json = readFileSync(join(this.backupDir, name), 'utf8');
+      files = this.mediaOf(JSON.parse(json)).map((rel) => ({ rel, abs: join(this.mediaDir, rel) })).filter((f) => existsSync(f.abs));
+    } else {
+      for (const room of this.ctx.rooms.values()) room.saveNow();
+      files = this.ctx.media.list();
+      json = JSON.stringify(this.snapshot(undefined, files.map((f) => f.rel)));
+    }
+    const base = (name ?? `hearthforge-${this.stamp()}.json`).replace(/\.json$/, '');
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${base}.zip"`, 'cache-control': 'no-store' });
+    const zip = new Zip((err, chunk, final) => {
+      if (err) { console.warn('[innkeeper] backup zip failed:', err); res.destroy(err); return; }
+      res.write(chunk);
+      if (final) res.end();
+    });
+    const head = new ZipPassThrough('backup.json');
+    zip.add(head);
+    head.push(new TextEncoder().encode(json), true);
+    // The zip carries the files as they are; images and mp3 do not shrink.
+    const next = (i: number) => {
+      if (i >= files.length) { zip.end(); return; }
+      const part = new ZipPassThrough(`media/${files[i].rel}`);
+      zip.add(part);
+      const stream = createReadStream(files[i].abs);
+      stream.on('data', (c) => part.push(c as Uint8Array));
+      stream.on('end', () => { part.push(new Uint8Array(0), true); next(i + 1); });
+      stream.on('error', () => { part.push(new Uint8Array(0), true); next(i + 1); });
+    };
+    next(0);
   }
 
   private dailyBackup() {
@@ -565,24 +681,28 @@ export class AdminApi {
         const file = join(this.backupDir, name);
         const st = statSync(file);
         // The number of tables sits near the start of the file; reading all of it for a list would be wasteful.
-        let tables = 0;
-        try { tables = Object.keys((JSON.parse(readFileSync(file, 'utf8')) as { tables?: object }).tables ?? {}).length; } catch { /* shown as 0 */ }
-        return { name, at: st.mtimeMs, sizeKb: Math.max(1, Math.round(st.size / 1024)), tables };
+        let tables = 0, files = 0;
+        try { const d = JSON.parse(readFileSync(file, 'utf8')) as { tables?: object }; tables = Object.keys(d.tables ?? {}).length; files = this.mediaOf(d).length; } catch { /* shown as 0 */ }
+        return { name, at: st.mtimeMs, sizeKb: Math.max(1, Math.round(st.size / 1024)), tables, files };
       })
       .sort((a, b) => b.at - a.at);
   }
 
   /** Put the tables of a backup back. Tables that are not in it stay as they are. */
-  private restore(data: unknown, withSettings: boolean) {
+  private restore(data: unknown, withSettings: boolean, placeFiles?: () => void) {
     const { ctx } = this;
-    const d = data as { format?: unknown; tables?: unknown; settings?: unknown; bans?: unknown; accounts?: unknown; credits?: unknown; library?: unknown; icons?: unknown };
+    const d = data as { format?: unknown; tables?: unknown; settings?: unknown; bans?: unknown; accounts?: unknown; credits?: unknown; library?: unknown; icons?: unknown; pictures?: unknown };
     if (!d || typeof d !== 'object' || d.format !== BACKUP_FORMAT || !d.tables || typeof d.tables !== 'object') throw new Refused(400, 'bad_backup');
     const entries = Object.entries(d.tables as Record<string, InternalState>);
     for (const [id, s] of entries) {
       if (!tableIdOk(id) || !s || typeof s !== 'object' || !Array.isArray(s.players) || !Array.isArray(s.characters) || typeof s.phase !== 'string') throw new Refused(400, 'bad_backup');
     }
+    // The files come first, so that the lists find them, and before the safety backup below can push an old backup out.
+    placeFiles?.();
     // Whatever is about to be overwritten can be brought back.
     if (ctx.rooms.size) this.writeBackup(`hearthforge-${this.stamp()}-before-restore.json`);
+    const pictures = ctx.pictures.restoreList(d.pictures, withSettings);
+    if (pictures) console.log(`[innkeeper] ${pictures} picture${pictures === 1 ? '' : 's'} came back from the backup.`);
     for (const [id, s] of entries) {
       ctx.rooms.get(id)?.retire();
       s.room = id;
@@ -595,9 +715,10 @@ export class AdminApi {
       const added = ctx.accounts.restore(d.accounts);
       if (added) console.log(`[innkeeper] ${added} account${added === 1 ? '' : 's'} came back from the backup. Reset their passwords to let them in.`);
       ctx.credits.restore(d.credits);
-      const sounds = ctx.sounds.restoreList(d);
-      if (sounds) console.log(`[innkeeper] ${sounds} sound or icon entr${sounds === 1 ? 'y' : 'ies'} came back from the backup.`);
     }
+    // Sounds and icons only ever add what is missing, so they come back with every restore.
+    const sounds = ctx.sounds.restoreList(d);
+    if (sounds) console.log(`[innkeeper] ${sounds} sound or icon entr${sounds === 1 ? 'y' : 'ies'} came back from the backup.`);
     ctx.tablesChanged();
     console.log(`[innkeeper] Restored ${entries.length} table${entries.length === 1 ? '' : 's'} from a backup.`);
     return { restored: entries.length, backups: this.backups(), restartPending: ctx.config.pending };
