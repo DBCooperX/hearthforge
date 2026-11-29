@@ -151,9 +151,8 @@ export function moodSound(game: Game, raw: { words?: unknown }): Record<string, 
   return { mood: w, note: 'The music follows the mood for a few hours of game time or until the party moves on. Use do "mood" with "clear" when the mood passes. Do not mention the music in the narration.' };
 }
 
-/** A long rest in the open: the party sits at a campfire, and the music follows. */
+/** A long rest at a camp, in the open or inside a place: the party sits at a fire, and the music follows. */
 export function campMood(game: Game) {
-  if (sceneNow(game) !== 'overworld') return;
   setMood(game, 'camp', CAMP_MINUTES);
 }
 

@@ -73,13 +73,11 @@ describe('moods in the game', () => {
     expect(soundtrackNow(g)?.sting).toEqual({ name: 'reveal', n: 2 });
   });
 
-  it('puts on camp music after a long rest outdoors, not in a town', () => {
+  it('puts on camp music after a long rest, outdoors or inside a place', () => {
     const g = started();
-    const there = g.s.soundtrack;
     campMood(g);
-    const out = g.s.soundtrack?.mood;
-    // Whatever place the test world starts in, camp follows the open air only.
-    if (out) expect(out.mood).toBe('camp'); else expect(there).toBeUndefined();
+    expect(g.s.soundtrack?.mood?.mood).toBe('camp');
+    expect(moodNow('dungeon', false, g.s.soundtrack?.mood)).toBe(g.s.soundtrack?.mood?.context === 'dungeon' ? 'camp' : null);
   });
 });
 
