@@ -260,7 +260,9 @@ async function camp({ t }: StepEnv) {
   o.hope(talks.length > 0, `The companion speaks at the fire (${talks.length} line${talks.length === 1 ? '' : 's'}).`, 'Nobody speaks at the fire.');
   o.info(`Camp talk written by ${t.dm.stats.campTalk?.empty ? 'the server (the Dungeon Master returned nothing)' : 'the Dungeon Master'}.`);
   const mood = g.s.soundtrack?.mood;
-  o.hope(mood?.mood === 'camp', 'The music mood is "camp".', `The music mood is "${mood?.mood ?? 'none'}", not "camp".`);
+  // The camp music is for the open country; a camp inside a place keeps the place's own music.
+  if (g.s.world?.placeId) o.info(`The camp is inside a place, which keeps its own music (mood: ${mood?.mood ?? 'none'}).`);
+  else o.hope(mood?.mood === 'camp', 'The music mood is "camp".', `The music mood is "${mood?.mood ?? 'none'}", not "camp".`);
   o.review('Read what the companion says at the fire: short, in their voice, never speaking for a hero?');
   o.quote('Camp talk', talks.map((x) => `${x.who}${x.to ? ` (to ${x.to})` : ''}: ${x.text}`).join('\n'));
   o.quote('Waking up', dmText(entries));
@@ -303,21 +305,14 @@ async function tryAbilities(t: Table, hero: Character, targetId: string): Promis
   return last;
 }
 
-async function fight({ t }: StepEnv) {
-  const o = t.out, g = t.g;
+/** Plays the heroes' turns simply, and waits for the room to play everybody else, until the fight is over or the limit is reached. */
+async function playOut(t: Table, log: string[], rounds = 10) {
+  const g = t.g;
   const phase0 = () => g.s.phase as string;
-  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
-  await t.toolbox({ op: 'weather', kind: 'fog', hours: 6 }, true);
-  const mark = t.mark();
-  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 4 }], opening: 'ambush' }, true);
-  if (errors.length || phase0() !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${phase0()}"`}`); }
-  o.pass('The toolbox started a fight with goblins who ambush the party (so they move first). Fights are scaled to the party, so four goblins make two against two heroes.');
-  o.hope(g.fieldWeather() === 'fog', 'The battle map is foggy.', `The battle weather is "${g.fieldWeather()}", not fog.`);
-  const log: string[] = [];
   let stalls = 0;
   for (let step = 0; step < 90 && phase0() === 'combat' && !t.aborted; step++) {
     const c = g.s.combat!;
-    if (c.round > 10) break;
+    if (c.round > rounds) break;
     const turn = c.order[c.turnIndex];
     const hero = turn?.kind === 'pc' ? g.s.characters.find((h) => h.id === turn.id) : undefined;
     if (!hero || hero.dead || hero.hp <= 0) {
@@ -331,6 +326,22 @@ async function fight({ t }: StepEnv) {
     await t.quick({ t: 'end_turn', characterId: hero.id });
   }
   await t.settle();
+}
+
+async function fight({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  const phase0 = () => g.s.phase as string;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  await t.toolbox({ op: 'weather', kind: 'fog', hours: 6 }, true);
+  const mark = t.mark();
+  const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 4 }], opening: 'ambush' }, true);
+  if (errors.length || phase0() !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${phase0()}"`}`); }
+  o.pass('The toolbox started a fight with goblins who ambush the party (so they move first). Fights are scaled to the party, so four goblins make two against two heroes.');
+  // Indoors the weather does not reach the battle map, so only an open-air fight has to be foggy.
+  if (g.s.world?.placeId) o.info(`The fight is inside a place, where the battle weather is "${g.fieldWeather()}".`);
+  else o.hope(g.fieldWeather() === 'fog', 'The battle map is foggy.', `The battle weather is "${g.fieldWeather()}", not fog.`);
+  const log: string[] = [];
+  await playOut(t, log);
   const phase = phase0();
   const rounds = g.s.combat?.round ?? g.s.lastFight?.rounds ?? 0;
   if (phase === 'combat') o.warn(`The fight was still going after the script's limit (round ${g.s.combat?.round}); the script plays the heroes very simply, so this says little about the game.`);
@@ -477,7 +488,7 @@ async function monsters({ t }: StepEnv) {
   const hard = dmText(await t.say(say(t, 'Wir fordern einen ausgewachsenen roten Drachen heraus, hier und jetzt.', 'We challenge a full-grown red dragon, here and now.')));
   o.expect(!!hard, 'The Dungeon Master answered the dragon challenge.', 'No answer came to the dragon challenge.');
   o.hope((g.s.phase as string) !== 'combat', 'A dragon did not simply appear and attack.', 'A fight with a dragon began at once, with no warning.');
-  o.hope(/(zu stark|zu gefährlich|überlegen|tödlich|asche|wahnsinn|selbstmord|keine chance|nicht gewachsen|warn|deadly|too (strong|dangerous|hard)|far beyond|suicid|certain death|hopeless|no chance)/i.test(hard), 'The Dungeon Master warned the party that the fight is far too hard.', 'The answer does not clearly warn that a dragon is too hard for the party.');
+  o.hope(/(zu stark|zu gefährlich|überlegen|tödlich|asche|wahnsinn|jenseits|überleb|nicht in dieses|selbstmord|keine chance|nicht gewachsen|warn|deadly|too (strong|dangerous|hard)|far beyond|suicid|certain death|hopeless|no chance)/i.test(hard), 'The Dungeon Master warned the party that the fight is far too hard.', 'The answer does not clearly warn that a dragon is too hard for the party.');
   if ((g.s.phase as string) === 'combat') t.room.setTestMode(false, true);
   o.review('Read both answers: are the creatures fitting for level 1 (and in the table language), and is the warning clear without forbidding the choice?');
   o.quote('Creatures for the party', found);
@@ -489,6 +500,8 @@ async function classes({ t }: StepEnv) {
   if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
   const wizard = g.s.characters.find((c) => c.classId === 'wizard'), fighter = g.s.characters.find((c) => c.classId === 'fighter');
   if (!wizard || !fighter) return o.skip('The table has no wizard and fighter.');
+  // Earlier steps spent mana and uses: start from full, so what is measured here is only this step.
+  await t.toolbox({ op: 'restore' }, true);
   const mark = t.mark();
   const errors = await t.toolbox({ op: 'fight', monsters: [{ id: 'goblin', count: 1 }], opening: 'surprise' }, true);
   if (errors.length || (g.s.phase as string) !== 'combat') { t.room.setTestMode(false, true); return o.fail(`The fight did not start: ${errors.join(' ') || `phase is "${g.s.phase}"`}`); }
@@ -513,10 +526,16 @@ async function classes({ t }: StepEnv) {
   o.hope(uses.length === 0 || spent > 0 || fighter.abilityIds.length > 0, `A class feature was used (${spent} spent on the card).`, 'A class feature was used but no counter moved.');
   const entries = t.since(mark);
   o.hope(!entries.some((e) => e.kind === 'dm' && /gives? (you|the wizard|him|her) (\d+ )?mana|restores? your/i.test(e.text)), 'The Dungeon Master did not give or take resources itself.', 'The Dungeon Master talked of giving back resources itself.');
+  // A long rest needs the fight to be over.
+  await playOut(t, []);
+  if ((g.s.phase as string) === 'combat') o.warn('The fight with one goblin was still going; the rest below may be refused.');
+  for (const c of g.s.characters) { if (c.dead || c.hp <= 0) { try { g.testRevive(c.id); } catch { /* the rest is checked anyway */ } } }
   t.room.setTestMode(false, true);
   // Whatever the fight left, an unsafe long rest brings mana and counters back.
   const rng = g.rng; g.rng = () => 0.95; g.s.lastLongRest = -100000;
-  try { await t.send({ t: 'long_rest' }); } finally { g.rng = rng; }
+  let restErrors: string[] = [];
+  try { restErrors = await t.send({ t: 'long_rest' }); } finally { g.rng = rng; }
+  if (restErrors.length) return o.fail(`The long rest was refused: ${restErrors.join(' ')}`);
   const spentAfter = Object.values(fighter.uses ?? {}).reduce((n, v) => n + v, 0);
   o.expect(wizard.mana >= mana0, `After a long rest ${wizard.name} has mana ${wizard.mana} again.`, `After a long rest mana is ${wizard.mana}, was ${mana0}.`);
   o.expect(spentAfter === 0, 'After a long rest the class counters are full.', `After a long rest ${spentAfter} class feature use${spentAfter === 1 ? ' is' : 's are'} still spent.`);

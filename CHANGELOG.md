@@ -7,6 +7,10 @@
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
 - Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
 
+### Playtest fixes after the third live run
+- The spells step now starts from full mana, plays its one-goblin fight to the end and revives the fallen before the long rest. Before, the rest was refused in the unfinished fight, which made the counters look stuck and left the companion step with no exploring party.
+- Indoors, the camp music and the battle weather are no longer expected to be "camp" and fog; the check only applies in the open. The dragon-warning check knows more German wording.
+
 ### Playtest fixes after the second live run
 - Steps that talk to people (timing, reputation, merchant, companion) first walk the party back to the starting town, so there is somebody to ask; the companion step only asks after people who are in the scene.
 - Walking by typing: when the Dungeon Master sends the players to the map for a long way, the script clicks the map like a player and checks the arrival and the clock.
