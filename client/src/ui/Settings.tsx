@@ -81,6 +81,11 @@ export function Settings({ onClose }: Props) {
                 </div>
               </div>
             )}
+            <div className="setting">
+              <span>{t('Campfire screen')} <Info text={t('After a long rest in the open, a campfire scene shows who kept watch and what your companions say. Off keeps it as a card in the story.')} /></span>
+              <button type="button" role="switch" aria-checked={prefs.campfire} className={prefs.campfire ? 'switch on' : 'switch'}
+                onClick={() => { setPrefs({ campfire: !prefs.campfire }); sfx('tab'); }}>{prefs.campfire ? t('On') : t('Off')}</button>
+            </div>
             {typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && (
               <div className="setting">
                 <span>{t('Vibration')} <Info text={t('On a phone, a short buzz when your own hero is hit or lands a critical hit. Works on Android phones; iPhones do not allow it. Off with reduced motion.')} /></span>

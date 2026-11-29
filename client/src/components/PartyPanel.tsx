@@ -5,6 +5,8 @@ import { MAX_LEVEL, XP_THRESHOLDS, type Character, type CompanionStance, type Ga
 import { artOfCharacter, companionFace, heroPortraitUrl } from '../game/heroArt';
 import { playerId } from '../net';
 import { useT } from '../i18n';
+import { Hint } from '../ui/Hint';
+import { Rich } from './Guide';
 import { classLabel, conditionHelp } from '../game/util';
 import { FeatureGlyph, Glyph, UiGlyph } from '../ui/Glyph';
 import { itemDef } from '../../../shared/items';
@@ -31,7 +33,7 @@ const STANCE_HELP: Record<CompanionStance, string> = {
 const MIME = 'application/x-hearthforge-item';
 
 
-function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
+export function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
   const t = useT();
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
@@ -46,7 +48,7 @@ function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; m
  * In a fight, what a hero still has: action, bonus action and reaction on the hero whose turn it
  * is, and the reaction on everyone else, as the same pips as the hotbar. Spent ones empty.
  */
-function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
+export function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
   const t = useT();
   const combat = state.phase === 'combat' ? state.combat : null;
   if (!combat || c.dead || c.hp <= 0 || !combat.order.some((o) => o.id === c.id)) return null;
@@ -114,7 +116,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
               <div className="conditions">
                 <TurnPips state={state} c={c} active={c.id === activeId} />
                 {c.form && BEAST_FORMS[c.form] && <span className="chip form" title={t('Wild Shape')}><Glyph keys={[`feature:wild_shape_${c.form}`, 'feature:wild_shape']} /> {t(BEAST_FORMS[c.form].name)}</span>}
-                {c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}
+                {c.conditions.map((x) => <Hint key={x} title={t(x)} text={conditionHelp(x, t) ? <Rich text={conditionHelp(x, t)!} /> : undefined}><span className={`chip ${x}`} tabIndex={0}>{t(x)}</span></Hint>)}
                 {down && !c.conditions.includes('stable') && (
                   <span className="saves" title={t('Death saves')}>
                     {'●'.repeat(c.deathSaves.successes)}{'○'.repeat(3 - c.deathSaves.successes)} <i>{'✖'.repeat(c.deathSaves.failures)}</i>
@@ -163,7 +165,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
                     <TurnPips state={state} c={c} active={c.id === activeId} />
                     {c.dead ? <span className="chip">{t('fallen')}</span> : <span className={`chip stance ${info.stance}`} title={t(STANCE_HELP[info.stance])}>{t(STANCE_LABELS[info.stance])}</span>}
                     <span className="chip weapon" title={t('Weapon in hand')}>{weapon ? t(weapon) : t('unarmed')}</span>
-                    {c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}
+                    {c.conditions.map((x) => <Hint key={x} title={t(x)} text={conditionHelp(x, t) ? <Rich text={conditionHelp(x, t)!} /> : undefined}><span className={`chip ${x}`} tabIndex={0}>{t(x)}</span></Hint>)}
                     {down && !c.conditions.includes('stable') && (
                       <span className="saves" title={t('Death saves')}>
                         {'●'.repeat(c.deathSaves.successes)}{'○'.repeat(3 - c.deathSaves.successes)} <i>{'✖'.repeat(c.deathSaves.failures)}</i>

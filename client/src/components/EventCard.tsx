@@ -40,7 +40,7 @@ const TONE: Record<StoryEventType, string> = {
   rest: 'calm', xp: 'gold', shop: 'gold', companion: 'calm', trophy: 'gold', standing: 'quest', victory: 'win', defeat: 'bad', ambush: 'bad', handout: 'quest',
 };
 
-export function EventCard({ entry, items, animate, handouts }: { entry: LogEntry; items: GameState['items']; animate: boolean; handouts?: Handout[] }) {
+export function EventCard({ entry, items, animate, handouts, onCamp }: { entry: LogEntry; items: GameState['items']; animate: boolean; handouts?: Handout[]; onCamp?: (id: number) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ev = entry.event!;
@@ -55,6 +55,7 @@ export function EventCard({ entry, items, animate, handouts }: { entry: LogEntry
     <aside className={`event ev-${TONE[ev.type]} ev-${ev.type} ${animate ? 'enter' : ''}`}>
       <span className="ev-icon">{ev.type === 'item' && def ? <ItemIcon def={def} /> : ICONS[ev.type] ? <S>{ICONS[ev.type]}</S> : null}</span>
       <div className="ev-body"><b>{title[ev.type]}</b><span>{entry.text}</span></div>
+      {ev.camp && onCamp && <button type="button" className="ev-open" onClick={() => onCamp(entry.id)}>{t('Sit by the fire')}</button>}
       {handout && <button type="button" className="ev-open" onClick={() => setOpen(true)}>{t('Read')}</button>}
       {open && handout && <HandoutViewer handout={handout} onClose={() => setOpen(false)} />}
     </aside>

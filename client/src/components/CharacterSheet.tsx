@@ -109,7 +109,7 @@ export function CharacterSheet({ state, character: c, onSelect, onClose, onLevel
               {uses.map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={t(r.def.rest === 'short' ? 'Comes back after a short rest.' : 'Comes back after a long rest.')}><FeatureGlyph id={r.def.id} /> {t(r.def.name)} {r.left}/{r.max}</span>)}
             </div>
           )}
-          {c.conditions.length > 0 && <div className="conditions">{c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}</div>}
+          {c.conditions.length > 0 && <div className="conditions">{c.conditions.map((x) => <Hint key={x} title={t(x)} text={conditionHelp(x, t) ? <Rich text={conditionHelp(x, t)!} /> : undefined}><span className={`chip ${x}`} tabIndex={0}>{t(x)}</span></Hint>)}</div>}
         </aside>
 
         <section className="cs-core">

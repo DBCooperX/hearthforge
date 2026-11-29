@@ -1,3 +1,4 @@
+import type { CampTalk } from '../../../shared/camp';
 import type { Mood } from '../../../shared/types';
 import type { Beat, Game, Monster, MonsterActResult, MonsterIntent } from '../game/engine';
 
@@ -68,6 +69,12 @@ export interface DungeonMaster {
    * Never throws.
    */
   recap?(game: Game, forPlayer: string): Promise<string | null>;
+  /**
+   * The small talk at a campfire after a long rest: a line or two from the companions at the fire, one of them perhaps a
+   * question for a hero. `plain` is what the server wrote itself, the shape to keep. Resolves to null when there is
+   * nothing better; the server then keeps its own lines. Never speaks for a hero. Never throws.
+   */
+  campTalk?(game: Game, plain: CampTalk[]): Promise<CampTalk[] | null>;
   /** Background housekeeping, such as condensing old memory. Never throws. */
   maintain(game: Game): Promise<void>;
 }

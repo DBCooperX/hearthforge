@@ -326,6 +326,8 @@
 .page .entity:hover, .page .entity:focus { background: rgba(120, 80, 30, 0.18); }
 .page .entity.npc { color: #8a4b00; } .page .entity.place { color: #0f5d6b; } .page .entity.item { color: #5a36a6; }
 .page .entity.hero { color: #2a6436; } .page .entity.monster { color: #a02a22; }
+.page .entity.rule, .page .entity.condition, .page .entity.spell { font-weight: inherit; }
+.page .entity.rule { color: #6b5320; } .page .entity.condition { color: #8a3d12; } .page .entity.spell { color: #1f4f8a; }
 
 /* ---------- character sheet ---------- */
 .win.sheet { height: min(720px, 100%); }
