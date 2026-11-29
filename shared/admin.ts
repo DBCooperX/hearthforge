@@ -341,6 +341,7 @@ export const PLAYTEST_STEPS: PlaytestStepDef[] = [
   { id: 'monsters', title: 'Monster search and a too-hard fight', section: 'Monsters', blurb: 'Asks for fitting creatures, then challenges a red dragon; the Dungeon Master should warn.', calls: { standard: 4 } },
   { id: 'classes', title: 'Spells and class counters', section: 'Class features', blurb: 'One goblin, a spell and a class feature, then a long rest: mana and counters must come back.', calls: { standard: 2, background: 1 } },
   { id: 'companions', title: 'Companion and the same question twice', section: 'Companions and voices', blurb: 'A companion speaks in a scene, and the same person is asked the same thing three hours later.', calls: { standard: 6 } },
+  { id: 'thirdparty', title: 'A name for somebody else', section: 'Story and game state', blurb: 'Asks a nameless person who they work for. The name they give belongs to somebody else: the speaker must stay nameless, and the question must stay open.', calls: { standard: 2, background: 1 } },
 ];
 
 /** What the live playtest could not look at: left to a person. Listed at the end of every report. */

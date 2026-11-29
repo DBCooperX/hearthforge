@@ -1,3 +1,4 @@
+import { settleFact } from '../src/game/facts';
 // Portraits of people the party meets: painted once when they are first met, shown on hover cards and in the journal,
 // handed on to scene pictures, and the model of the battle figure of a person who fights. Paid by the table.
 import { mkdtempSync } from 'node:fs';
@@ -139,14 +140,44 @@ describe('the battle figure of a person who fights', () => {
     expect(fig.notes).toContain('Watches the door.');
   });
 
-  it('catches the rename when the DM forgets to say so, but never takes a real name', () => {
+  it('does not guess a rename when the DM forgets formerly: a name may belong to somebody else', () => {
     const g = newGame();
     g.rememberNpc({ name: 'the pale stranger', appearance: 'A pale man.' });
     const stranger = g.s.memory.npcs.find((n) => n.name === 'the pale stranger')!;
-    const r = g.rememberNpc({ name: 'Orlin Vale', appearance: 'A pale man.' });
-    expect(r.id).toBe(stranger.id);
-    expect(stranger.name).toBe('Orlin Vale');
-    // A second newcomer is a new person: nobody nameless is left.
-    expect(g.rememberNpc({ name: 'Mara Quill' })).toMatchObject({ created: true });
+    g.setStage({ present: 'the pale stranger' });
+    // The stranger names the man he works for: that is a second person, and the stranger stays as he was.
+    const r = g.rememberNpc({ name: 'Orlin Vale', appearance: 'A fat fence.' });
+    expect(r).toMatchObject({ created: true });
+    expect(r.id).not.toBe(stranger.id);
+    expect(stranger.name).toBe('the pale stranger');
+    // The Dungeon Master is asked whether it really was the speaker.
+    expect(String((r as { check?: string }).check)).toContain('formerly');
+  });
+
+  it('keeps a question open when its first clue is written, and the Innkeeper can reopen one', () => {
+    const g = newGame();
+    const r = g.noteClue({ question: 'Who steals?', clue: 'A fence is named.', solved: true });
+    expect(r).toMatchObject({ solved: false });
+    expect(String((r as { note?: string }).note)).toContain('Not closed');
+    g.noteClue({ question: 'Who steals?', clue: 'The pearl is gone.' });
+    expect(g.noteClue({ question: 'Who steals?', solved: true })).toMatchObject({ solved: true });
+    g.reopenClue(r.id);
+    expect(g.s.memory.mysteries[0].solved).toBe(false);
+  });
+
+  it('lets the Innkeeper correct a wrong name and keeps picture, memory and what was told', () => {
+    const g = newGame();
+    g.rememberNpc({ name: 'Orlin Vale', appearance: 'A pale man.' });
+    const npc = g.s.memory.npcs.find((n) => n.name === 'Orlin Vale')!;
+    npc.portraitId = 'a'.repeat(18); npc.portraitKey = npcPortraitKey(npc);
+    settleFact(g, { about: 'who sends the thief', toldBy: 'Orlin Vale', told: 'A man called Kalb.', by: 'check' });
+    g.setStage({ present: 'Orlin Vale' });
+    g.renameNpc(npc.id, 'the pale stranger');
+    expect(npc.name).toBe('the pale stranger');
+    expect(npc.portraitId).toBe('a'.repeat(18));
+    expect(npc.portraitKey).toBe(npcPortraitKey(npc));
+    expect(g.s.memory.facts[0].told[0].who).toBe('the pale stranger');
+    expect(g.stage().present).toContain('the pale stranger');
+    expect(() => g.renameNpc(npc.id, '  ')).toThrow();
   });
 });

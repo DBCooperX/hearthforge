@@ -7,7 +7,7 @@ import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 import { SETTINGS, type AdminCampaign, type AdminVariety, type AdminConnection, type AdminError, type AdminOverview, type AdminStatus, type AdminTable, type BackupInfo, type HttpsRequest } from '../../../shared/admin';
-import type { InternalState } from '../game/engine';
+import { GameError, type InternalState } from '../game/engine';
 import type { Room } from '../room';
 import type { Auth } from './auth';
 import { AccountsError, type Accounts } from '../accounts';
@@ -319,6 +319,25 @@ export class AdminApi {
           if (!ctx.playtest.remove(String(body.name ?? ''))) throw new Refused(404, 'not_found');
         } else throw new Refused(400, 'bad_request');
         return { ...ctx.playtest.plan(), money: this.money() };
+      }
+      case '/campaign': {
+        const body = await this.json(req);
+        const room = ctx.rooms.get(String(body.table ?? ''));
+        if (!room) throw new Refused(404, 'not_found');
+        try {
+          if (body.do === 'rename_npc') {
+            const was = room.game.s.memory.npcs.find((n) => n.id === String(body.npc ?? ''))?.name;
+            const npc = room.game.renameNpc(String(body.npc ?? ''), String(body.name ?? ''));
+            console.log(`[innkeeper] ${me.username} renamed ${was} to ${npc.name} at "${room.game.s.table.title}".`);
+          } else if (body.do === 'reopen_clue') {
+            room.game.reopenClue(String(body.mystery ?? ''));
+          } else throw new Refused(400, 'bad_request');
+        } catch (err) {
+          if (err instanceof GameError) throw new Refused(400, 'bad_request');
+          throw err;
+        }
+        room.flush();
+        return this.campaign(room.name);
       }
       case '/variety': {
         const body = await this.json(req);

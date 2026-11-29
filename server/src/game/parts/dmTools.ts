@@ -243,6 +243,7 @@ export class DmToolsPart {
     if (!question) throw new GameError(this.t`Name the question this clue belongs to`);
     const key = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     let m = mem.mysteries.find((x) => x.id === question || key(x.question) === key(question));
+    let added = false;
     if (!m) {
       if (!text) throw new GameError(this.t`Describe what the party found out`);
       if (mem.mysteries.length >= 40) {
@@ -253,16 +254,23 @@ export class DmToolsPart {
       m = { id: this.uniqueId('mystery', question, (id) => mem.mysteries.some((x) => x.id === id)), question, solved: false, clues: [] };
       mem.mysteries.push(m);
     }
+    let note: string | undefined;
     if (text && !m.clues.some((c) => key(c.text) === key(text))) {
+      added = true;
       m.clues.push({ day: this.day(), text, source: (input.source ?? '').trim().slice(0, 60), place: this.stage().where });
       if (m.clues.length > 15) m.clues.shift();
       this.log('system', this.t`A clue for your journal: ${m.question}`, { event: { type: 'clue' } });
+    }
+    // A question that was only just asked is not answered by its first clue, and a name or a step on the way is not the end.
+    if (input.solved && !m.solved && added && m.clues.length <= 1) {
+      input = { ...input, solved: false };
+      note = 'Not closed: a question whose first clue you are only writing now stays open. Write the clue; close it later, when the whole question is answered and nothing it asks for is still open.';
     }
     if (input.solved !== undefined && input.solved !== m.solved) {
       m.solved = input.solved;
       if (m.solved) this.log('system', this.t`Solved: ${m.question}`, { event: { type: 'clue' } });
     }
-    return { id: m.id, question: m.question, clues: m.clues.length, solved: m.solved };
+    return { id: m.id, question: m.question, clues: m.clues.length, solved: m.solved, ...(note ? { note } : {}) };
   }
 
   addJournal(this: Game, text: string) {
@@ -291,12 +299,8 @@ export class DmToolsPart {
       // The party learned a name for someone already saved under a description ("the gaunt figure").
       const former = input.formerly?.trim().toLowerCase();
       let known = former ? mem.npcs.find((n) => n.name.toLowerCase() === former || n.id === input.formerly?.trim()) : undefined;
-      if (!known && !former) {
-        // The DM forgot to say so: a single nameless-style person in the same place is almost certainly the same one.
-        const here = input.locationId?.trim() || this.s.world?.placeId || '';
-        const nameless = mem.npcs.filter((n) => n.met && n.locationId === here && /^\p{Ll}/u.test(n.name) || /^(the|a|an|der|die|das|ein|eine)\s/i.test(n.name));
-        if (nameless.length === 1) known = nameless[0];
-      }
+      // No guess when `formerly` is missing: a name the party heard may belong to somebody else (the man who sends the
+      // thief, the victim, a rival), and renaming whoever stands in the room would hand them a stranger's name.
       if (known) {
         const keepPortrait = !!known.portraitId && known.portraitKey === npcPortraitKey(known);
         renamedFrom = known.name;
@@ -313,6 +317,10 @@ export class DmToolsPart {
       npc = { id: this.uniqueId('npc', name, (id) => mem.npcs.some((n) => n.id === id)), name, role: '', description: '', disposition: 'neutral', locationId: null, notes: [], origin: 'dm', visual: { description: '', imageId: null }, met: true };
       mem.npcs.push(npc);
     }
+    // The Dungeon Master may have forgotten `formerly`: say so, but do not guess.
+    const unnamed = created && !input.formerly?.trim()
+      ? this.presentNpcs().filter((n) => /^\p{Ll}/u.test(n.name) || /^(the|a|an|der|die|das|ein|eine)\s/i.test(n.name))
+      : [];
     npc.met = true;
     if (input.role?.trim()) npc.role = input.role.trim().slice(0, 80);
     if (input.description?.trim()) npc.description = input.description.trim().slice(0, 400);
@@ -323,7 +331,36 @@ export class DmToolsPart {
     if (loc && this.location(loc)) npc.locationId = loc;
     else if (created || loc === '') npc.locationId = this.s.world?.placeId ?? npc.locationId;
     if (input.note?.trim()) { npc.notes.push(input.note.trim().slice(0, 200)); if (npc.notes.length > 12) npc.notes.shift(); }
-    return { id: npc.id, name: npc.name, created, location_id: npc.locationId, ...(renamedFrom ? { renamed_from: renamedFrom, note: 'Same person as before: portrait and memory are kept.' } : {}) };
+    return { id: npc.id, name: npc.name, created, location_id: npc.locationId, ...(renamedFrom ? { renamed_from: renamedFrom, note: 'Same person as before: portrait and memory are kept.' } : {}), ...(unnamed.length ? { check: `A new person was saved. If ${name} is in fact ${unnamed.map((n) => `"${n.name}"`).join(' or ')} (they just said their own name), call remember_npc again with formerly set to that name. If ${name} is somebody they only spoke of, nothing more to do.` } : {}) };
+  }
+
+  /** The Innkeeper corrects a wrong name. Keeps the picture, the memory, and what the person told the party. */
+  renameNpc(this: Game, id: string, input: string) {
+    const name = input.replace(/\s+/g, ' ').trim().slice(0, 60);
+    const mem = this.s.memory;
+    const npc = mem.npcs.find((n) => n.id === id);
+    if (!npc) throw new GameError(this.t`Nobody is called that`);
+    if (!name) throw new GameError(this.t`An NPC needs a name`);
+    if (mem.npcs.some((n) => n !== npc && n.name.toLowerCase() === name.toLowerCase())) throw new GameError(this.t`Somebody else already has that name`);
+    const was = npc.name;
+    if (was === name) return npc;
+    const keepPortrait = !!npc.portraitId && npc.portraitKey === npcPortraitKey(npc);
+    npc.notes.push(`Earlier known as ${was}.`.slice(0, 200));
+    if (npc.notes.length > 12) npc.notes.shift();
+    npc.name = name;
+    if (keepPortrait) npc.portraitKey = npcPortraitKey(npc);
+    for (const f of mem.facts ?? []) for (const t of f.told) if (t.npcId === npc.id) t.who = name;
+    const st = this.s.stage;
+    if (st) st.present = st.present.map((p) => (p.toLowerCase() === was.toLowerCase() ? name : p));
+    return npc;
+  }
+
+  /** The Innkeeper opens a question of the journal again that was closed too early. */
+  reopenClue(this: Game, id: string) {
+    const m = this.s.memory.mysteries.find((x) => x.id === id);
+    if (!m) throw new GameError(this.t`No such question`);
+    m.solved = false;
+    return m;
   }
 
   /** Put a new place on the map. `direction` is a compass direction or "here". */

@@ -114,7 +114,7 @@ const STORY_TOOLS: Tool[] = [
     disposition: { type: 'string', enum: [...DISPOSITIONS], description: 'How they currently feel about the party.' },
     location_id: str('Id of the location where they are. Empty string for the place the party is in now.'),
     note: str('A new fact worth remembering about them, or an empty string.'),
-    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure"): the name they were saved under, so this is the same person and keeps their picture and memory. Empty string otherwise.'),
+    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure") because they gave it as their own or were clearly introduced: the name they were saved under, to keep their picture and memory. Never for a name someone only mentions about another person. Empty string otherwise.'),
   }),
   tool('create_location', 'Add a new place to the world so the party can find it again. It is marked on their map. Use direction "here" for a place inside or beside where the party is now (a shop in town, a cave mouth in this hex).', {
     name: str('Name of the place.'),
@@ -243,7 +243,7 @@ const STORY_TOOLS: Tool[] = [
     question: str('The open question this clue belongs to, as the heroes would ask it, in the table language, for example "Who wants the guild silver back?". Reuse the exact wording of a question listed under "Open questions" to add to it.'),
     clue: str('What the heroes now know, as one plain sentence of fact in the table language, for example "Griet says the guild shipped crates down the river past the mill when the mine flooded." Empty string when you only mark the question solved.'),
     source: str('Who or what it came from, for example "Griet Möllner" or "the wet coin".'),
-    solved: str('"yes" once the heroes know the answer, otherwise "no".'),
+    solved: str('"yes" only once the whole question is answered, never in the reply that opens it; otherwise "no".'),
   }),
   tool('delve', 'The party pushes into the next uncleared section of the dungeon it is standing in. The server sets up that fight.', {}),
   tool('move_to_place', "Move the party to another known place in its current hex, such as into a tavern in the town it is in.", {

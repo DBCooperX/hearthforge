@@ -123,9 +123,9 @@ Answer with one JSON object and nothing else. Every field is optional:
 - equipped: a hero drew, wielded, put on or switched to something from the backpack.
 - events: only a past event that someone in the reply tells of with a time ("in winter I sent two guards", "three days ago the barge sank") and that is not among the events already on the timeline. Turn a vague time into the closest number and unit ("in winter" in an autumn story: "8 months ago"). Not the scene's own action. At most 2.
 - revealed: a held-back secret that the reply plainly states or lets someone say. Not hints.
-- told: a named person answered a question about the story (who did something, where someone was, when or why it happened, who sent or paid whom), so that they or someone else could be asked the same again. Give the gist of their answer, true or not. Not greetings, prices, directions or small talk. At most 2.
+- told: a person (by the name or description the party knows them by, never the name of a third person they only mention) answered a question about the story (who did something, where someone was, when or why it happened, who sent or paid whom), so that they or someone else could be asked the same again. Give the gist of their answer, true or not. Not greetings, prices, directions or small talk. At most 2.
 - weather: only when the reply says the weather IS different now (it rains, a storm breaks, fog has come down, it has cleared) and that differs from the weather in the game. Not a storm that is only gathering, feared or foretold. Leave out when it matches.
-- where and present: when the reply moved the scene to another room or spot, or people came or went. Name people as the reply does; use "none" when the heroes are alone. Leave both out when nothing changed.
+- where and present: when the reply moved the scene to another room or spot, or people came or went. Name people as the reply does; use "none" when the heroes are alone. A person the reply has not named stays as the party sees them (the man with the ink-stained fingers); a name somebody only mentions for a third person is not the name of whoever is speaking. Leave both out when nothing changed.
 - spot: when the party walked to another spot of this place (a building, the jetty, the reeds). Use the name from the zone map when it is listed, otherwise one or two words from the reply.`;
 }
 
