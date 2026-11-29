@@ -17,6 +17,7 @@ import { onFigureLoaded, paintedFigure } from './paintedFigures';
 import { heroArtKey, type HeroArt } from '../../../shared/heroLook';
 import { battleTileName } from './battleTiles';
 import { paintedGround } from './paintedGround';
+import { groundArt, onGroundLoaded } from './groundArt';
 import { heroSenses, lightLevels, partyOf, shortName, tileAt } from './util';
 import { LIGHT_KINDS, perceivedLight } from '../../../shared/light';
 import { GROUND_SQUASH, clampFocus, nearLimit, project, unproject, type TiltCam } from './tilt';
@@ -383,6 +384,8 @@ export class MapRenderer {
   private hoverTileKey = '';
   private hoverId: string | null = null;
   private unFigures: () => void = () => {};
+  private unGround: () => void = () => {};
+  private groundSprite: Sprite | null = null;
 
   constructor(options: RendererOptions = { view: 'flat', zoom: 1, reducedMotion: false, labels: { miss: 'Miss' } }) {
     this.tilt = options.view === 'tilt';
@@ -428,6 +431,7 @@ export class MapRenderer {
     this.listenForPanning(this.app.canvas);
     // A painted figure that finishes loading is swapped in at once.
     this.unFigures = onFigureLoaded(() => { if (this.ready && this.state && !this.destroyed) this.sync(); });
+    this.unGround = onGroundLoaded(() => { if (this.ready && this.state && !this.destroyed && this.groundKind === 'painted') { this.repaintGround(this.state); } });
     this.app.ticker.add((ticker) => {
       const real = Math.min(0.1, ticker.deltaMS / 1000);
       // The last blow plays in slow motion for half a second.
@@ -445,6 +449,7 @@ export class MapRenderer {
   destroy() {
     this.destroyed = true;
     this.unFigures();
+    this.unGround();
     if (this.ready) {
       this.groundRT?.destroy(true);
       this.paintedTex?.destroy(true);
@@ -504,13 +509,11 @@ export class MapRenderer {
     this.paintedTex?.destroy(true);
     this.paintedTex = null;
     this.tiles = [];
+    this.groundSprite = null;
     if (this.groundKind === 'painted') {
-      const S = this.lite ? 40 : 64;
-      const pic = paintedGround(state.map.rows, state.map.biome ?? 'dungeon', S);
-      this.paintedTex = Texture.from({ resource: pic, autoGenerateMipmaps: true, scaleMode: 'linear' });
-      const s = new Sprite(this.paintedTex);
-      s.scale.set(TILE / S);
-      this.tileLayer.addChild(s);
+      this.groundSprite = new Sprite(this.paintGround(state));
+      this.groundSprite.scale.set(TILE / (this.lite ? 40 : 64));
+      this.tileLayer.addChild(this.groundSprite);
     }
     for (let y = 0; y < state.map.height; y++) {
       for (let x = 0; x < state.map.width; x++) {
@@ -529,6 +532,24 @@ export class MapRenderer {
     this.gone.clear();
     this.cam.ready = false;
     this.tcamReady = false;
+  }
+
+  /** The painted ground as a texture, with the server's painted art for this kind of place when it has some. */
+  private paintGround(state: GameState): Texture {
+    const S = this.lite ? 40 : 64;
+    const biome = state.map.biome ?? 'dungeon';
+    const pic = paintedGround(state.map.rows, biome, S, groundArt(biome));
+    this.paintedTex = Texture.from({ resource: pic, autoGenerateMipmaps: true, scaleMode: 'linear' });
+    return this.paintedTex;
+  }
+
+  /** Painted art for the ground arrived: paint the board again, leaving the figures and the camera where they are. */
+  private repaintGround(state: GameState) {
+    if (!this.groundSprite || this.groundSprite.destroyed) return;
+    const old = this.paintedTex;
+    this.groundSprite.texture = this.paintGround(state);
+    this.groundSprite.scale.set(TILE / (this.lite ? 40 : 64));
+    old?.destroy(true);
   }
 
   /** How far the camera is from the map: "the whole fight fits", times the player's zoom. */
@@ -1103,19 +1124,49 @@ export class MapRenderer {
     }
   }
 
+  /**
+   * Where the active hero can move, marked lightly so the painted ground still shows: a faint warm wash, the squares
+   * counted out by a thin grid, and one clear line round the edge of the area.
+   */
+  private drawReach(g: Graphics) {
+    const reach = this.opts.reach;
+    if (!reach.size) return;
+    const line = this.tilt ? 1.1 : 0.8;
+    const edge: number[][] = [];
+    for (const k of reach) {
+      const [x, y] = k.split(',').map(Number);
+      const x0 = x * TILE, y0 = y * TILE;
+      g.rect(x0, y0, TILE, TILE).fill({ color: 0xfff1d6, alpha: 0.07 });
+    }
+    for (const k of reach) {
+      const [x, y] = k.split(',').map(Number);
+      const x0 = x * TILE, y0 = y * TILE;
+      // Inner grid: the left and top side of each square that has a reachable neighbour there.
+      if (reach.has(`${x - 1},${y}`)) g.moveTo(x0, y0 + 2).lineTo(x0, y0 + TILE - 2);
+      if (reach.has(`${x},${y - 1}`)) g.moveTo(x0 + 2, y0).lineTo(x0 + TILE - 2, y0);
+      if (!reach.has(`${x - 1},${y}`)) edge.push([x0, y0, x0, y0 + TILE]);
+      if (!reach.has(`${x + 1},${y}`)) edge.push([x0 + TILE, y0, x0 + TILE, y0 + TILE]);
+      if (!reach.has(`${x},${y - 1}`)) edge.push([x0, y0, x0 + TILE, y0]);
+      if (!reach.has(`${x},${y + 1}`)) edge.push([x0, y0 + TILE, x0 + TILE, y0 + TILE]);
+    }
+    g.stroke({ width: line * 0.6, color: 0xfff1d6, alpha: 0.16 });
+    // The outline: a dark under-stroke so it reads on light floors too, then the warm line itself.
+    for (const [a, b, c, d] of edge) g.moveTo(a, b).lineTo(c, d);
+    g.stroke({ width: line * 2.2, color: 0x140e0b, alpha: 0.22, cap: 'round' });
+    for (const [a, b, c, d] of edge) g.moveTo(a, b).lineTo(c, d);
+    g.stroke({ width: line * 0.85, color: 0xf6dfa4, alpha: 0.6, cap: 'round' });
+  }
+
   /** Reach, targets, selection, hover: drawn on the map's ground. */
   private drawOverlay(state: GameState) {
     const g = this.overlay;
     g.clear();
     this.drawLasting(g, state);
-    for (const k of this.opts.reach) {
-      const [x, y] = k.split(',').map(Number);
-      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0x64b5f6, alpha: this.tilt ? 0.22 : 0.16 });
-    }
+    this.drawReach(g);
     // A planned move that provokes: the path in ember red.
     for (const k of this.opts.danger) {
       const [x, y] = k.split(',').map(Number);
-      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0xff6a3d, alpha: 0.32 });
+      g.rect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2).fill({ color: 0xff6a3d, alpha: 0.26 });
     }
     const ring = (id: string | null, color: number, alpha: number) => {
       const e = id ? this.ents.get(id) : undefined;
