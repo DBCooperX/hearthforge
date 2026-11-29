@@ -442,7 +442,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           <span className="spacer" />
           {state.table.maxPlayers > 1 && (
             <button className={unread ? 'link chat-toggle unread' : 'link chat-toggle'} onClick={() => setChatOpen((o) => !o)} title={t('Talk to the other players, out of character')}>
-              {t('Table talk')}{unread > 0 && <span className="badge">{unread}</span>}
+              <span className="ct-icon"><Icon name="table" size={18} /></span><span className="ct-label">{t('Table talk')}</span>{unread > 0 && <span className="badge">{unread}</span>}
             </button>
           )}
           <nav className="nav" aria-label={t('Windows')}>

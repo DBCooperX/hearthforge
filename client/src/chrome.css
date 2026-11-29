@@ -75,3 +75,9 @@
   .lobby.home .home-logo .brand-logo { width: 270px; margin: -10px -6px -6px -14px;
     -webkit-mask-image: radial-gradient(ellipse 62% 60% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 62% 60% at 50% 50%, #000 62%, transparent 100%); }
 }
+
+/* A window closed with its button or a click beside it fades out the way it came in. */
+.win-overlay.closing { animation: win-fade-out 0.14s ease both; pointer-events: none; }
+.win-overlay.closing > .win { animation: win-out 0.14s ease both; }
+@keyframes win-fade-out { to { opacity: 0; } }
+@keyframes win-out { to { opacity: 0; transform: translateY(8px) scale(0.985); } }

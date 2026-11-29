@@ -191,7 +191,10 @@ export function MapView({ state, view, onTile, onMoved, aim, onHoverTile, moveTi
         el.style.visibility = '';
         // The turn marker rides above the status icons when there are any.
         const lift = Number(el.dataset.lift ?? 0);
-        el.style.transform = `translate(${Math.round(rect.left + rect.size / 2)}px, ${Math.round(rect.top - rect.size * 0.12 - lift)}px) translate(-50%, -100%)`;
+        // Kept inside the map, so a hero standing at the edge does not push the banner off screen.
+        const half = el.offsetWidth / 2, width = layer.current?.clientWidth ?? 0;
+        const x = width > half * 2 + 8 ? Math.min(Math.max(rect.left + rect.size / 2, half + 4), width - half - 4) : rect.left + rect.size / 2;
+        el.style.transform = `translate(${Math.round(x - half)}px, ${Math.round(rect.top - rect.size * 0.12 - lift)}px) translate(0, -100%)`;
       }
       frame = requestAnimationFrame(place);
     };
