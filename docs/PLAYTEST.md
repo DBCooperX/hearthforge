@@ -35,6 +35,7 @@ Since 0.9.0 many features were added (see the [changelog](../CHANGELOG.md)). Pla
 - [ ] Rest for a few hours in the afternoon and sleep through a night: a short and a long rest, each with a note of what came back.
 - [ ] Leave a room or let people walk off: "Who is here" lists only the people the scene header names.
 - [ ] The Innkeeper log shows `[dm] reconcile:` lines; check that nothing was applied twice or guessed.
+- [ ] Start a new table in a random region and open the journal: both opening quests have their own title, someone who cares, a catch you can sense and an "Erste Spur" naming a person or place of the region. Ask around for work: a new quest grows out of someone you know and starts with a lead.
 
 ## Story timing
 - [ ] Ask a townsperson about the region's trouble and when it began, then ask someone else a day later: both give the same time ("vor drei Tagen"), and it fits what you have seen.

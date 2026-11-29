@@ -437,6 +437,7 @@ export class DmToolsPart {
     const mem = this.s.memory;
     const title = (input.title ?? '').trim().slice(0, 80);
     let q = mem.quests.find((x) => x.id === input.id || (title && x.title.toLowerCase() === title.toLowerCase()));
+    const created = !q;
     if (!q) {
       if (!title) throw new GameError(this.t`A quest needs a title`);
       if (mem.quests.length >= 60) throw new GameError(this.t`The quest log is full`);
@@ -460,6 +461,8 @@ export class DmToolsPart {
         shiftStanding(this, 'commons', 6, this.t`finished "${q.title}"`);
       } else if (was === 'active' && q.status === 'failed') shiftStanding(this, 'commons', -4, this.t`failed "${q.title}"`);
     }
+    // A new quest without a first step leaves the journal saying "no leads yet".
+    if (created && !q.notes.length) return { id: q.id, title: q.title, status: q.status, hint: 'Add a concrete first lead as a note: who to ask or where to look.' };
     return { id: q.id, title: q.title, status: q.status };
   }
 

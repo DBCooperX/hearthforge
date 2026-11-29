@@ -138,6 +138,8 @@ interface SeedQuest {
   id: string;
   title: string;
   summary: string;
+  /** The first lines of progress, such as where to start looking. */
+  notes?: string[];
   rewardXp: number;
   rewardGold: number;
 }
@@ -163,6 +165,8 @@ export interface RegionDef {
    * English. Kept apart from the premise so the pre-game rewording cannot shorten it away.
    */
   plot?: string;
+  /** Which hook, side quest, twist, catches and stakes a rolled region drew, for the story ledger. */
+  kit?: string[];
   /** The home settlement. */
   startId: string;
   tavernId: string | null;

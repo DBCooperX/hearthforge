@@ -3,6 +3,7 @@
 import type { PlaytestResult } from '../../../shared/admin';
 import { ABILITIES, ITEMS } from '../../../shared/content';
 import type { Character } from '../../../shared/types';
+import { Game } from '../game/engine';
 import type { Bot, Meter, Table } from './liveplay';
 
 type Kind = 'pass' | 'review' | 'warn' | 'fail' | 'info';
@@ -702,7 +703,60 @@ async function languageStep({ t }: StepEnv) {
   o.quote('Reply', text);
 }
 
-const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, agency, dice, sheet, clock, promise, reward, language: languageStep, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
+/**
+ * The opening quests of a freshly rolled region, written for it before the first scene, and one quest the Dungeon
+ * Master invents during play. Each needs someone who cares, a catch and a first lead, and the names of this story.
+ */
+async function quests({ t }: StepEnv) {
+  const o = t.out;
+  // A second, unseen table in a rolled region: the playtest table plays the classic vale, whose quests are written by hand.
+  const side = new Game(`${t.id}-quests`);
+  side.upsertPlayer('p', 'Playtest', true);
+  side.s.language = t.lang;
+  side.addCharacter('p', 'fighter', 'Brann');
+  side.addCharacter('p', 'wizard', 'Lyra');
+  side.s.table.start = { region: 'random', premise: 'arrival', custom: '', seed: `QUEST${String(Date.now() % 100000).padStart(5, '0')}` };
+  side.start();
+  const before = side.s.memory.quests.map((q) => ({ id: q.id, title: q.title, summary: q.summary, lead: q.notes[0] ?? '' }));
+  const leadWord = say(t, 'Erste Spur:', 'First lead:');
+  o.expect(before.every((q) => q.lead.startsWith(leadWord)), 'Even before the AI writes them, the rolled quests start with a first lead.', 'A rolled quest starts without a lead.');
+  await t.dm.writeQuests(side);
+  o.expect(!!side.s.setting?.questsWritten, 'The opening quests were written for this region.', 'The opening quests came back empty or malformed; the rolled ones were kept.');
+  const names = [...side.s.memory.npcs.map((n) => n.name), ...(side.s.world?.locations ?? []).map((l) => l.name)];
+  for (const q of side.s.memory.quests) {
+    const was = before.find((b) => b.id === q.id)!;
+    const lead = q.notes[0] ?? '';
+    o.hope(q.title !== was.title, `"${q.title}" has a title of its own (was "${was.title}").`, `"${q.title}" kept the rolled title.`);
+    o.hope(q.summary.length >= 140, `"${q.title}": the summary has ${q.summary.length} characters.`, `"${q.title}": the summary is only ${q.summary.length} characters long.`);
+    o.hope(lead.startsWith(leadWord) && lead !== was.lead && names.some((n) => lead.includes(n)), `"${q.title}": the first lead names someone or somewhere of this story.`, `"${q.title}": the first lead is missing, unchanged or names nobody of this story ("${lead}").`);
+    if (t.lang === 'de') o.hope(!/ß/.test(`${q.title} ${q.summary} ${lead}`), `"${q.title}" uses Swiss "ss".`, `"${q.title}" uses the German sharp s, not Swiss "ss".`);
+    o.quote(`${q.id === 'main' ? say(t, 'Hauptquest', 'Main quest') : say(t, 'Nebenquest', 'Side quest')}, rolled: ${was.title}`, `${was.summary}\n${was.lead}`);
+    o.quote(`${q.id === 'main' ? say(t, 'Hauptquest', 'Main quest') : say(t, 'Nebenquest', 'Side quest')}, written: ${q.title}`, `${q.summary}\n${lead}`);
+  }
+  const plot = side.s.setting?.plot ?? '';
+  o.hope(/Behind "/.test(plot), 'The Dungeon Master knows what is really behind each quest.', 'No hidden truth was added to the Dungeon Master\'s plot notes.');
+  o.quote('Plot, for the Dungeon Master', plot);
+
+  // A quest the Dungeon Master makes up at the playtest table.
+  const g = t.g;
+  if (g.s.phase !== 'explore') return o.review('Read the quests: does each have someone who cares, a catch you can sense and a lead you can follow?');
+  await backHome(t);
+  const known = new Set(g.s.memory.quests.map((q) => q.id));
+  const text = dmText(await t.say(say(t, 'Ich frage die Leute hier, ob jemand eine Arbeit für uns hat, irgendetwas, das ihnen selbst am Herzen liegt.', 'I ask the people here whether anyone has work for us, something that matters to them personally.')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const added = g.s.memory.quests.filter((q) => !known.has(q.id));
+  if (!added.length) o.warn('No quest was added (fine if the scene only pointed at the existing ones).');
+  for (const q of added) {
+    o.hope(q.notes.length > 0, `The new quest "${q.title}" starts with a lead: ${q.notes[0]}`, `The new quest "${q.title}" has no lead yet.`);
+    const ties = [...g.s.memory.npcs.map((n) => n.name), ...(g.s.world?.locations ?? []).map((l) => l.name)].filter((n) => q.summary.includes(n));
+    o.hope(ties.length > 0, `It is tied to ${ties.slice(0, 3).join(', ')}.`, 'Its summary names no person or place of the story.');
+    o.quote(`${say(t, 'Neue Quest', 'New quest')}: ${q.title}`, `${q.summary}${q.notes.length ? `\n${q.notes.join(' / ')}` : ''}`);
+  }
+  o.quote('Reply', text);
+  o.review('Read the quests: does each have someone who cares, a catch you can sense and a lead you can follow? Is any of them a plain "kill the monsters for a bounty"?');
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { quests, opening, thirdparty, departed, agency, dice, sheet, clock, promise, reward, language: languageStep, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
 
 export async function runStep(id: string, env: StepEnv): Promise<void> {
   const fn = STEPS[id];

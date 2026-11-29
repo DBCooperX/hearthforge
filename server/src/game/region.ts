@@ -4,8 +4,8 @@
 import { tr, type Lang } from '../../../shared/i18n';
 import { CUSTOM, PREMISES, SURPRISE, seedStream, type StartOptions } from '../../../shared/start';
 import {
-  AUTHORITY_TEXT, ERRANDS, FIRST_NAMES, INNKEEPER, KEEPER_TEXT, LOOKS, MINOR_LOOT, MINOR_SITES, PREMISE_TEXT, QUEST_REWARD, ROOTS, SANCTUARIES,
-  SETTLEMENT_ENDINGS, SIDE_REWARD, STAGE_LOOT, SURNAMES, TAVERNS, TAVERN_TEXT, THEMES, THREATS, TOWNS, TWISTS, VILLAGES,
+  AUTHORITY_TEXT, CATCHES, ERRANDS, FIRST_LEAD, FIRST_NAMES, INNKEEPER, KEEPER_TEXT, LOOKS, MINOR_LOOT, MINOR_SITES, PREMISE_TEXT, QUEST_REWARD, ROOTS, SANCTUARIES,
+  SETTLEMENT_ENDINGS, SIDE_REWARD, STAGE_LOOT, STAKES, SURNAMES, TAVERNS, TAVERN_TEXT, THEMES, THREATS, TOWNS, TWISTS, VILLAGES,
   type Gender, type L, type MonsterGroup, type Pair, type PlaceName, type PremiseTpl, type QuestTpl, type Siting, type StageTpl,
 } from '../data/regions';
 import {
@@ -50,6 +50,16 @@ function shuffled<T>(xs: readonly T[], rng: Rng): T[] {
   return out;
 }
 const pick = <T,>(xs: readonly T[], rng: Rng): T => xs[Math.floor(rng() * xs.length) % xs.length];
+/**
+ * Like pick, but among the choices earlier tables used least (`used` counts them by key). It takes the
+ * same one number from the stream, so with nothing used it picks exactly what pick would.
+ */
+const pickFresh = <T,>(xs: readonly T[], rng: Rng, key: (x: T) => string, used?: ReadonlyMap<string, number>): T => {
+  if (!used?.size) return pick(xs, rng);
+  const count = (x: T) => used.get(key(x)) ?? 0;
+  const least = Math.min(...xs.map(count));
+  return pick(xs.filter((x) => count(x) === least), rng);
+};
 
 // ----------------------------------------------------------------- grammar
 
@@ -135,7 +145,7 @@ export const premiseTheme = (premiseId: string) => PREMISE_TEXT[premiseId]?.them
  * Roll a region from the seed. Its places have no hex yet: the world builder puts
  * them on the map once the terrain exists, using each place's `site` wishes.
  */
-export function randomRegion(seed: string, lang: Lang, forcedTheme?: string): RegionDef {
+export function randomRegion(seed: string, lang: Lang, forcedTheme?: string, used?: ReadonlyMap<string, number>): RegionDef {
   const rng = seedStream(seed, 'region');
   const text = (l: L) => l[lang];
   const roots = new Roots(seedStream(seed, 'names'));
@@ -192,15 +202,28 @@ export function randomRegion(seed: string, lang: Lang, forcedTheme?: string): Re
 
   // Quests are rolled from their own stream, so they never move the map, the names or the people.
   const questRng = seedStream(seed, 'quests');
-  const hook = pick(threat.hooks, questRng);
-  const side = questRng() < 0.4 ? minor.quest : pick(ERRANDS.filter((e) => e.patron !== hook.patron), questRng);
-  const twist = pick(TWISTS, questRng);
+  // Earlier tables' hooks, side quests, twists, catches and stakes are used last (see the story ledger).
+  const hook = pickFresh(threat.hooks, questRng, (h) => `hook:${threat.id}/${h.id}`, used);
+  const side = questRng() < 0.4 ? minor.quest : pickFresh(ERRANDS.filter((e) => e.patron !== hook.patron), questRng, (e) => `side:${e.id}`, used);
+  const twistAt = TWISTS.indexOf(pickFresh(TWISTS, questRng, (t) => `twist:${TWISTS.indexOf(t)}`, used));
+  const twist = TWISTS[twistAt];
+  // Drawn after everything above, so older seeds keep their quests.
+  const catches = [pickFresh(CATCHES, questRng, (c) => `catch:${c.id}`, used)];
+  catches.push(pickFresh(CATCHES.filter((c) => c !== catches[0]), questRng, (c) => `catch:${c.id}`, used));
+  const stakes = [pickFresh(STAKES, questRng, (x) => `stake:${x.id}`, used)];
+  stakes.push(pickFresh(STAKES.filter((x) => x !== stakes[0]), questRng, (x) => `stake:${x.id}`, used));
+  const sideKey = side === minor.quest ? `side:${minor.id}` : `side:${side.id}`;
+  const kit = [`hook:${threat.id}/${hook.id}`, sideKey, `twist:${twistAt}`, ...catches.map((c) => `catch:${c.id}`), ...stakes.map((x) => `stake:${x.id}`)];
   // The places a quest points to, including the home of whoever asked, are on the map from the start.
   const home: Record<QuestTpl['patron'], QuestTpl['where'] | undefined> = { authority: undefined, innkeeper: undefined, villager: 'village', keeper: 'sanctuary' };
   const known = new Set([hook, side].flatMap((q) => [q.where, home[q.patron]]).filter(Boolean));
-  const quest = (id: string, q: QuestTpl, reward: typeof QUEST_REWARD) => ({ id, title: say(q.title), summary: say(q.summary), ...reward });
+  const quest = (id: string, q: QuestTpl, reward: typeof QUEST_REWARD) => ({ id, title: say(q.title), summary: say(q.summary), notes: [say(FIRST_LEAD[q.patron])], ...reward });
   const patronName: Record<QuestTpl['patron'], string> = { authority: dm.authority, innkeeper: `${dm.innkeeper}, the innkeeper`, villager: `${dm.villager} of ${villageName}`, keeper: `${dm.keeper}, keeper of ${dm.sanctuary}` };
-  const lead = (kind: string, q: QuestTpl) => `${kind} (quest "${say(q.title)}", asked by ${patronName[q.patron]}): ${fill(q.brief, dm)}`;
+  const patronOnly: Record<QuestTpl['patron'], string> = { authority: dm.authority, innkeeper: dm.innkeeper, villager: dm.villager, keeper: dm.keeper };
+  const lead = (kind: string, q: QuestTpl, i: number) => {
+    const t = { ...dm, patron: patronOnly[q.patron] };
+    return `${kind} (quest "${say(q.title)}", asked by ${patronName[q.patron]}): ${fill(q.brief, dm)} Catch: ${fill(catches[i].text, t)} What it means to ${t.patron}: ${fill(stakes[i].text, t)}`;
+  };
 
   const locations: SeedLocation[] = [
     { id: 'home', name: townName, kind: 'town', q: 0, r: 0, terrain: 'p', known: true, description: say(town.description), appearance: town.appearance, site: { dist: [0, 0], water: town.water } },
@@ -240,14 +263,14 @@ export function randomRegion(seed: string, lang: Lang, forcedTheme?: string): Re
   ].join(' ');
 
   const plot = [
-    lead('Main quest', hook),
-    lead('Side quest', side),
+    lead('Main quest', hook, 0),
+    lead('Side quest', side, 1),
     'A quest can end without clearing every room: when its goal is met another way, mark it completed with update_quest.',
     `Hidden twist, which the party must uncover through play (hold it back with the secret tool until they earn it): ${fill(twist, dm)}`,
   ].join(' ');
 
   return {
-    name: regionName, nameIn: regionIn, premise, plot, startId: 'home', tavernId: 'tavern', locations, npcs,
+    name: regionName, nameIn: regionIn, premise, plot, kit, startId: 'home', tavernId: 'tavern', locations, npcs,
     quests: [quest('main', hook, QUEST_REWARD), quest('side', side, SIDE_REWARD)],
     terrain: theme.terrain, placed: false,
     tokens: { town: townName, tavern, region: regionName, regionIn },

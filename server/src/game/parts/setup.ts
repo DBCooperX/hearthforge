@@ -347,7 +347,9 @@ export class SetupPart {
     // A campaign book that has since left the shelf: the table falls back to its own region.
     const pick = s.table.start.campaign;
     const digest = pick ? campaignShelf()?.book(pick.id)?.digest : null;
-    const { world, memory, setting } = generateWorld({ ...s.table.start, seed: s.table.start.seed || 'HEARTH' }, this.lang, pick && digest ? { id: pick.id, digest } : undefined);
+    // What earlier tables of this server drew is drawn last, so the opening quests differ from theirs.
+    const used = pick && digest ? undefined : storyLedger()?.usedKit(s.room);
+    const { world, memory, setting } = generateWorld({ ...s.table.start, seed: s.table.start.seed || 'HEARTH' }, this.lang, pick && digest ? { id: pick.id, digest } : undefined, used);
     s.world = world;
     s.memory = memory;
     s.setting = setting;

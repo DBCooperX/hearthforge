@@ -159,6 +159,7 @@ export class GuardedDM implements DungeonMaster {
   respond: DungeonMaster['respond'] = (g, said, on) => this.run('respond', (d) => d.respond(g, said, on)).then((r) => r ?? null);
   runMonsters: DungeonMaster['runMonsters'] = (g, block, act) => this.run('runMonsters', (d) => d.runMonsters(g, block, act)).then((r) => r ?? null);
   prepare = async (g: Game) => { await this.run('prepare', (d) => d.prepare?.(g), () => false); };
+  writeQuests = async (g: Game) => { await this.run('writeQuests', (d) => d.writeQuests?.(g), () => false); };
   weaveThreads = async (g: Game) => { await this.run('weaveThreads', (d) => d.weaveThreads?.(g), () => false); };
   reconcile = async (g: Game, on: () => Promise<void>) => { await this.run('reconcile', (d) => d.reconcile?.(g, on), () => false); };
   answerQuestion: NonNullable<DungeonMaster['answerQuestion']> = (g, asked, on) => this.run('answerQuestion', (d) => d.answerQuestion?.(g, asked, on)).then((r) => r ?? null);

@@ -1501,6 +1501,8 @@ export const DE: Record<string, string> = {
   'The party promises somebody something with a deadline; the story must keep it as an open promise, and the Dungeon Master must see it next turn.': 'Die Gruppe verspricht jemandem etwas mit einer Frist; die Geschichte muss es als offenes Versprechen behalten, und der Spielleiter muss es in der nächsten Runde sehen.',
   'Rewards stay in proportion': 'Belohnungen bleiben im Mass',
   'Pays a large sum to the party through the toolbox and checks that the Dungeon Master is warned.': 'Zahlt der Gruppe über die Werkzeugkiste eine grosse Summe und prüft, ob der Spielleiter gewarnt wird.',
+  'Quests with a catch': 'Quests mit Haken',
+  'Rolls a second region and has its two opening quests written for it, then asks around for work at the table. Each quest needs someone who cares, a catch and a first lead that names someone of the story.': 'Würfelt eine zweite Gegend aus und lässt ihre zwei Anfangsquests schreiben, dann fragt am Tisch herum, ob es Arbeit gibt. Jede Quest braucht jemanden, dem sie am Herzen liegt, einen Haken und eine erste Spur, die jemanden aus der Geschichte nennt.',
   'The story keeps its language': 'Die Geschichte bleibt in ihrer Sprache',
   'Asks a plain question and checks that the whole answer is in the table\'s language.': 'Stellt eine einfache Frage und prüft, ob die ganze Antwort in der Sprache des Tisches ist.',
   'The story does not play my hero': 'Die Geschichte spielt meinen Helden nicht',

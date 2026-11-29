@@ -790,8 +790,87 @@ ${recapDigest(game)}
    * places on the map, quests and rewards stay exactly as rolled; only wording changes.
    */
   async prepare(game: Game): Promise<void> {
-    await this.fleshOut(game);
+    // The quests are written apart from the rest, on a stronger model, while the cheap rewording runs.
+    await Promise.all([this.fleshOut(game), this.writeQuests(game)]);
     await this.weaveThreads(game);
+  }
+
+  /**
+   * Write the opening quests of a freshly rolled region as this table's own: a person who cares, a catch the
+   * players can sense, and a first lead, tied to the region's people and places. The rolled hook, catch and
+   * stake are the skeleton; who asks, where it leads and when it is done stay as rolled. One call on the
+   * standard model, before the first scene.
+   */
+  async writeQuests(game: Game): Promise<void> {
+    const s = game.s, setting = s.setting, world = s.world;
+    if (!setting || !world || setting.region !== 'random' || setting.campaign || setting.questsWritten || !setting.plot) return;
+    const quests = s.memory.quests.filter((q) => (q.id === 'main' || q.id === 'side') && q.status === 'active');
+    if (!quests.length) return;
+    const placeName = (id: string | null | undefined) => world.locations.find((l) => l.id === id)?.name ?? '';
+    const brief = {
+      people: s.memory.npcs.map((n) => ({ name: n.name, role: n.role, where: placeName(n.locationId), about: n.description })),
+      places: world.locations.filter((l) => !l.parentId).map((l) => ({ name: l.name, kind: l.kind })),
+      quests: quests.map((q) => ({ id: q.id, title: q.title, summary: q.summary })),
+      heroes: s.characters.map((c) => `${c.name} (${c.className})`),
+    };
+    const de = game.lang === 'de';
+    const language = de
+      ? 'German: natural and idiomatic, Swiss spelling with "ss" instead of "ß", the party addressed as "ihr", official German D&D names'
+      : 'English';
+    const prompt = `A Dungeons & Dragons campaign is about to begin in a freshly rolled region. Its two opening quests were rolled from building blocks and read like generic jobs. Write each one as a quest players will want to follow.
+
+Region: ${setting.name}
+What is going on: ${setting.premise}
+For the Dungeon Master only, what each quest really is (with its catch and what it means to whoever asks) and the region's hidden twist: ${setting.plot}
+How the story opens: ${setting.opening}
+
+The pieces, as JSON:
+${JSON.stringify(brief)}
+
+Answer with one JSON object and nothing else, in this shape:
+{"main": {"title": "...", "summary": "...", "lead": "...", "truth": "..."}, "side": {"title": "...", "summary": "...", "lead": "...", "truth": "..."}}
+
+- Keep each quest's facts: who asks, where it leads, what has to be done and when it is done. The catch and the stake bend to fit them, never the other way round. Do not reveal the hidden twist.
+- "title": in ${language}, two to five words, specific to this quest, never a generic job title like "Hunt the Hunters" or "Clear the Cave". At most 40 characters.
+- "summary": in ${language}, two or three sentences, at most 380 characters, what the players read in their quest log. Name who asks and what they want, show why it matters to that person, and let the players sense the catch as an open question (a doubt, a second voice, a detail that does not fit) without giving away the answer. Concrete details, no filler like "time is running out".
+- "lead": in ${language}, one sentence, at most 160 characters, starting with "${de ? 'Erste Spur:' : 'First lead:'}": a concrete first step, a named person or place from the lists and what they know or saw.
+- "truth": in English, for the Dungeon Master only, at most 450 characters: what is really going on behind the catch, the real choice the heroes face at the end, and how the stake can pay off. It must agree with the brief above.
+- Use only names from the lists; you may mention one new person by role, without a name. No two quests with the same shape or the same kind of catch. No mysterious symbols or secret societies. No markdown.`;
+    try {
+      const call = this.converse(game, 'quests', 'standard', prompt, [], async () => null, 'You are a quest designer for a Dungeons & Dragons game. You answer with exactly the JSON you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 60_000).unref?.())]);
+      const raw = out?.text ?? '';
+      const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+      if (!json) return;
+      const written = JSON.parse(json) as Record<string, { title?: unknown; summary?: unknown; lead?: unknown; truth?: unknown } | undefined>;
+      // A new adventure may have begun while the model was writing.
+      if (game.s !== s || s.setting !== setting) return;
+      const line = (v: unknown, min: number, max: number) => {
+        if (typeof v !== 'string') return null;
+        let t = v.replace(/\s+/g, ' ').trim().replace(/^["„“]+|["“”]+$/g, '');
+        if (de) t = t.replace(/ß/g, 'ss');
+        return t.length >= min ? t.slice(0, max) : null;
+      };
+      const truths: string[] = [];
+      for (const q of quests) {
+        const w = written[q.id];
+        if (!w) continue;
+        const title = line(w.title, 3, 60), summary = line(w.summary, 40, 400), lead = line(w.lead, 15, 200), truth = line(w.truth, 30, 600);
+        // A title another quest already has would make update_quest match the wrong one.
+        if (title && !s.memory.quests.some((o) => o !== q && o.title.toLowerCase() === title.toLowerCase())) {
+          setting.plot = setting.plot!.split(`quest "${q.title}"`).join(`quest "${title}"`);
+          q.title = title;
+        }
+        if (summary) q.summary = summary;
+        if (lead && q.notes.length <= 1) q.notes = [lead];
+        if (truth) truths.push(`Behind "${q.title}": ${truth}`);
+      }
+      if (truths.length) setting.plot = `${setting.plot} ${truths.join(' ')}`;
+      setting.questsWritten = true;
+    } catch (err) {
+      if (err instanceof SyntaxError) console.warn('[dm] The opening quests came back malformed; keeping the rolled ones.');
+      else this.report(err);
+    }
   }
 
   /**
@@ -857,7 +936,6 @@ Answer with one JSON object and nothing else, mapping each hero id to their thre
     const brief = {
       places: places.map((l) => ({ id: l.id, name: l.name, kind: l.kind, description: l.description })),
       people: s.memory.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, looks: n.visual.description, description: n.description })),
-      quests: s.memory.quests.map((q) => ({ id: q.id, title: q.title, summary: q.summary })),
     };
     const language = game.lang === 'de' ? 'German (natural and idiomatic)' : 'English';
     const prompt = `A new campaign is about to begin in a freshly rolled region. Its facts are fixed; the wording is generic. Rewrite the wording so this region feels like one particular place with its own history, and so that it fits how the story opens.
@@ -870,24 +948,23 @@ The pieces, as JSON:
 ${JSON.stringify(brief)}
 
 Answer with one JSON object and nothing else, in this shape:
-{"premise": "...", "places": {"<id>": "..."}, "people": {"<id>": "..."}, "quests": {"<id>": "..."}}
+{"premise": "...", "places": {"<id>": "..."}, "people": {"<id>": "..."}}
 
 - "premise": the "What is going on" text rewritten in English, at most 160 words, with two or three concrete local details added (a past event, a rivalry, a rumour) that connect the places and people. Keep every name and every fact.
-- "places", "people", "quests": a new description or summary for each id, in ${language}, one or two sentences each, at most 280 characters. Keep each one's facts, who is involved and where; give people a personality, a want or a secret that touches the region's trouble, and respect the gender their looks give.
-- Never change, translate or invent a name. Do not add new places, people or quests. No markdown.`;
+- "places", "people": a new description for each id, in ${language}, one or two sentences each, at most 280 characters. Keep each one's facts, who is involved and where; give people a personality, a want or a secret that touches the region's trouble, and respect the gender their looks give.
+- Never change, translate or invent a name. Do not add new places or people. No markdown.`;
     try {
       const call = this.converse(game, 'world', 'background', prompt, [], async () => null, 'You are a worldbuilding assistant for a Dungeons & Dragons game. You answer with exactly the JSON you are asked for.');
       const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 45_000).unref?.())]);
       const raw = out?.text ?? '';
       const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
       if (!json) return;
-      const flavour = JSON.parse(json) as { premise?: unknown; places?: Record<string, unknown>; people?: Record<string, unknown>; quests?: Record<string, unknown> };
+      const flavour = JSON.parse(json) as { premise?: unknown; places?: Record<string, unknown>; people?: Record<string, unknown> };
       // A new adventure may have begun while the model was writing.
       if (game.s !== s || s.setting !== setting) return;
       const line = (v: unknown, max: number) => (typeof v === 'string' && v.trim().length >= 20 ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null);
       for (const l of places) { const d = line(flavour.places?.[l.id], 400); if (d) l.description = d; }
       for (const n of s.memory.npcs) { const d = line(flavour.people?.[n.id], 400); if (d) n.description = d; }
-      for (const q of s.memory.quests) { const d = line(flavour.quests?.[q.id], 400); if (d) q.summary = d; }
       const premise = line(flavour.premise, 1600);
       // The premise must still name the places the rolled one named.
       if (premise && places.filter((l) => !l.parentId).every((l) => !setting.premise.includes(l.name) || premise.includes(l.name))) setting.premise = premise;
