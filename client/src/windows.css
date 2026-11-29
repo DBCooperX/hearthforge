@@ -67,4 +67,93 @@
   .win.inventory .inv-hint { display: none; }
   .win.inventory .inv-help { display: inline; flex: 1; text-align: center; font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); color: var(--muted); cursor: help; text-decoration: underline dotted rgba(217, 168, 91, 0.4); text-underline-offset: 3px; }
   .win.inventory .purse { font-size: var(--fs-xl); color: var(--gold-hi); }
+
+  /* ---- character sheet: same pattern, numbers on their own ---- */
+  .win.sheet { --win-w: 1180px; height: min(760px, 100%); }
+  .win.sheet .cs { grid-template-columns: 270px minmax(0, 1fr) minmax(0, 370px); }
+  .win.sheet .cs-id { border-right: none; background: none; padding: 22px 18px 18px; gap: 6px; }
+  .win.sheet .cs-portrait { width: 176px; height: 176px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 40px color-mix(in srgb, var(--class) 22%, transparent); }
+  .win.sheet .cs-portrait img { width: 176px; height: 176px; filter: none; }
+  .win.sheet .cs-id h2 { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); letter-spacing: 0; color: var(--gold-hi); }
+  .win.sheet .cs-line { font-family: var(--font-story); font-size: var(--fs-lg); }
+  .win.sheet .cs-line.soft { font-style: italic; font-size: var(--fs-md); }
+  .win.sheet .cs-id .xp { height: 22px; border: none; background: rgba(0, 0, 0, 0.35); }
+  .win.sheet .cs-id .xp span { font-size: var(--fs-sm); line-height: 22px; }
+  .win.sheet .cs-vitals { gap: 10px 4px; margin-top: 12px; }
+  .win.sheet .cs-vitals > div { background: none; border: none; padding: 2px; }
+  .win.sheet .cs-vitals b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1.05; }
+  .win.sheet .cs-vitals small { font-size: var(--fs-sm); }
+
+  .win.sheet .cs-core { padding: 20px 26px 22px; gap: 14px; }
+  .win.sheet .cs-core h3 { font-size: var(--fs-sm); }
+  .win.sheet .plaque { border: none; background: radial-gradient(ellipse 60% 55% at 50% 40%, rgba(255, 170, 80, 0.1), transparent 75%); box-shadow: none; padding: 6px 2px; }
+  .win.sheet .plaque:hover { transform: none; background: radial-gradient(ellipse 60% 55% at 50% 40%, rgba(255, 170, 80, 0.2), transparent 75%); }
+  .win.sheet .plaque small { font-size: var(--fs-sm); }
+  .win.sheet .plaque b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-4xl); line-height: 1.05; color: var(--text); }
+  .win.sheet .plaque .score { background: none; border: none; padding: 0; font-size: var(--fs-md); color: var(--muted); }
+  .win.sheet .plaque .save { font-size: var(--fs-sm); }
+  .win.sheet .cs-skills li { font-size: var(--fs-md); padding: 4px 6px; }
+  .win.sheet .cs-skills li small { font-size: var(--fs-xs); }
+  .win.sheet .cs-combat > div { background: none; border: none; padding: 6px 4px; }
+  .win.sheet .cs-combat b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); color: var(--text); }
+  .win.sheet .cs-combat b.words { font-size: var(--fs-md); }
+  .win.sheet .cs-combat small { font-size: var(--fs-sm); }
+
+  .win.sheet .cs-side { border-left: 1px solid rgba(217, 168, 91, 0.12); background: none; }
+  .win.sheet .cs-features b, .win.sheet .cs-actions b { font-size: var(--fs-lg); }
+  .win.sheet .cs-features li > span, .win.sheet .cs-actions div > span { font-family: var(--font-story); font-size: var(--fs-md); }
+  .win.sheet .cs-features li > .feat-glyph { border: none; background: none; }
+  .win.sheet .cs-story h4 { font-size: var(--fs-sm); }
+  .win.sheet .cs-gear li { font-size: var(--fs-md); }
+
+  /* ---- party overview: the heroes side by side as rings, no cards ---- */
+  .win.party-overview { --win-w: 1120px; height: auto; }
+  .party-overview .win-body { padding: 22px 26px 26px; }
+  .party-overview .po-total { font-size: var(--fs-sm); }
+  .party-overview .po-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px 18px; }
+  .party-overview .po-card { align-items: center; text-align: center; gap: 10px; padding: 8px 6px; background: none; border: none; box-shadow: none; }
+  .party-overview .po-card.active, .party-overview .po-card.down { box-shadow: none; }
+  .party-overview .po-head { flex-direction: column; gap: 8px; }
+  .party-overview .po-head .portrait { position: relative; width: 132px; height: 132px; border: none !important; border-radius: 50%; overflow: visible; }
+  .party-overview .po-head .portrait img { position: absolute; inset: 12px; width: 108px; height: 108px; border-radius: 50%; object-fit: cover; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7); }
+  .party-overview .po-head .vital-ring { display: block; position: absolute; inset: 0; width: 132px; height: 132px; }
+  .party-overview .po-head .vital-ring circle { stroke-width: 3; }
+  .party-overview .po-card.active .portrait img { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 22px rgba(243, 207, 136, 0.45); }
+  .party-overview .po-card.down .portrait img { filter: grayscale(0.6) brightness(0.7); }
+  .party-overview .po-who { align-items: center; }
+  .party-overview .po-who b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); color: var(--gold-hi); }
+  .party-overview .po-sub { font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); }
+  .party-overview .po-ac { font-family: var(--font-story); font-size: var(--fs-lg); color: var(--text); }
+  .party-overview .po-bars { width: 82%; gap: 6px; }
+  .party-overview .po-bars .bar { height: 20px; }
+  .party-overview .po-bars .bar span { font-size: var(--fs-sm); line-height: 18px; }
+  .party-overview .po-gold { font-family: var(--font-story); font-size: var(--fs-lg); color: var(--gold-hi); }
+  .party-overview .po-line, .party-overview .po-status, .party-overview .po-uses { justify-content: center; font-size: var(--fs-sm); }
+  .party-overview .po-conc { justify-content: center; font-size: var(--fs-sm); }
+  .party-overview .po-uses span, .party-overview .po-effect { background: none; border: none; padding: 0 4px; }
+  .party-overview .po-foot { margin-top: 2px; text-align: center; }
+  .party-overview .po-foot .link { font-family: var(--font-story); font-size: var(--fs-md); }
+  .party-overview .po-title { font-size: var(--fs-sm); text-align: center; }
+
+  /* ---- level up: the same quiet numbers, scoped so the character creator keeps its look ---- */
+  .panel.creator.levelup { border-color: rgba(217, 168, 91, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 40px 90px rgba(0, 0, 0, 0.85); }
+  .levelup .creator-head { padding: 14px 20px; border-bottom-color: rgba(217, 168, 91, 0.14); }
+  .levelup .creator-head img.lvl-face { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(243, 207, 136, 0.4); }
+  .levelup .creator-head h1 { font-size: var(--fs-xl); }
+  .levelup .lvl-stats { gap: 10px 30px; }
+  .levelup .lvl-stat { border: none; background: none; padding: 2px 0; font-size: var(--fs-md); color: var(--muted); }
+  .levelup .lvl-stat b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; color: var(--ok); }
+  .levelup .lvl-card { border: none; border-left: 2px solid var(--gold); border-radius: 0; background: linear-gradient(90deg, rgba(217, 168, 91, 0.08), transparent 70%); padding: 10px 14px; }
+  .levelup .lvl-card h4 { font-family: var(--font-story); font-size: var(--fs-lg); }
+  .levelup .lvl-card p { font-family: var(--font-story); font-size: var(--fs-md); }
+  .levelup .preview { border-left: 1px solid rgba(217, 168, 91, 0.14); background: none; padding: 16px 18px; }
+  .levelup .preview.previewing { box-shadow: none; }
+  .levelup .preview h3 { font-family: var(--font-story); font-size: var(--fs-2xl); color: var(--gold-hi); }
+  .levelup .preview h4 { font-size: var(--fs-sm); }
+  .levelup .pv-stats div { background: none; border: none; padding: 4px 2px; }
+  .levelup .pv-stats b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.1; }
+  .levelup .pv-stats small { font-size: var(--fs-sm); }
+  .levelup .pv-stats i { font-size: var(--fs-sm); }
+  .levelup .pv-stats .up b { color: var(--ok); }
+  .levelup .creator-foot { border-top-color: rgba(217, 168, 91, 0.14); background: none; }
 }

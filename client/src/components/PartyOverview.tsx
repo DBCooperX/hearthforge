@@ -14,7 +14,7 @@ import { useLang, useT } from '../i18n';
 import { FeatureGlyph, Glyph, UiGlyph } from '../ui/Glyph';
 import { Hint } from '../ui/Hint';
 import { Window } from '../ui/Window';
-import { Bar, STANCE_LABELS, TurnPips } from './PartyPanel';
+import { Bar, STANCE_LABELS, TurnPips, VitalRing } from './PartyPanel';
 
 interface Props {
   state: GameState;
@@ -49,6 +49,7 @@ export function PartyOverview({ state, activeId, onClose, onSheet, onCompanion }
         <header className="po-head">
           <div className="portrait" style={companion ? undefined : { borderColor: CLASS_INFO[c.classId].color }}>
             <img className="hero-art" src={companion ? companionFace(c, state.items) : heroPortraitUrl(artOfCharacter(c, state.items))} alt="" />
+            <VitalRing c={c} />
           </div>
           <div className="po-who">
             <b title={c.name}>{c.name}</b>
