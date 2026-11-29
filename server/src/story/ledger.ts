@@ -13,6 +13,7 @@ interface LedgerStore {
   ledgerPut(room: string, savedAt: number, data: string): void;
   ledgerAll(): { room: string; savedAt: number; data: string }[];
   ledgerClear(): void;
+  ledgerDelete?(room: string): void;
 }
 
 /** How many of the latest tables are remembered, and for how long. */
@@ -109,6 +110,12 @@ export class StoryLedger {
       m.quests.length ? `Quests already told elsewhere (give new ones another shape, patron and reason): ${m.quests.join('; ')}.` : '',
       'Everyday things stay allowed (taverns, goblins, a missing child). If a name or hook fits the story better than anything fresh, use it: the story comes first.',
     ].filter(Boolean).join('\n');
+  }
+
+  /** Forget one table, such as a throwaway playtest table that must not shape later stories. */
+  forget(room: string) {
+    this.last.delete(room);
+    this.store.ledgerDelete?.(room);
   }
 
   /** Forget everything, for the Innkeeper. */

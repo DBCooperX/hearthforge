@@ -343,11 +343,14 @@ export class ClaudeDM implements DungeonMaster {
   private strictOff = false;
 
   private onUsage?: (sample: UsageSample) => void;
+  /** Told the name of every tool the model calls, for the Innkeeper's playtest report. */
+  private onTool?: (table: string, name: string) => void;
   /** How long the system prompt and tools stay cached. */
   private cacheTtl: '5m' | '1h';
 
-  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; cacheTtl?: '5m' | '1h' }) {
+  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; onTool?: (table: string, name: string) => void; cacheTtl?: '5m' | '1h' }) {
     this.onUsage = opts.onUsage;
+    this.onTool = opts.onTool;
     this.cacheTtl = opts.cacheTtl ?? '1h';
     this.models = opts.models ?? { background: opts.model!, standard: opts.model!, key: opts.model!, forced: opts.model! };
     this.model = this.models.standard;
@@ -424,6 +427,7 @@ export class ClaudeDM implements DungeonMaster {
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       let scene: SceneInput | null = null;
       for (const call of calls) {
+        this.onTool?.(game.s.room, call.name);
         if (call.name === 'scene') { scene = call.input as SceneInput; continue; }
         try {
           results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(await handle(call.name, call.input)) });
@@ -960,11 +964,12 @@ function playerHeroes(game: Game, playerName: string): string {
   return heroes.length === 1 ? ` (who plays ${heroes[0]})` : ` (who plays ${heroes.join(', ')}; unless they say which hero acts, treat it as the party acting)`;
 }
 
-export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void): ClaudeDM | null {
+export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void, extra: { onTool?: (table: string, name: string) => void; models?: (m: ModelConfig) => ModelConfig } = {}): ClaudeDM | null {
   if (!env.ANTHROPIC_API_KEY) return null;
   const effort = (['low', 'medium', 'high', 'xhigh', 'max'] as const).find((e) => e === env.HEARTHFORGE_DM_EFFORT) ?? 'low';
   const cacheTtl = env.HEARTHFORGE_DM_CACHE_TTL?.trim() === '5m' ? '5m' : '1h';
-  return new ClaudeDM({ models: resolveModels(env), effort, apiKey: env.ANTHROPIC_API_KEY, onUsage, cacheTtl });
+  const models = resolveModels(env);
+  return new ClaudeDM({ models: extra.models ? extra.models(models) : models, effort, apiKey: env.ANTHROPIC_API_KEY, onUsage, onTool: extra.onTool, cacheTtl });
 }
 
 /** What a start by surprise did, in the words the Dungeon Master narrates from. */

@@ -42,6 +42,8 @@ import { testKey } from './admin/keytest';
 import { Logs } from './admin/logs';
 import { Updater } from './admin/updater';
 import { Usage, sampleCost } from './admin/usage';
+import { LivePlay } from './admin/liveplay';
+import { resolveModels } from './dm/models';
 import { Credits, type CostKind } from './credits';
 import { Illustrator } from './illustrations';
 import { companionFigureSubject, companionLook, heroFigurePrompt, heroFigureSubject, monsterFigurePrompt, monsterFigureSubject, npcFigurePrompt, npcFigureSubject, npcPortraitKey, portraitKey, tallFigure } from './game/pictures';
@@ -502,6 +504,18 @@ function restart() {
   process.exit(0);
 }
 
+/** The Innkeeper's live playtest: a throwaway table that never makes sounds, pictures or voice, and stops at a spend cap. */
+const livePlay = new LivePlay({
+  dataDir: DATA_DIR,
+  version: VERSION,
+  env: () => env,
+  usage,
+  logs,
+  library: { find: (kind, words) => hooks.sounds!.find(kind, words), get: (id) => hooks.sounds!.get(id), size: () => library.entries().length },
+  models: (cheap) => { const m = resolveModels(env); return cheap ? { ...m, key: m.standard } : m; },
+  makeDm: (on, cheap) => createDM(env, on.usage, { onTool: on.tool, models: cheap ? (m) => ({ ...m, key: m.standard }) : undefined }),
+});
+
 const admin = new AdminApi({
   dataDir: DATA_DIR,
   version: VERSION,
@@ -514,6 +528,7 @@ const admin = new AdminApi({
   credits,
   creditsChanged: (ids) => tellCredits(ids, true),
   logs,
+  playtest: livePlay,
   updater,
   store,
   rooms,

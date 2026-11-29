@@ -123,6 +123,7 @@ export class Room {
   /** The fight in progress: monster rounds so far and how many monsters were alive after the last one. */
   private battle: { round: number; alive: number } | null = null;
   private dmBusy = 0;
+  private queuedJobs = 0;
   private epoch = 0;
   private saveTimer: NodeJS.Timeout | null = null;
   private timing: RoomTiming;
@@ -516,7 +517,13 @@ export class Room {
   }
 
   private enqueue(fn: () => Promise<void> | void) {
-    this.queue = this.queue.then(fn).catch((err) => console.error('[room] action failed:', err));
+    this.queuedJobs++;
+    this.queue = this.queue.then(fn).catch((err) => console.error('[room] action failed:', err)).finally(() => { this.queuedJobs--; });
+  }
+
+  /** True when no action is queued and the Dungeon Master has nothing to write or answer. The Innkeeper's playtest waits for it. */
+  get idle(): boolean {
+    return this.queuedJobs === 0 && this.dmBusy === 0 && this.answering === 0 && this.pending.length === 0;
   }
 
   /** Run something that may be refused, and tell only the player who asked. */

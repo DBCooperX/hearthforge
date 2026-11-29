@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { AdminConnection, AdminOverview, AdminTable, SettingValue } from '../../shared/admin';
 import type { ServerMessage } from '../../shared/types';
+import { LivePlay } from '../src/admin/liveplay';
 import { AdminApi, NOTICES, type AdminContext } from '../src/admin/api';
 import { Auth } from '../src/admin/auth';
 import { Accounts } from '../src/accounts';
@@ -162,9 +163,14 @@ async function rig(env: NodeJS.ProcessEnv = { HEARTHFORGE_ADMIN_PASSWORD: 'open 
   // Stand-ins for the folders of the sound library, the icons and the pictures.
   const live = join(dataDir, 'live');
   for (const k of ['library', 'icons', 'pictures']) mkdirSync(join(live, k), { recursive: true });
+  const usage = new Usage(dataDir), logs = new Logs();
+  const playtest = new LivePlay({
+    dataDir, version: '0.1.0', env: () => config.env, usage, logs, library: { find: () => [], get: () => null, size: () => 0 },
+    models: () => ({ background: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', key: 'claude-opus-5-5', forced: null }), makeDm: () => null,
+  });
   const ctx: AdminContext = {
     dataDir, version: '0.1.0', startedAt: Date.now() - 5000, env: config.env, config, auth, accounts,
-    usage: new Usage(dataDir), credits: new Credits(dataDir), logs: new Logs(), updater: new Updater(dataDir),
+    usage, credits: new Credits(dataDir), logs, playtest, updater: new Updater(dataDir),
     store, rooms, openRoom, bin, sounds: { exportable: () => ({ library: { entries: [] }, icons: { sheets: [], use: {}, off: [], errors: {} }, pictures: { index: [] } }), restoreList: () => 0 },
     pictures: { restoreList: () => 0 },
     media: {
@@ -479,5 +485,21 @@ describe('innkeeper API', () => {
     expect((await call(r, '/overview')).status).toBe(200);
     expect((await call(r, '/overview', undefined, other)).status).toBe(401);
     expect((await call(r, '/status')).body.firstPassword).toBe(false);
+  });
+});
+
+describe('innkeeper playtest page', () => {
+  it('shows the plan with its prices, refuses to run without a key and without a session', async () => {
+    const r = await rig();
+    const plan = (await call(r, '/playtest')).body;
+    expect(plan.dm).toBe('scripted');
+    expect(plan.capDefault).toBe(2);
+    expect(Object.keys(plan.estimates).length).toBeGreaterThan(8);
+    expect(plan.reports).toEqual([]);
+    // The rig has no API key, so there is no Dungeon Master to test and nothing is bought.
+    expect(await call(r, '/playtest', { do: 'start', language: 'en', cap: 2 })).toMatchObject({ status: 400, body: { error: 'no_dm' } });
+    expect((await call(r, '/playtest', { do: 'nonsense' })).status).toBe(400);
+    expect((await call(r, '/playtest/report?name=../../etc/passwd')).status).toBe(404);
+    expect((await call(r, '/playtest', undefined, 'wrong')).status).toBe(401);
   });
 });
