@@ -21,6 +21,8 @@
 ### Tidier code
 - Helpers that had been copied into several files now live in one place each: the text cleaner for AI and player input (seven copies), the seeded random stream and text hash (three), "reduced motion" (four), the hour of the day and loading a picture (two each).
 - Removed code nothing used: the old emoji maps for shops and zone spots, a few unused constants, and about 30 style rules left over from the old art pack screens. Exports used only inside their own file are no longer exported (227), so unused code now shows up in the type check.
+- The rules engine (6,400 lines in one file) is split into 16 files by topic under server/src/game/parts: setup, world, combat, attacks, spells, monsters, conditions, trading, the Dungeon Master's tools and so on. engine.ts keeps the state and the core (about 700 lines). Nothing changes in play.
+- The Innkeeper's media routes (campaign books, icons, sound library, narrator, pictures) moved from index.ts to server/src/media.ts, with one JSON helper instead of five copies.
 
 ### Time zone
 - **Innkeeper → Server → Time zone.** Daily budgets, credits and the costs of the day used to start over at midnight UTC (01:00 in Switzerland). They now follow the time zone picked here (or the TZ setting of the container). Takes effect after a restart.
