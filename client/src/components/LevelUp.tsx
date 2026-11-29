@@ -13,7 +13,7 @@ import { CLASSES } from '../../../shared/rules';
 import { MAX_LEVEL, SLOT_IDS, XP_THRESHOLDS, abilityMod, type Character, type FeatId, type FeatPick, type ItemDef, type LevelNews, type PendingChoice } from '../../../shared/types';
 import { ABILITY_NAMES } from '../../../shared/content';
 import { itemDef } from '../../../shared/items';
-import { artOfCharacter, heroUrl } from '../game/heroArt';
+import { artOfCharacter, heroPortraitUrl } from '../game/heroArt';
 import { useLang, useT } from '../i18n';
 import { CloseButton } from '../ui/Window';
 import type { Connection } from '../net';
@@ -216,7 +216,7 @@ export function LevelUp({ character: c, items, conn, onClose }: Props) {
       <div className="panel creator levelup">
         <span className="win-corner tl" /><span className="win-corner tr" /><span className="win-corner bl" /><span className="win-corner br" />
         <header className="creator-head">
-          <img className="hero-art" src={heroUrl(artOfCharacter(c, items))} alt="" />
+          <img className="hero-art lvl-face" src={heroPortraitUrl(artOfCharacter(c, items))} alt="" />
           <h1>{t('{name} reaches level {level}', { name: c.name, level: top })}</h1>
           <nav className="steps" aria-label={t('Level up')}>
             {all.map((s, i) => {

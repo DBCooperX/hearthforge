@@ -740,6 +740,7 @@ export const DE: Record<string, string> = {
   'No free bag space': 'Kein Platz im Rucksack',
   'Backpack': 'Rucksack',
   'Party gold': 'Gold der Gruppe',
+  'How it works': 'So geht es',
   'Quest item': 'Questgegenstand',
   'Carried by {name}': 'Getragen von {name}',
   'No longer with the party': 'Nicht mehr im Besitz der Gruppe',

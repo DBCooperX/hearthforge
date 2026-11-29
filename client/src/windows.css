@@ -1,0 +1,193 @@
+/* ---------- windows (look review, after the battle screen) ----------
+   The inventory is the pattern: the hero stands painted in the middle, the gear sits in round sockets
+   around them, numbers stand on their own without boxes, and the hero tabs are portrait rings. The help
+   text moves into a tooltip. Desktop and tablet in landscape only; the phone layout is untouched. */
+
+.inv-help { display: none; }
+
+@media (min-width: 1001px) {
+  /* ---- hero tabs: portrait rings with the name beside them, no folder tabs ---- */
+  .hero-tabs { gap: 4px; padding: 12px 22px 0; border-bottom: 1px solid rgba(217, 168, 91, 0.14); }
+  .hero-tab { flex: 0 1 200px; gap: 10px; padding: 4px 10px 10px 4px; border: none; border-radius: 0; background: none; top: 0; }
+  .hero-tab:hover:not(:disabled) { background: none; border: none; }
+  .hero-tab.on { background: none; box-shadow: inset 0 -2px 0 var(--gold); }
+  .hero-tab.drop { box-shadow: inset 0 -2px 0 var(--ok); }
+  .hero-tab-face { width: 46px; height: 46px; }
+  .hero-tab-face img.hero-art { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; opacity: 0.65; box-shadow: 0 0 0 2px rgba(217, 168, 91, 0.3); transition: opacity 0.15s, box-shadow 0.15s; }
+  .hero-tab:hover .hero-tab-face img.hero-art { opacity: 0.9; }
+  .hero-tab.on .hero-tab-face img.hero-art { opacity: 1; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 14px rgba(243, 207, 136, 0.4); }
+  .hero-tab-text small { font-size: var(--fs-sm); }
+  .hero-tab-hp { height: 2px; background: rgba(0, 0, 0, 0.5); }
+  .hero-tab.on .hero-tab-text b { color: var(--gold-hi); }
+
+  /* ---- inventory ---- */
+  .win.inventory { --win-w: 1000px; }
+  .win.inventory .inv-body { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); }
+  .win.inventory .doll { border-right: none; background: none; padding: 18px 22px 20px 26px; }
+  .win.inventory .doll-name h2 { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); letter-spacing: 0; }
+  .win.inventory .doll-name small { font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); }
+  .win.inventory .doll-stage { border: none; box-shadow: none; padding: 4px 0; background: radial-gradient(ellipse 46% 50% at 50% 50%, rgba(255, 170, 80, 0.15), transparent 70%); }
+  .win.inventory .doll-stage .col { gap: 14px; }
+  .win.inventory .figure { min-height: 380px; }
+  .win.inventory .figure::after { bottom: 6px; width: 190px; }
+  .win.inventory .figure:has(.painted-portrait)::after { display: none; }
+  .win.inventory .figure img.painted-figure { width: 250px; height: 380px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.7)); }
+  .win.inventory .figure img.painted-portrait { width: 230px; height: 230px; border-radius: 50%; object-fit: cover; filter: none; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7); }
+
+  /* Gear sockets: round, sunk into the dark. */
+  .win.inventory .slot-cell { width: 62px; height: 62px; border-radius: 50%; border: none; background: radial-gradient(circle, #231b14, #0e0b08); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(217, 168, 91, 0.14); }
+  .win.inventory .slot-cell.filled { box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 0 1px color-mix(in srgb, var(--rar) 70%, transparent); }
+  .win.inventory .slot-cell.valid { box-shadow: 0 0 0 2px var(--ok), 0 0 12px rgba(108, 192, 108, 0.6); }
+  .win.inventory .slot-cell .ghost { opacity: 0.45; }
+  .win.inventory .slot-cell.unusable::after { border-radius: 50%; }
+
+  /* Numbers on their own. */
+  .win.inventory .doll-stats { gap: 0; padding: 4px 0 0; }
+  .win.inventory .doll-stats > div { background: none; border: none; grid-template-columns: auto; padding: 4px 2px; border-radius: 4px; }
+  .win.inventory .doll-stats > div svg { display: none; }
+  .win.inventory .doll-stats b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; text-align: center; }
+  .win.inventory .doll-stats small { font-size: var(--fs-sm); }
+
+  /* ---- the backpack ---- */
+  .win.inventory .bag { padding: 18px 26px 20px 8px; }
+  .win.inventory .filters { gap: 18px; border-bottom: 1px solid rgba(217, 168, 91, 0.14); flex: 1 1 100%; padding-bottom: 8px; }
+  .win.inventory .filters button { padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-story); font-size: var(--fs-md); position: relative; }
+  .win.inventory .filters button:hover:not(:disabled) { color: var(--text); filter: none; }
+  .win.inventory .filters button.on { background: none; color: var(--gold-hi); }
+  .win.inventory .filters button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 2px; background: var(--gold); }
+  .win.inventory .bag-grid { grid-template-columns: repeat(5, 84px); gap: 12px; justify-content: start; padding: 4px 0; border: none; background: none; box-shadow: none; }
+  .win.inventory .bag-grid .cell { width: 84px; height: 84px; border-radius: 8px; }
+  .win.inventory .bag-grid .cell.filled { border: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rar) 75%, transparent), inset 0 0 14px rgba(0, 0, 0, 0.6); }
+  .win.inventory .bag-grid .cell.filled.rare, .win.inventory .bag-grid .cell.filled.very_rare, .win.inventory .bag-grid .cell.filled.legendary, .win.inventory .bag-grid .cell.filled.artifact { box-shadow: 0 0 0 1px var(--rar), 0 0 14px color-mix(in srgb, var(--rar) 40%, transparent); }
+  .win.inventory .bag-grid .item-name { display: none; }
+  .win.inventory .qty { background: none; border: none; font-family: var(--font-story); font-size: var(--fs-sm); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+
+  /* ---- footer: weight, help and gold ---- */
+  .win.inventory .win-foot { background: none; border-top: 1px solid rgba(217, 168, 91, 0.12); padding: 12px 26px; }
+  .win.inventory .inv-hint { display: none; }
+  .win.inventory .inv-help { display: inline; flex: 1; text-align: center; font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); color: var(--muted); cursor: help; text-decoration: underline dotted rgba(217, 168, 91, 0.4); text-underline-offset: 3px; }
+  .win.inventory .purse { font-size: var(--fs-xl); color: var(--gold-hi); }
+
+  /* ---- character sheet: same pattern, numbers on their own ---- */
+  .win.sheet { --win-w: 1180px; height: min(760px, 100%); }
+  .win.sheet .cs { grid-template-columns: 270px minmax(0, 1fr) minmax(0, 370px); }
+  .win.sheet .cs-id { border-right: none; background: none; padding: 22px 18px 18px; gap: 6px; }
+  .win.sheet .cs-portrait { width: 176px; height: 176px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 40px color-mix(in srgb, var(--class) 22%, transparent); }
+  .win.sheet .cs-portrait img { width: 176px; height: 176px; filter: none; }
+  .win.sheet .cs-id h2 { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); letter-spacing: 0; color: var(--gold-hi); }
+  .win.sheet .cs-line { font-family: var(--font-story); font-size: var(--fs-lg); }
+  .win.sheet .cs-line.soft { font-style: italic; font-size: var(--fs-md); }
+  .win.sheet .cs-id .xp { height: 22px; border: none; background: rgba(0, 0, 0, 0.35); }
+  .win.sheet .cs-id .xp span { font-size: var(--fs-sm); line-height: 22px; }
+  .win.sheet .cs-vitals { gap: 10px 4px; margin-top: 12px; }
+  .win.sheet .cs-vitals > div { background: none; border: none; padding: 2px; }
+  .win.sheet .cs-vitals b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1.05; }
+  .win.sheet .cs-vitals small { font-size: var(--fs-sm); }
+
+  .win.sheet .cs-core { padding: 20px 26px 22px; gap: 14px; }
+  .win.sheet .cs-core h3 { font-size: var(--fs-sm); }
+  .win.sheet .plaque { border: none; background: radial-gradient(ellipse 60% 55% at 50% 40%, rgba(255, 170, 80, 0.1), transparent 75%); box-shadow: none; padding: 6px 2px; }
+  .win.sheet .plaque:hover { transform: none; background: radial-gradient(ellipse 60% 55% at 50% 40%, rgba(255, 170, 80, 0.2), transparent 75%); }
+  .win.sheet .plaque small { font-size: var(--fs-sm); }
+  .win.sheet .plaque b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-4xl); line-height: 1.05; color: var(--text); }
+  .win.sheet .plaque .score { background: none; border: none; padding: 0; font-size: var(--fs-md); color: var(--muted); }
+  .win.sheet .plaque .save { font-size: var(--fs-sm); }
+  .win.sheet .cs-skills li { font-size: var(--fs-md); padding: 4px 6px; }
+  .win.sheet .cs-skills li small { font-size: var(--fs-xs); }
+  .win.sheet .cs-combat > div { background: none; border: none; padding: 6px 4px; }
+  .win.sheet .cs-combat b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); color: var(--text); }
+  .win.sheet .cs-combat b.words { font-size: var(--fs-md); }
+  .win.sheet .cs-combat small { font-size: var(--fs-sm); }
+
+  .win.sheet .cs-side { border-left: 1px solid rgba(217, 168, 91, 0.12); background: none; }
+  .win.sheet .cs-features b, .win.sheet .cs-actions b { font-size: var(--fs-lg); }
+  .win.sheet .cs-features li > span, .win.sheet .cs-actions div > span { font-family: var(--font-story); font-size: var(--fs-md); }
+  .win.sheet .cs-features li > .feat-glyph { border: none; background: none; }
+  .win.sheet .cs-story h4 { font-size: var(--fs-sm); }
+  .win.sheet .cs-gear li { font-size: var(--fs-md); }
+
+  /* ---- party overview: the heroes side by side as rings, no cards ---- */
+  .win.party-overview { --win-w: 1120px; height: auto; }
+  .party-overview .win-body { padding: 22px 26px 26px; }
+  .party-overview .po-total { font-size: var(--fs-sm); }
+  .party-overview .po-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px 18px; }
+  .party-overview .po-card { align-items: center; text-align: center; gap: 10px; padding: 8px 6px; background: none; border: none; box-shadow: none; }
+  .party-overview .po-card.active, .party-overview .po-card.down { box-shadow: none; }
+  .party-overview .po-head { flex-direction: column; gap: 8px; }
+  .party-overview .po-head .portrait { position: relative; width: 132px; height: 132px; border: none !important; border-radius: 50%; overflow: visible; }
+  .party-overview .po-head .portrait img { position: absolute; inset: 12px; width: 108px; height: 108px; border-radius: 50%; object-fit: cover; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.7); }
+  .party-overview .po-head .vital-ring { display: block; position: absolute; inset: 0; width: 132px; height: 132px; }
+  .party-overview .po-head .vital-ring circle { stroke-width: 3; }
+  .party-overview .po-card.active .portrait img { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 22px rgba(243, 207, 136, 0.45); }
+  .party-overview .po-card.down .portrait img { filter: grayscale(0.6) brightness(0.7); }
+  .party-overview .po-who { align-items: center; }
+  .party-overview .po-who b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); color: var(--gold-hi); }
+  .party-overview .po-sub { font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); }
+  .party-overview .po-ac { font-family: var(--font-story); font-size: var(--fs-lg); color: var(--text); }
+  .party-overview .po-bars { width: 82%; gap: 6px; }
+  .party-overview .po-bars .bar { height: 20px; }
+  .party-overview .po-bars .bar span { font-size: var(--fs-sm); line-height: 18px; }
+  .party-overview .po-gold { font-family: var(--font-story); font-size: var(--fs-lg); color: var(--gold-hi); }
+  .party-overview .po-line, .party-overview .po-status, .party-overview .po-uses { justify-content: center; font-size: var(--fs-sm); }
+  .party-overview .po-conc { justify-content: center; font-size: var(--fs-sm); }
+  .party-overview .po-uses span, .party-overview .po-effect { background: none; border: none; padding: 0 4px; }
+  .party-overview .po-foot { margin-top: 2px; text-align: center; }
+  .party-overview .po-foot .link { font-family: var(--font-story); font-size: var(--fs-md); }
+  .party-overview .po-title { font-size: var(--fs-sm); text-align: center; }
+
+  /* ---- level up: the same quiet numbers, scoped so the character creator keeps its look ---- */
+  .panel.creator.levelup { border-color: rgba(217, 168, 91, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 40px 90px rgba(0, 0, 0, 0.85); }
+  .levelup .creator-head { padding: 14px 20px; border-bottom-color: rgba(217, 168, 91, 0.14); }
+  .levelup .creator-head img.lvl-face { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(243, 207, 136, 0.4); }
+  .levelup .creator-head h1 { font-size: var(--fs-xl); }
+  .levelup .lvl-stats { gap: 10px 30px; }
+  .levelup .lvl-stat { border: none; background: none; padding: 2px 0; font-size: var(--fs-md); color: var(--muted); }
+  .levelup .lvl-stat b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-3xl); line-height: 1; color: var(--ok); }
+  .levelup .lvl-card { border: none; border-left: 2px solid var(--gold); border-radius: 0; background: linear-gradient(90deg, rgba(217, 168, 91, 0.08), transparent 70%); padding: 10px 14px; }
+  .levelup .lvl-card h4 { font-family: var(--font-story); font-size: var(--fs-lg); }
+  .levelup .lvl-card p { font-family: var(--font-story); font-size: var(--fs-md); }
+  .levelup .preview { border-left: 1px solid rgba(217, 168, 91, 0.14); background: none; padding: 16px 18px; }
+  .levelup .preview.previewing { box-shadow: none; }
+  .levelup .preview h3 { font-family: var(--font-story); font-size: var(--fs-2xl); color: var(--gold-hi); }
+  .levelup .preview h4 { font-size: var(--fs-sm); }
+  .levelup .pv-stats div { background: none; border: none; padding: 4px 2px; }
+  .levelup .pv-stats b { font-family: var(--font-story); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.1; }
+  .levelup .pv-stats small { font-size: var(--fs-sm); }
+  .levelup .pv-stats i { font-size: var(--fs-sm); }
+  .levelup .pv-stats .up b { color: var(--ok); }
+  .levelup .creator-foot { border-top-color: rgba(217, 168, 91, 0.14); background: none; }
+
+  /* ---- journal: the book stays, the tabs and fact boxes go ---- */
+  .bookmarks { gap: 26px; padding: 6px 18px 0; }
+  .bookmarks .tabbar-tab { padding: 6px 0 10px; border: none; border-radius: 0; background: none; color: #d6bb8c; font-size: var(--fs-sm); position: relative; }
+  .bookmarks .tabbar-tab:hover:not(.on) { transform: none; color: #fff2d6; }
+  .bookmarks .tabbar-tab.on { background: none; color: var(--gold-hi); }
+  .bookmarks .tabbar-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; background: var(--gold-hi); box-shadow: 0 0 8px rgba(243, 207, 136, 0.5); }
+  .bookmarks .tabbar-count, .bookmarks .tabbar-tab.on .tabbar-count { background: none; padding: 0; min-width: 0; font-size: var(--fs-xs); opacity: 0.75; }
+  .journal .book { margin-top: 6px; font-size: calc(18px * var(--text-scale)); }
+  .journal .entry-row { padding: 8px 10px; }
+  .journal .entry-row.on, .journal .entry-row.on:hover { border-color: transparent; background: linear-gradient(90deg, rgba(120, 80, 30, 0.2), transparent 85%); box-shadow: inset 3px 0 0 #8a4b00; }
+  .journal .entry-text small { font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); }
+  .journal .seal { width: 40px; height: 40px; }
+  .journal .seal.large { width: 84px; height: 84px; }
+  .journal .entry h2 { font-size: var(--fs-3xl); }
+  .journal .entries h3, .journal .entry h3 { font-size: var(--fs-xs); }
+  .journal .entry .facts div { background: none; border-radius: 0; padding: 0; }
+  .journal .entry .facts dt { font-size: var(--fs-xs); }
+  .journal .entry .facts dd { font-size: 1.05em; }
+  .journal .notes small, .journal .stamp { font-size: var(--fs-xs); }
+
+  /* ---- map window ---- */
+  .maptabs { gap: 24px; margin-bottom: 10px; border-bottom: 1px solid rgba(217, 168, 91, 0.14); max-width: none; }
+  .maptabs button { flex: none; padding: 4px 0 9px; border: none; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-story); font-size: var(--fs-lg); color: var(--muted); position: relative; }
+  .maptabs button:hover:not(:disabled) { color: var(--text); filter: none; }
+  .maptabs button.on { color: var(--gold-hi); }
+  .maptabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--gold); }
+  .win.bigmap .zonemap, .win.bigmap .hexmap { border: none; border-radius: 4px; box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.6), 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 0 60px rgba(60, 35, 10, 0.45); }
+  .win.bigmap .hexmap-hint { border-top: none; background: none; padding: 10px 2px 0; font-family: var(--font-story); font-style: italic; font-size: var(--fs-md); color: #cbbda3; }
+  .win.bigmap .hexmap-hint b { font-style: normal; color: var(--gold-hi); }
+  .win.bigmap .zonemap { position: relative; }
+  .win.bigmap .zonemap::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--paper-grain), radial-gradient(ellipse 80% 75% at 50% 45%, transparent 55%, rgba(70, 40, 12, 0.45) 100%); mix-blend-mode: multiply; }
+  .win.bigmap .zonemap .hexmap-hint { background: linear-gradient(rgba(226, 208, 168, 0), rgba(226, 208, 168, 0.92) 45%); color: #3a2814; font-style: normal; padding: 14px 14px 8px; margin-top: -44px; position: relative; z-index: 2; }
+  .win.bigmap .zonemap .hexmap-hint b { color: #6a2a14; }
+}

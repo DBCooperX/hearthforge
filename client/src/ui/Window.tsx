@@ -1,6 +1,6 @@
 // The one window every overlay is built from: the same frame, title bar, tabs and close button,
 // the same way in (a short rise) and the same way out (Esc, the close button or a click beside it).
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CLASS_INFO } from '../../../shared/content';
 import type { Character, GameState } from '../../../shared/types';
 import { artOfCharacter, companionFace, heroPortraitUrl } from '../game/heroArt';
@@ -42,6 +42,14 @@ interface WindowProps {
 
 export function Window({ title, icon, hotkey, subtitle, size = 'medium', className, tabs, footer, onClose, children }: WindowProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The close button and a click beside the window let it fade out first; keys and the top bar close it at once.
+  const [closing, setClosing] = useState(false);
+  const close = () => {
+    if (closing) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { onClose(); return; }
+    setClosing(true);
+    window.setTimeout(onClose, 140);
+  };
   // Take the keyboard away from whatever was focused behind the window, and give it back afterwards.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -50,7 +58,7 @@ export function Window({ title, icon, hotkey, subtitle, size = 'medium', classNa
     return () => { sfx('close'); if (before?.isConnected) before.focus({ preventScroll: true }); };
   }, []);
   return (
-    <div className="overlay win-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={closing ? 'overlay win-overlay closing' : 'overlay win-overlay'} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div ref={ref} className={['panel', 'win', `win-${size}`, className].filter(Boolean).join(' ')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <span className="win-corner tl" /><span className="win-corner tr" /><span className="win-corner bl" /><span className="win-corner br" />
         <header className="win-head">
@@ -59,7 +67,7 @@ export function Window({ title, icon, hotkey, subtitle, size = 'medium', classNa
           {hotkey && <Kbd>{hotkey}</Kbd>}
           {subtitle && <span className="win-sub">{subtitle}</span>}
           <span className="spacer" />
-          <CloseButton onClose={onClose} />
+          <CloseButton onClose={close} />
         </header>
         {tabs && <div className="win-tabs">{tabs}</div>}
         <div className="win-body">{children}</div>

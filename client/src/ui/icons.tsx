@@ -1,7 +1,16 @@
 // Line icons drawn for the interface, so the window chrome, the navigation and the empty
 // equipment slots look the same on every system instead of depending on its emoji font.
+// Where the server's own library has painted one (shared/glyphs.ts, ui:icon_* and ui:slot_*), the painting is shown instead.
 import type { ReactNode } from 'react';
 import type { SlotId } from '../../../shared/types';
+import { glyphUrl, useItemArt } from '../game/itemArt';
+
+/** Symbols that stay drawn: controls whose meaning is the shape itself (close, menu, arrows, sound on and off). */
+const PAINTED = new Set(['character', 'inventory', 'journal', 'map', 'settings', 'table', 'weight', 'coin', 'quest', 'people', 'places', 'lore', 'sword', 'shield', 'heart', 'boot', 'innkeeper']);
+
+function Painted({ url, size, className }: { url: string; size: number; className: string }) {
+  return <img className={`ico ico-painted ${className}`} src={url} width={size} height={size} alt="" draggable={false} />;
+}
 
 function Svg({ children, size = 20, fill }: { children: ReactNode; size?: number; fill?: boolean }) {
   return (
@@ -46,6 +55,9 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name, size }: { name: IconName; size?: number }) {
+  useItemArt();
+  const url = PAINTED.has(name) ? glyphUrl([`ui:icon_${name}`]) : undefined;
+  if (url) return <Painted url={url} size={Math.round((size ?? 20) * 1.25)} className={`ico-${name}`} />;
   return <Svg size={size}>{PATHS[name]}</Svg>;
 }
 
@@ -64,5 +76,8 @@ const SLOT_PATHS: Record<SlotId, ReactNode> = {
 };
 
 export function SlotIcon({ slot, size = 30 }: { slot: SlotId; size?: number }) {
+  useItemArt();
+  const url = glyphUrl([`ui:slot_${slot}`]);
+  if (url) return <Painted url={url} size={Math.round(size * 1.4)} className="ico-slot" />;
   return <Svg size={size}>{SLOT_PATHS[slot]}</Svg>;
 }

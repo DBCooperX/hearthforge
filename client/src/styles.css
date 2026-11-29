@@ -10,6 +10,8 @@
   /* Small kicker labels above sections. Set to var(--font-head) to bring back the engraved capitals. */
   --font-label: var(--font-body);
 }
+/* Nothing reads smaller than 12px on a desktop or tablet (Chris, Nov 29). */
+@media (min-width: 1001px) { :root { --fs-micro: 12px; --fs-xs: 14px; --fs-sm: 15px; } }
 :root {
   --bg: #0f0d0c;
   --panel: #1d1b19;
