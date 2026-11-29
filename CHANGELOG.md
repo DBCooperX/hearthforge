@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.99.0 (29 November 2026): final playtest release
+
+The last build before 1.0. Nothing new is planned for the game itself: this release is for playing, finding what still breaks and fixing it. The play-test checklist (docs/PLAYTEST.md) lists what has not yet met the live Dungeon Master. This release also cleans up the repository and rewrites the README from scratch.
 
 ### Dice show the number
 - Once a die has landed, the number rolled appears large in a label above it (on the check card, on thrown dice, and in the Settings preview). With advantage or disadvantage both dice carry their number, the one that counted bright.
