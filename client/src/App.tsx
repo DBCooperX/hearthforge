@@ -15,6 +15,7 @@ import { TurnCallout } from './components/TurnCallout';
 import { CheckRoll } from './components/CheckRoll';
 import { DiceTray } from './components/DiceTray';
 import { BattleReady } from './components/BattleReady';
+import { SceneBackdrop } from './components/Backdrop';
 import { PartyPanel } from './components/PartyPanel';
 import { PartyOverview } from './components/PartyOverview';
 import { EntityProvider, StoryFeed } from './components/Story';
@@ -424,7 +425,8 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
 
   return (
     <EntityProvider state={state}>
-      <div className={combat ? 'game fighting' : afterFight?.arriving ? 'game after-fight' : 'game'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
+      <div className={combat ? 'game fighting' : afterFight?.arriving ? 'game explore after-fight' : fightEnd ? 'game' : 'game explore'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
+        {!combat && !fightEnd && <SceneBackdrop state={state} />}
         <header className="topbar">
           <Wordmark />
           <button className="link table-name" onClick={() => setOverlay('table')} title={t('Who sits at this table')}>{state.table.title}</button>

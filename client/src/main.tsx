@@ -32,6 +32,7 @@ import './pictures.css';
 import './handout.css';
 import './camp.css';
 import './home.css';
+import './explore.css';
 import './mobile.css';
 import './dice.css';
 import './ui/prefs';
