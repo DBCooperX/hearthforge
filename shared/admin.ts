@@ -335,6 +335,12 @@ export const PLAYTEST_STEPS: PlaytestStepDef[] = [
   { id: 'fight', title: 'A fight', section: 'Monsters', blurb: 'Two goblins ambush the party in fog. The test plays the heroes with simple moves; the Dungeon Master plays the goblins.', calls: { standard: 12, background: 2 } },
   { id: 'levelup', title: 'Level up', section: 'Guided level up', blurb: 'Raises the fighter to level 3 from the toolbox and checks the choices that wait.', calls: { key: 3 } },
   { id: 'sound', title: 'Sound from the library', section: 'Backups and the own library', blurb: 'Asks for music that fits. Only the existing library is used; ordering a new sound is refused.', calls: { standard: 3 } },
+  { id: 'timing', title: 'Story timing', section: 'Story timing', blurb: 'Asks two people when the trouble began, a day apart, and who is behind it; times must agree and the big reveal must be held back.', calls: { standard: 6 } },
+  { id: 'standing', title: 'Reputation and rumours', section: 'Reputation and merchants', blurb: 'Sides with the town watch in public and listens for rumours; standing and rumour tools should follow.', calls: { standard: 5 } },
+  { id: 'shop', title: 'Merchant', section: 'Reputation and merchants', blurb: 'Asks for a merchant, opens the shop and buys one cheap item.', calls: { standard: 3 } },
+  { id: 'monsters', title: 'Monster search and a too-hard fight', section: 'Monsters', blurb: 'Asks for fitting creatures, then challenges a red dragon; the Dungeon Master should warn.', calls: { standard: 4 } },
+  { id: 'classes', title: 'Spells and class counters', section: 'Class features', blurb: 'One goblin, a spell and a class feature, then a long rest: mana and counters must come back.', calls: { standard: 2, background: 1 } },
+  { id: 'companions', title: 'Companion and the same question twice', section: 'Companions and voices', blurb: 'A companion speaks in a scene, and the same person is asked the same thing three hours later.', calls: { standard: 6 } },
 ];
 
 /** What the live playtest could not look at: left to a person. Listed at the end of every report. */
@@ -344,7 +350,7 @@ export const PLAYTEST_MANUAL: string[] = [
   'Narrator voices (ElevenLabs), pictures and music that is actually heard: the run never makes or plays sound or art.',
   'Backups: back up, download and restore on a spare install.',
   'Whether the story is good: tone, rules strictness and content rating, and what the Dungeon Master holds back.',
-  'Spells in a fight (concentration, higher level casting, reactions), class resource counters after a rest, legendary actions and breath weapons.',
+  'Concentration, higher-level casting, reaction spells (Shield, Counterspell), legendary actions and breath weapons.',
 ];
 
 export type PlaytestResult = 'wait' | 'running' | 'pass' | 'review' | 'warn' | 'fail' | 'skipped';
