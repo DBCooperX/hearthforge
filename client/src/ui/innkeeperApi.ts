@@ -45,3 +45,13 @@ export async function innDownload(path: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** Download a backup as one zip (data and every audio, icon and picture file). The server streams it from a one-time link. */
+export async function innArchive(name?: string) {
+  const res = await fetch('/api/library/download', { method: 'POST', cache: 'no-store', headers: { [SESSION_HEADER]: innkeeperSession(), 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'backup', ...(name ? { name } : {}) }) });
+  if (!res.ok) throw new InnError('failed', res.status);
+  const { url } = await res.json();
+  const a = document.createElement('a');
+  a.href = url; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+}

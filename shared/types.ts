@@ -812,6 +812,8 @@ export interface Npc {
   portraitId?: string | null;
   /** What the portrait was painted from, so a changed appearance gets a new one. */
   portraitKey?: string;
+  /** The voice their lines are read in, per narrator setup (piper-en, piper-de, elevenlabs). Kept for good once given. */
+  voices?: Record<string, { key: string; name?: string }>;
   /** What they have told the party about questions of the story, oldest first. Only in the players' view. */
   told?: { about: string; text: string; day: number }[];
 }
