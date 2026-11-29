@@ -9,6 +9,7 @@ import { Window } from '../ui/Window';
 import { ZoneMap } from './ZoneMap';
 import { PlaceGlyph, ShopGlyph, UiGlyph } from '../ui/Glyph';
 import { weatherKey, weatherLabel } from './Sky';
+import { CampPlan } from './Campfire';
 
 function Named({ name }: { name: string }) {
   const entity = useEntity(name);
@@ -109,6 +110,7 @@ interface PanelProps extends TravelProps {
 /** Right-hand panel while exploring: where you are, who is here, the map and your quests. */
 export function WorldPanel(props: PanelProps) {
   const t = useT();
+  const [plan, setPlan] = useState(false);
   const { lang } = useLang();
   const { world, state, conn, onExpand, onJournal, onTrade } = props;
   const place = world.locations.find((l) => l.id === world.placeId) ?? null;
@@ -197,8 +199,9 @@ export function WorldPanel(props: PanelProps) {
 
       <footer className="wp-actions">
         <button disabled={!idle || state.shortRestsLeft <= 0} onClick={() => conn.send({ t: 'short_rest' })} title={t('One hour. Spend a hit die to heal and recover some mana.')}><UiGlyph id="short_rest" /> {t('Short rest')} <span className="cost">{state.shortRestsLeft}</span></button>
-        <button disabled={!idle} onClick={() => conn.send({ t: 'long_rest' })} title={world.safe ? t('Eight hours. Restores everything.') : t('Eight hours. Restores everything, but camping in the wild can be interrupted.')}><UiGlyph id="long_rest" /> {t('Long rest')}</button>
+        <button disabled={!idle} onClick={() => (!world.safe && state.characters.filter((c) => !c.dead && c.hp > 0).length > 1 ? setPlan(true) : conn.send({ t: 'long_rest' }))} title={world.safe ? t('Eight hours. Restores everything.') : t('Eight hours. Restores everything, but camping in the wild can be interrupted.')}><UiGlyph id="long_rest" /> {t('Long rest')}</button>
       </footer>
+      {plan && <CampPlan state={state} conn={conn} onClose={() => setPlan(false)} />}
     </aside>
   );
 }

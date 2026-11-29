@@ -12,6 +12,7 @@ import type { DmStyle } from './style';
 import type { LightKindId, LightLevel, LightSource, Senses } from './light';
 import type { Weather } from './weather';
 import type { Handout } from './handouts';
+import type { CampScene } from './camp';
 import type { CombatOdds, OddsReason } from './odds';
 import type { FactionView, RumourView } from './reputation';
 import type { ZoneView } from './zone';
@@ -640,6 +641,8 @@ export interface StoryEvent {
   amount?: number;
   /** For 'handout': the handout the card opens. */
   handoutId?: string;
+  /** For 'rest': the campfire scene of a long rest in the open (who keeps watch, what the companions say). */
+  camp?: CampScene;
 }
 
 export interface LogEntry {
@@ -1047,7 +1050,8 @@ export type ClientMessage =
   | { t: 'sell'; characterId: string; shopId: string; from: InvLoc; qty: number }
   | { t: 'haggle'; characterId: string; shopId: string }
   | { t: 'short_rest' }
-  | { t: 'long_rest' }
+  /** `watch` is the order in which heroes keep watch; left out, every hero takes a turn in party order. */
+  | { t: 'long_rest'; watch?: string[] }
   | { t: 'travel'; q: number; r: number }
   | { t: 'go'; locationId: string }
   | { t: 'delve' }

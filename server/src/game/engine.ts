@@ -98,6 +98,7 @@ import { emptyStats, type Stats } from '../../../shared/achievements';
 import { logEvent } from './timeline';
 import { toldBy } from './facts';
 import { campMood, soundtrackNow, type SoundHooks } from './sounds';
+import { buildCamp, watchPlan } from './camp';
 import { companionFigureSubject, heroFigureSubject, monsterFigureSubject, npcFigureSubject, npcPortraitKey, placeAsk, type PictureAsk, type PictureHooks } from './pictures';
 import { DM_PICTURE_MOMENTS } from '../../../shared/illustrations';
 import { COMPANION_TEMPLATES, COMPANION_TEMPLATE_IDS, companionTemplate, parseStance } from '../../../shared/companions';
@@ -404,6 +405,8 @@ export class Game {
   s: InternalState;
   rng: Rng;
   beats: Beat[] = [];
+  /** The story-log id of a camp scene that has companions at the fire, until the room has asked the Dungeon Master for their talk. */
+  campAsk: number | null = null;
   moves: { id: string; path: Pt[] }[] = [];
   /** Set by the room when the server can paint story illustrations. */
   pictures: PictureHooks | null = null;
@@ -1360,7 +1363,7 @@ export class Game {
   // ----------------------------------------------------------------- combat
 
   /** Set up a battle map and roll initiative. Group counts are for a party of four. */
-  startEncounter(groups: GroupSpec[], opts: { source: EncounterState['source']; locationId?: string; context: string; setting?: string; light?: string; surprise?: string; opener?: string; why?: string }): Opening | null {
+  startEncounter(groups: GroupSpec[], opts: { source: EncounterState['source']; locationId?: string; context: string; setting?: string; light?: string; surprise?: string; opener?: string; why?: string; watcher?: string }): Opening | null {
     const s = this.s;
     if (s.phase !== 'explore') throw new GameError(s.phase === 'combat' ? 'A fight is already under way' : 'The adventure is not under way');
     const heroes = s.characters.filter((c) => !c.dead);
@@ -1421,7 +1424,7 @@ export class Game {
     this.lightTheField(opts.light);
     s.encounter = { source: opts.source, locationId: opts.locationId ?? null, boss };
     this.spoilsOpen = false;
-    const ambush = this.surprise(heroes, opts.surprise, opts.opener);
+    const ambush = opts.watcher ? this.watchSurprise(heroes, opts.watcher) : this.surprise(heroes, opts.surprise, opts.opener);
     s.sneaks = {};
     for (const c of heroes) this.enterFight(c);
     const caught = new Set(ambush?.caughtIds ?? []);
@@ -1522,6 +1525,29 @@ export class Game {
     }
     if (!this.weaponOf(sneaker)?.weapon?.ranged) this.standBeside(sneaker, target);
     result.opener = { c: sneaker, m: target };
+    return result;
+  }
+
+  /**
+   * Night raiders against a camp. The hero on watch rolls Perception against the raiders' Stealth (the worst roll among
+   * their kinds). A good roll wakes the camp in time and nobody is caught; a bad one catches the watcher, and every
+   * sleeper whose Passive Perception does not reach the Stealth total.
+   */
+  private watchSurprise(heroes: Character[], watcherId: string) {
+    const s = this.s;
+    const watcher = heroes.find((c) => c.id === watcherId);
+    const kinds = [...new Set(s.monsters.map((m) => m.defId))];
+    const result = { side: 'party' as SurpriseInfo['side'], caughtIds: [] as string[], noticedIds: [] as string[], stealth: Math.min(...kinds.map((id) => d20(this.rng).value + stealthBonus(MONSTERS[id]))), opener: null as { c: Character; m: Monster } | null, noStrike: '' };
+    if (!watcher) return this.surprise(heroes, 'party');
+    const bonus = this.heroPassivePerception(watcher) - 10;
+    const rolled = this.heroD20(watcher).value + bonus;
+    if (rolled >= result.stealth) {
+      result.noticedIds.push(...heroes.map((c) => c.id));
+      this.log('roll', this.t`${watcher.name} is on watch and rolls Perception ${rolled} against the raiders' Stealth ${result.stealth}: the camp is woken in time.`);
+      return result;
+    }
+    for (const c of heroes) (c.id === watcher.id || this.heroPassivePerception(c) < result.stealth ? result.caughtIds : result.noticedIds).push(c.id);
+    this.log('roll', this.t`${watcher.name} is on watch and rolls Perception ${rolled} against the raiders' Stealth ${result.stealth}: caught unawares, with Disadvantage on Initiative: ${result.caughtIds.map((id) => this.nameOf(id)).join(', ')}.`);
     return result;
   }
 
@@ -5528,21 +5554,29 @@ export class Game {
     this.log('system', this.t`The party rests for an hour. ${this.recoverShort()}`, { event: { type: 'rest' } });
   }
 
-  /** Eight hours of sleep. Outside a safe place the camp may be attacked instead. */
-  longRest() {
+  /**
+   * Eight hours of sleep. Outside a safe place the party makes camp: `watch` is the order in which heroes keep watch, and
+   * the camp may be attacked instead. The attack falls on one watch; whoever keeps it rolls Perception against the raiders.
+   */
+  longRest(watch?: unknown) {
     this.needExplore();
     const w = this.world;
     if (w.minutes - this.s.lastLongRest < 16 * 60) throw new GameError(this.t`The party is not tired enough for another long rest yet`);
-    if (!this.isSafe() && !this.s.setting?.campaign && this.rng() < 0.3) {
+    const wild = !this.isSafe();
+    const plan = wild ? watchPlan(this, watch) : [];
+    if (wild && !this.s.setting?.campaign && this.rng() < 0.3) {
       this.advanceTime(4 * 60);
+      const watcher = plan.length ? plan[Math.floor(this.rng() * plan.length)] : undefined;
       this.log('system', this.t`The camp is attacked in the night!`, { event: { type: 'ambush' } });
       const code = trueTerrain(w, w.party);
       const table = ENCOUNTERS[code] ?? ENCOUNTERS.p;
-      this.startEncounter(table[Math.floor(this.rng() * table.length)], { source: 'wild', context: 'The party made camp in the wild and is attacked in the middle of the night.' });
+      this.startEncounter(table[Math.floor(this.rng() * table.length)], { source: 'wild', context: 'The party made camp in the wild and is attacked in the middle of the night.', ...(watcher ? { watcher } : {}) });
       return;
     }
+    const camp = wild ? buildCamp(this, plan) : undefined;
     this.advanceTime(8 * 60);
-    this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest' } });
+    this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest', ...(camp ? { camp } : {}) } });
+    if (camp?.talks.length) this.campAsk = this.s.logSeq;
     this.beats.push({ kind: 'rest', long: true });
     campMood(this);
   }
@@ -5563,7 +5597,9 @@ export class Game {
     }
     this.advanceTime(Math.max(0, (long ? 8 * 60 : 60) - Math.max(0, passed)));
     const restored = long ? this.recoverLong() : this.recoverShort();
-    this.log('system', long ? this.t`Long rest. ${restored}` : this.t`Short rest. ${restored}`, { event: { type: 'rest' } });
+    const camp = long && !this.isSafe() ? buildCamp(this, watchPlan(this)) : undefined;
+    this.log('system', long ? this.t`Long rest. ${restored}` : this.t`Short rest. ${restored}`, { event: { type: 'rest', ...(camp ? { camp } : {}) } });
+    if (camp?.talks.length) this.campAsk = this.s.logSeq;
     if (long) campMood(this);
     return { rested: true, kind: long ? 'long' : 'short', restored, ...(kind === 'long' && !long ? { note: 'Too soon after the last long rest, so it counts as a short rest.' } : {}) };
   }

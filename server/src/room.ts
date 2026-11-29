@@ -18,6 +18,7 @@ import { hashToken } from './http';
 import type { LibraryKind } from '../../shared/library';
 import type { SoundHit } from './game/sounds';
 import { npcPortraitKey, portraitKey, type PictureAsk, type PictureHooks } from './game/pictures';
+import { setCampTalks } from './game/camp';
 import { RECAP_GAP_MS, addRecap, plainRecap, wantsRecap } from './game/recap';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -477,6 +478,7 @@ export class Room {
     this.hooks.pictures?.figures?.(this);
     this.game.checkTrophies();
     this.creditGold();
+    this.askCampTalk();
     const state: ServerMessage = {
       t: 'state',
       state: this.game.publicState({ busy: this.dmBusy > 0, mode: this.dm.mode, model: this.dm.model, gathering: this.gathering, unanswered: this.pending.filter((l) => !l.director).map((l) => ({ logId: l.logId, playerId: l.playerId })) }),
@@ -630,7 +632,7 @@ export class Room {
       case 'sell': return void g.sell(playerId, String(msg.characterId), String(msg.shopId), msg.from, Number(msg.qty));
       case 'haggle': return void g.haggle(playerId, String(msg.characterId), String(msg.shopId));
       case 'short_rest': return g.shortRest();
-      case 'long_rest': return g.longRest();
+      case 'long_rest': return g.longRest(msg.watch);
       case 'go': return g.goTo(String(msg.locationId));
       case 'delve': return g.delve();
       case 'set_language': return g.setLanguage(playerId, msg.lang);
@@ -814,6 +816,23 @@ export class Room {
         resolve(take);
       };
       this.reactionWaiter = settle;
+    });
+  }
+
+  /** A camp scene with companions at the fire: the cheap model may write better small talk than the server's plain lines. */
+  private askCampTalk() {
+    const g = this.game;
+    const id = g.campAsk;
+    if (id == null) return;
+    g.campAsk = null;
+    if (!this.dm.campTalk || g.s.testMode) return;
+    const plain = g.s.log.find((l) => l.id === id)?.event?.camp?.talks;
+    if (!plain?.length) return;
+    const epoch = this.epoch;
+    this.background(async () => {
+      const wrote = await this.dm.campTalk?.(g, plain);
+      if (epoch !== this.epoch || this.closed || !wrote) return;
+      setCampTalks(g, id, wrote);
     });
   }
 
