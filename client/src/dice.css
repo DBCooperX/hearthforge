@@ -14,12 +14,15 @@
 .die3d-face::after { content: ''; position: absolute; inset: 0; background: #000; opacity: calc(1 - var(--lit, 1)); clip-path: polygon(50% 7%, 95% 96.5%, 5% 96.5%); }
 .die3d-face span { position: absolute; left: 0; right: 0; top: 36%; height: 50%; display: grid; place-items: center; z-index: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18); }
 .die3d-face.underline span { text-decoration: underline; text-underline-offset: 0.12em; }
+.die3d-value { position: absolute; left: 50%; top: -6px; transform: translate(-50%, -100%) scale(0.6); min-width: 2ch; padding: 0 10px; border-radius: 10px; text-align: center; font: 800 26px/1.25 var(--font-head, serif); color: #f3e6c4; background: rgba(14, 10, 6, 0.85); border: 1px solid var(--line, #5a4a30); opacity: 0; transition: opacity 0.15s, transform 0.2s; pointer-events: none; }
+.die3d-value.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.die3d.dim .die3d-value { font-size: 18px; }
 .cr-die3d { margin: -6px -10px; }
 .cr-die3d.nat20, .dice-tray.nat20 .die3d:not(.dim) { filter: drop-shadow(0 0 14px rgba(255, 213, 79, 0.95)); }
 .cr-die3d.nat1, .dice-tray.nat1 .die3d:not(.dim) { filter: drop-shadow(0 0 12px rgba(214, 62, 44, 0.9)); }
 
 /* Rolls of the story that nobody pressed Roll for: the dice cross the screen, land, show the total and fade. */
-.dice-tray { position: fixed; z-index: 55; left: 50%; top: 16%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.dice-tray { position: fixed; z-index: 55; left: 50%; top: 20%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
 .dice-tray.landed { animation: dice-tray-out 1.5s ease forwards; }
 .dice-tray-total { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); min-width: 38px; padding: 1px 12px; border-radius: 999px; text-align: center; font: 800 20px var(--font-head, serif); background: rgba(14, 10, 6, 0.82); border: 1px solid var(--line, #5a4a30); color: #f3e6c4; opacity: 0; transition: opacity 0.15s; }
 .dice-tray.landed .dice-tray-total { opacity: 1; }

@@ -1,7 +1,7 @@
 // A d20 that really turns: twenty numbered faces in CSS 3D, thrown, bouncing and settling on the number
 // the server rolled. The animation never decides anything; it always ends on `value`.
 // Reduced motion, or the dice switched to flat in Settings, shows the die already at rest.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DICE_MS, FACES, INRADIUS, SPAN, axisAngle, css3d, easeOut, lit, mul, restingTurn, spinBetween, type M3, type V3 } from '../dice/geometry';
 import type { DiceSkin } from '../dice/skins';
 
@@ -31,6 +31,7 @@ export function Die3D({ value, spin = 'fast', fly = false, skin, size = 120, dim
   const body = useRef<HTMLDivElement>(null);
   const faceEls = useRef<(HTMLDivElement | null)[]>([]);
   const turn = useRef<M3>(axisAngle([rand() - 0.5, rand() - 0.5 + 0.2, rand() - 0.5], rand() * 6));
+  const [done, setDone] = useState(false);
   const landed = useRef(onLanded);
   landed.current = onLanded;
 
@@ -48,6 +49,7 @@ export function Die3D({ value, spin = 'fast', fly = false, skin, size = 120, dim
 
   useEffect(() => {
     let raf = 0;
+    setDone(false);
     const stop = () => cancelAnimationFrame(raf);
     // Every die is thrown from the left and a little above, its own way.
     const startX = (fly ? -1 : 0) * (size * 2.6 + lane * 40);
@@ -70,7 +72,7 @@ export function Die3D({ value, spin = 'fast', fly = false, skin, size = 120, dim
     }
 
     const target = restingTurn(value);
-    if (reducedMotion()) { turn.current = target; paint(target); landed.current?.(); return stop; }
+    if (reducedMotion()) { turn.current = target; paint(target); setDone(true); landed.current?.(); return stop; }
     const from = turn.current;
     const extra = 2 + Math.floor(rand() * 2);
     const t0 = performance.now();
@@ -84,7 +86,7 @@ export function Die3D({ value, spin = 'fast', fly = false, skin, size = 120, dim
       const lift = bounce * hop * (fly ? 1 : 0.4);
       paint(m, slide, 0, 0, lift, 1 - Math.max(0, 0.06 - lift / hop) * 0.5);
       if (t < 1) raf = requestAnimationFrame(loop);
-      else { turn.current = target; paint(target); landed.current?.(); }
+      else { turn.current = target; paint(target); setDone(true); landed.current?.(); }
     };
     raf = requestAnimationFrame(loop);
     return stop;
@@ -108,6 +110,7 @@ export function Die3D({ value, spin = 'fast', fly = false, skin, size = 120, dim
           ))}
         </div>
       </div>
+      {value !== null && <b className={`die3d-value${done ? ' on' : ''}`}>{value}</b>}
     </div>
   );
 }

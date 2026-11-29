@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Dice show the number
+- Once a die has landed, the number rolled appears large in a label above it (on the check card, on thrown dice, and in the Settings preview). With advantage or disadvantage both dice carry their number, the one that counted bright.
+
 ### Safer server
 - **A bad web address no longer takes the server down.** One malformed address (the kind internet scanners send) used to crash the whole server and drop every table. It now gets a plain "Bad address", and any other request or game message that fails unexpectedly is logged instead of stopping the server.
 - **Signed-out visitors see no tables.** The list of tables, with their names and the players' account names, now only reaches people who are signed in.
