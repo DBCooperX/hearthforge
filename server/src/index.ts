@@ -1,4 +1,6 @@
 // Hearthforge server: serves the browser client and runs games over WebSockets.
+// German first: modules below may translate while they load.
+import '../../shared/i18n-de-load';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';

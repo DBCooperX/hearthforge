@@ -1,6 +1,6 @@
 import { weaponAttack } from '../../shared/build';
 import { itemDef } from '../../shared/items';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onPortraitLoaded } from './game/heroArt';
 import { ABILITIES } from '../../shared/content';
 import { sameHex, timeOfDay, type Hex } from '../../shared/hex';
@@ -10,7 +10,6 @@ import { ActionBar, ReactionPrompt, TurnBar, type Targeting } from './components
 import { Inventory } from './components/Inventory';
 import { ChatWindow, lastForeignChat } from './components/Chat';
 import { Invite, LobbyScreen, PartySetup, Players } from './components/Lobby';
-import { MapView } from './components/MapView';
 import { FightEndBanner, SurpriseBanner, useFightEnd } from './components/FightEnd';
 import { TurnCallout } from './components/TurnCallout';
 import { CheckRoll } from './components/CheckRoll';
@@ -43,13 +42,18 @@ import { ProfileWindow } from './ui/Profile';
 import { Icon, type IconName } from './ui/icons';
 import { NAV_LABELS } from './ui/labels';
 import { Settings } from './ui/Settings';
-import { Innkeeper } from './ui/Innkeeper';
 import { Kbd, Window } from './ui/Window';
 import { Wordmark } from './ui/Brand';
 import { TestBadge, TestToolbox } from './components/TestToolbox';
 import { ConfirmHost, ask } from './ui/Confirm';
 import { GameMenu, MenuButton, canFullscreen, useEscMenu, useFullscreen, type MenuEntry } from './ui/GameMenu';
 import { AdventureWindow } from './components/StyleSetup';
+
+// Loaded when needed, so the first screen comes up quicker (most of all on phones): the battle map with its
+// drawing engine, fetched in the background once a table is open, and the Innkeeper's panel, only for the owner.
+const loadMapView = () => import('./components/MapView');
+const MapView = lazy(() => loadMapView().then((m) => ({ default: m.MapView })));
+const Innkeeper = lazy(() => import('./ui/Innkeeper').then((m) => ({ default: m.Innkeeper })));
 
 type Overlay = 'test' | 'trade' | 'inventory' | 'party' | 'sheet' | 'map' | 'journal' | 'levelup' | 'table' | 'menu' | 'settings' | 'adventure' | null;
 /** Windows opened from the game menu: Esc and their close button lead back to it. */
@@ -87,6 +91,9 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
     for (const c of acct.claimed) conn.toast(t('Your seat at "{table}" now belongs to your account.', { table: c.title }), true);
   }, [acct.claimed]);
   const { state, send } = conn;
+  // At a table a fight can start any moment: fetch the battle map now, while nothing is happening.
+  const atTable = !!state;
+  useEffect(() => { if (atTable) void loadMapView().catch(() => {}); }, [atTable]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The companion whose gear the inventory shows, instead of the selected hero. */
   const [gearOf, setGearOf] = useState<string | null>(null);
@@ -371,7 +378,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
   }, [state, combat, turnChar, selectedId, activeId, wantsEnemy, wantsAlly, mine, risky, planned, actor, moveAhead, initHover]);
 
   const inn = <>
-    {innkeeper && <Innkeeper account={profile.account} onClose={closeInnkeeper} />}
+    {innkeeper && <Suspense fallback={null}><Innkeeper account={profile.account} onClose={closeInnkeeper} /></Suspense>}
     {showProfile && <ProfileWindow profile={profile} onClose={() => setShowProfile(false)} onChanged={() => void acct.refresh()} />}
   </>;
   const me = { account: profile.account, onProfile: () => setShowProfile(true), onSignOut: acct.signOut };
@@ -465,7 +472,9 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
                 last blow, under the victory or defeat screen, and still plays that blow. */}
             <main className={combat ? 'stage' : fightEnd!.leaving ? 'stage fight-over leaving' : 'stage fight-over'}>
               <TurnBar state={combat ? state : fightEnd!.frozen} unseen={view.unseenIds} onHover={combat ? setInitHover : undefined} />
-              <MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} />
+              <Suspense fallback={<div className="map" />}>
+                <MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} />
+              </Suspense>
               {combat ? (
                 <>
                   <SurpriseBanner state={state} />
