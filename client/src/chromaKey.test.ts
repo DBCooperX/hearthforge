@@ -89,4 +89,22 @@ describe('taking the key colour out of a painted figure', () => {
     expect(d[(30 * w + 13) * 4 + 3]).toBeGreaterThan(0);
     expect(d[(30 * w + 47) * 4 + 3]).toBeGreaterThan(0);
   });
+
+  it('clears magenta inside a frame the image model painted around the tile, when told the key is magenta', () => {
+    const w = 60, h = 60;
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
+      // A dark margin, a thin gold frame, magenta inside it, and a grey helmet in the middle with a pink plume.
+      const c = edge < 4 ? [30, 24, 20] : edge < 6 ? [180, 140, 60] : [250, 6, 246];
+      d.set([...c, 255], (y * w + x) * 4);
+      if (Math.hypot(x - 30, y - 32) < 12) d.set([120, 120, 125, 255], (y * w + x) * 4);
+    }
+    d.set([230, 80, 200, 255], (32 * w + 30) * 4);
+    keyOut(d, w, h, [255, 0, 255]);
+    expect(d[(8 * w + 8) * 4 + 3]).toBe(0);
+    expect(d[(30 * w + 50) * 4 + 3]).toBe(0);
+    expect(d[(32 * w + 25) * 4 + 3]).toBe(255);
+    expect(d[(32 * w + 30) * 4 + 3]).toBe(255);
+  });
 });

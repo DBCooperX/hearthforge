@@ -9,7 +9,9 @@ const SOFT = 220;
 /** Pixels this close to the key colour go even when the figure encloses them (between an arm and the body). */
 const ENCLOSED = 40;
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
+/** The key colour the server asks the image model for on icon sheets. */
+export const MAGENTA: RGB = [255, 0, 255];
 
 /**
  * How much of the key colour's cast a pixel has: red and blue together above green for magenta, green above red and
@@ -80,12 +82,60 @@ export function borderColour(d: Uint8ClampedArray, w: number, h: number): RGB | 
  * Take the key colour out of RGBA pixels, in place. Returns the box around what is left of the figure, or null when
  * nothing is left (a picture that was all background).
  */
-export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number; y: number; w: number; h: number } | null {
+export function keyOut(d: Uint8ClampedArray, w: number, h: number, expected?: RGB): { x: number; y: number; w: number; h: number } | null {
   const key = borderColour(d, w, h);
-  if (key) {
+  if (key) clear(d, w, h, key, false);
+  // The image model sometimes paints a tile with its own frame or dark margin around the key colour, so the border of
+  // the picture is not the key colour at all and the first pass only takes the frame away. When the caller knows which
+  // key colour was asked for, a second pass takes that colour out from wherever the background now reaches.
+  if (expected && (!key || Math.hypot(key[0] - expected[0], key[1] - expected[1], key[2] - expected[2]) > 120)) {
+    const inner = innerColour(d, w, h, expected);
+    // Without a backdrop next to what is clear (a frame still stands in between), the asked-for colour itself is used:
+    // the enclosed-hole step below still takes out every patch of it.
+    clear(d, w, h, inner ?? expected, true);
+  }
+  // 5. The box around the figure.
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+  }
+  return x1 < x0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
+ * The key colour as it sits just inside what is already clear (or on the border): the median of the opaque pixels
+ * there that are near the expected key colour in hue. Null when there are too few of them to be a backdrop.
+ */
+function innerColour(d: Uint8ClampedArray, w: number, h: number, expected: RGB): RGB | null {
+  const rs: number[] = [], gs: number[] = [], bs: number[] = [];
+  let edge = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (d[p * 4 + 3] < 128) continue;
+    const x = p % w, y = (p - x) / w;
+    const open = x === 0 || y === 0 || x === w - 1 || y === h - 1
+      || d[(p - 1) * 4 + 3] < 128 || d[(p + 1) * 4 + 3] < 128 || d[(p - w) * 4 + 3] < 128 || d[(p + w) * 4 + 3] < 128;
+    if (!open) continue;
+    edge++;
+    const i = p * 4;
+    const near = isMagentaKey(expected)
+      ? Math.min(d[i], d[i + 2]) - d[i + 1] > 60 && Math.abs(d[i] - d[i + 2]) < Math.max(d[i], d[i + 2]) * 0.25
+      : dist(d, i, expected) < SOFT;
+    if (near) { rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]); }
+  }
+  if (rs.length < Math.max(16, edge * 0.2)) return null;
+  const mid = (a: number[]) => a.sort((p, q) => p - q)[a.length >> 1];
+  return [mid(rs), mid(gs), mid(bs)];
+}
+
+/** One pass: flood the key colour in from the edges (and, with `fromClear`, from what is already transparent). */
+function clear(d: Uint8ClampedArray, w: number, h: number, key: RGB, fromClear: boolean) {
+  {
     // 1. Flood the background in from the edges.
     const bg = new Uint8Array(w * h);
     const stack: number[] = [];
+    if (fromClear) for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] < 128) { bg[p] = 1; stack.push(p); }
     const kc = castOf(key);
     const mk = isMagentaKey(key);
     // Darker magenta counts only inside a patch of it, never as the one- or two-pixel rim where an outline meets the
@@ -136,13 +186,5 @@ export function keyOut(d: Uint8ClampedArray, w: number, h: number): { x: number;
     }
   }
   // 4. A magenta glow further in than the outline (an image model's rim light) loses its cast too.
-  if (key && isMagentaKey(key)) for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 0 && magentaish(d, p * 4, false)) despill(d, p * 4, key);
-  // 5. The box around the figure.
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (d[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    }
-  }
-  return x1 < x0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  if (isMagentaKey(key)) for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 0 && magentaish(d, p * 4, false)) despill(d, p * 4, key);
 }
