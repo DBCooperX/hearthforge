@@ -9,7 +9,7 @@
 
 ### Playtest fixes after the third live run
 - The spells step now starts from full mana, plays its one-goblin fight to the end and revives the fallen before the long rest. Before, the rest was refused in the unfinished fight, which made the counters look stuck and left the companion step with no exploring party.
-- Indoors, the camp music and the battle weather are no longer expected to be "camp" and fog; the check only applies in the open. The dragon-warning check knows more German wording.
+- The camp music now plays when the party camps inside a place too (it used to be for the open country only). Indoors the battle weather is no longer expected to be fog, since the weather does not reach the battle map there. The dragon-warning check knows more German wording.
 
 ### Playtest fixes after the second live run
 - Steps that talk to people (timing, reputation, merchant, companion) first walk the party back to the starting town, so there is somebody to ask; the companion step only asks after people who are in the scene.

@@ -260,9 +260,7 @@ async function camp({ t }: StepEnv) {
   o.hope(talks.length > 0, `The companion speaks at the fire (${talks.length} line${talks.length === 1 ? '' : 's'}).`, 'Nobody speaks at the fire.');
   o.info(`Camp talk written by ${t.dm.stats.campTalk?.empty ? 'the server (the Dungeon Master returned nothing)' : 'the Dungeon Master'}.`);
   const mood = g.s.soundtrack?.mood;
-  // The camp music is for the open country; a camp inside a place keeps the place's own music.
-  if (g.s.world?.placeId) o.info(`The camp is inside a place, which keeps its own music (mood: ${mood?.mood ?? 'none'}).`);
-  else o.hope(mood?.mood === 'camp', 'The music mood is "camp".', `The music mood is "${mood?.mood ?? 'none'}", not "camp".`);
+  o.hope(mood?.mood === 'camp', 'The music mood is "camp".', `The music mood is "${mood?.mood ?? 'none'}", not "camp".`);
   o.review('Read what the companion says at the fire: short, in their voice, never speaking for a hero?');
   o.quote('Camp talk', talks.map((x) => `${x.who}${x.to ? ` (to ${x.to})` : ''}: ${x.text}`).join('\n'));
   o.quote('Waking up', dmText(entries));
