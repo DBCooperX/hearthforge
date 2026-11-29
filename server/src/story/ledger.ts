@@ -5,7 +5,13 @@
 import type { InternalState } from '../game/engine';
 
 /** One table's contribution: what the Dungeon Master made up there. */
-interface LedgerEntry { npcs: string[]; places: string[]; quests: string[]; /** Story devices the table leaned on (see MOTIFS). Missing in rows from before. */ motifs?: string[] }
+interface LedgerEntry {
+  npcs: string[]; places: string[]; quests: string[];
+  /** Story devices the table leaned on (see MOTIFS). Missing in rows from before. */
+  motifs?: string[];
+  /** The pieces the table's opening quests were rolled from (hook, side quest, twist, catches, stakes). Missing in rows from before. */
+  kit?: string[];
+}
 interface LedgerRow extends LedgerEntry { room: string; savedAt: number }
 
 /** The part of the store the ledger needs. */
@@ -71,9 +77,10 @@ export function entryOf(s: InternalState): LedgerEntry | null {
   return {
     npcs: clean(s.memory.npcs.filter((n) => n.origin === 'dm').map((n) => n.name), 40, true),
     places: clean((s.world?.locations ?? []).filter((l) => l.origin === 'dm').map((l) => l.name), 30, true),
-    // 'main' and 'side' are the rolled opening quests, which come from varied templates already.
+    // 'main' and 'side' are the rolled opening quests: their pieces are remembered in kit instead.
     quests: clean(s.memory.quests.filter((q) => q.id !== 'main' && q.id !== 'side').map((q) => q.title), 20, false),
     motifs: motifsOf(s),
+    ...(s.setting?.kit?.length ? { kit: s.setting.kit.slice(0, 12) } : {}),
   };
 }
 
@@ -85,7 +92,7 @@ export class StoryLedger {
   /** Note what a table has made up. Cheap to call on every save: nothing is written when it did not change. */
   record(room: string, s: InternalState) {
     const entry = entryOf(s);
-    if (!entry || (!entry.npcs.length && !entry.places.length && !entry.quests.length && !entry.motifs?.length)) return;
+    if (!entry || (!entry.npcs.length && !entry.places.length && !entry.quests.length && !entry.motifs?.length && !entry.kit?.length)) return;
     const data = JSON.stringify(entry);
     if (this.last.get(room) === data) return;
     this.last.set(room, data);
@@ -102,6 +109,13 @@ export class StoryLedger {
       if (out.length >= LEDGER_TABLES) break;
     }
     return out;
+  }
+
+  /** How often the remembered tables drew each piece of an opening quest, so a new table draws the least used. */
+  usedKit(except?: string): Map<string, number> {
+    const used = new Map<string, number>();
+    for (const r of this.rows(except)) for (const k of r.kit ?? []) used.set(k, (used.get(k) ?? 0) + 1);
+    return used;
   }
 
   /** Story devices that at least two of the remembered tables leaned on, labelled. */

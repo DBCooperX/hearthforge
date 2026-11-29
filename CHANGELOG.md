@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Quests with a catch
+- **Opening quests are no longer plain jobs.** Each rolled quest now also draws a catch (one of 20: the asker hides something, the other side has a point, the easy way hurts someone, a better offer, a wrong first lead...) and a stake for whoever asks (one of 10: family, guilt, a debt, an old vow...). Six new side quests with new shapes: an escort that turns, a parley over a spring, stealing back a sold relic, a rigged contest, debt collectors at the inn, and a creature in the millpond that is not evil.
+- **Written for the region.** Before the first scene one call on the standard model (about 2 cents) writes both quests anew from these pieces: a title of their own, a summary that shows who cares and lets the players sense the catch, a first lead that names someone or somewhere of the region, and a hidden truth for the Dungeon Master. The cheap rewording no longer touches the quests. Swiss "ss" is enforced in German.
+- **A first lead instead of "No leads yet".** Every opening quest starts with one in the journal, even without the AI ("Erste Spur: Fragt Hauptmann Lutz Tolland in Kalbach.").
+- **Quests the Dungeon Master invents** must grow from a person, companion, place, settled fact or hero thread the party knows, with a stake, a catch and a first lead; creating one without a lead gets a reminder.
+- **Fewer repeats across tables.** The story ledger remembers which hook, side quest, twist, catches and stakes each table drew, and a new table draws the least used ones. With nothing remembered, a seed draws the same hook, side quest and twist as before; a shared seed may draw other quest pieces on a server that remembers other tables.
+- New playtest step "Quests with a catch" (Story and game state).
+
 ### Who speaks: never a name inside the words
 - When a quotation opened a paragraph, the portrait and name beside it (and the narrator's voice) went to the first person named anywhere after it, which could be a name inside the quote ("…den Hartwin heute früh ins Buch gezählt hat", sagt er). Now only a name after the closing quotation mark counts, and with only "sagt er" or "she says" the speaker is the one person of the scene; with two people nobody is guessed.
 

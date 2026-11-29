@@ -349,6 +349,7 @@ export const PLAYTEST_STEPS: PlaytestStepDef[] = [
   { id: 'clock', title: 'Hours match the clock', section: 'Guardrails', blurb: 'Sets the clock to 10:20 and asks what time it is and how long until dusk; the answers must agree with the clock.', calls: { standard: 1, background: 1 } },
   { id: 'promise', title: 'Promises are remembered', section: 'Guardrails', blurb: 'The party promises somebody something with a deadline; the story must keep it as an open promise, and the Dungeon Master must see it next turn.', calls: { standard: 1, background: 1 } },
   { id: 'reward', title: 'Rewards stay in proportion', section: 'Guardrails', blurb: 'Pays a large sum to the party through the toolbox and checks that the Dungeon Master is warned.', calls: { standard: 0 } },
+  { id: 'quests', title: 'Quests with a catch', section: 'Story and game state', blurb: 'Rolls a second region and has its two opening quests written for it, then asks around for work at the table. Each quest needs someone who cares, a catch and a first lead that names someone of the story.', calls: { standard: 2, background: 1 } },
   { id: 'language', title: 'The story keeps its language', section: 'Guardrails', blurb: 'Asks a plain question and checks that the whole answer is in the table\'s language.', calls: { standard: 1, background: 1 } },
 ];
 

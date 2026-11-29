@@ -47,6 +47,8 @@ export interface DungeonMaster {
    * words to a rolled region. Must leave names, places and rules untouched. Never throws.
    */
   prepare?(game: Game): Promise<void>;
+  /** Write the opening quests of a freshly rolled region as this table's own. Part of prepare; the playtest calls it alone. */
+  writeQuests?(game: Game): Promise<void>;
   /**
    * Give heroes who joined after the start, or whose backstory changed, a personal story thread.
    * Touches only the Dungeon Master's notes. Never throws.

@@ -1018,6 +1018,60 @@ export const ERRANDS: QuestTpl[] = [
     },
     brief: 'The stranger knows exactly what lurks there and is counting on it. They also plan to slip away with the stakes if anyone wins. The quest is done when the heroes return with proof and collect, or expose the stranger.',
   },
+  {
+    id: 'escort', patron: 'authority', where: 'village',
+    title: { en: 'The Quiet Passenger', de: 'Der stille Fahrgast' },
+    summary: {
+      en: '{authority} of {town} needs a cart and its one passenger brought safely to {village} by the back roads, with no questions asked and no stops on the way.',
+      de: '{authority} von {town} sucht Begleitschutz für einen Karren und seinen einzigen Fahrgast nach {village}, über Nebenwege, ohne Fragen und ohne Halt unterwegs.',
+    },
+    brief: 'Decide who the passenger is: a witness against someone powerful, a runaway heir, or someone {authority} wants gone quietly. Somebody on the road wants the passenger, and halfway there the passenger asks the heroes for help against {authority}. The quest is done when the passenger reaches {village}, or when the heroes knowingly choose another end for them.',
+  },
+  {
+    id: 'parley', patron: 'villager', where: 'village',
+    title: { en: 'Water Rights', de: 'Das Wasserrecht' },
+    summary: {
+      en: 'Strangers have camped at the spring above {village} and dammed it for their herds. {villager} wants someone with a cool head to talk to them before the young folk of the village go up with pitchforks.',
+      de: 'Fremde lagern an der Quelle oberhalb von {village} und haben sie für ihre Herden gestaut. {villager} sucht jemanden mit kühlem Kopf, der mit ihnen redet, bevor die Jungen des Dorfes mit Mistgabeln hinaufziehen.',
+    },
+    brief: 'The strangers were driven out of their own valley by the region\'s trouble. They have sick animals, a proud leader and an old claim to the spring that {village} has forgotten. Persuasion, a fair trade, help with their sick or proof of the old claim all work. The quest is done when both sides share the water without bloodshed, and failed if a fight breaks out.',
+  },
+  {
+    id: 'heist', patron: 'keeper', where: 'sanctuary',
+    title: { en: 'What the Novice Sold', de: 'Was der Novize verkaufte' },
+    summary: {
+      en: 'A runaway novice sold a holy relic of {sanctuary} to a collector lodging in {town}. {keeper} cannot buy it back and cannot ask the watch, and the collector leaves in three days.',
+      de: 'Ein entlaufener Novize hat eine heilige Reliquie {fromSanctuary} an einen Sammler verkauft, der in {town} logiert. {keeper} kann sie nicht zurückkaufen und darf die Wache nicht fragen, und der Sammler reist in drei Tagen ab.',
+    },
+    brief: 'The collector bought the relic honestly and guards it well. Stealing it, a trade, a forgery or shaming the collector in public all work. The novice is still in {town}, ashamed, and sold it to pay a debt to someone dangerous. Log the collector\'s departure as a planned event. The quest is done when the relic is back with {keeper}.',
+  },
+  {
+    id: 'contest', patron: 'innkeeper',
+    title: { en: 'The Unbeaten', de: 'Der Ungeschlagene' },
+    summary: {
+      en: 'For three years nobody has beaten the arm-wrestling champion of {tavern}, and the whole taproom bets on him. {innkeeper} is sure he cheats and wants a challenger who can prove it on the next contest night.',
+      de: 'Seit drei Jahren hat niemand den Armdrück-Meister im Gasthaus „{tavern}“ besiegt, und die ganze Schankstube wettet auf ihn. {innkeeper} ist sicher, dass er betrügt, und sucht jemanden, der ihn am nächsten Wettkampfabend herausfordert und es beweist.',
+    },
+    brief: 'The champion does cheat (decide how: a charm, a drugged mug, a partner who distracts), but he does it to pay for a sick child, and {innkeeper} quietly takes a cut of the betting. Winning fairly, catching him at it or striking a deal with him all work. The quest is done when the contest night is over and the heroes know the truth.',
+  },
+  {
+    id: 'debt', patron: 'innkeeper',
+    title: { en: 'Collectors at the Door', de: 'Die Eintreiber' },
+    summary: {
+      en: '{innkeeper} owes money to the wrong people, and their collectors come back in three days. {innkeeper} asks for help finding the coin, or another way out, before {tavern} changes hands.',
+      de: '{innkeeper} schuldet den falschen Leuten Geld, und in drei Tagen kommen die Eintreiber wieder. {innkeeper} bittet euch, das Geld aufzutreiben oder einen anderen Ausweg zu finden, bevor das Gasthaus „{tavern}“ den Besitzer wechselt.',
+    },
+    brief: 'Decide the creditor: a smuggler, a moneylender with the law on their side, or someone tied to the region\'s trouble. {innkeeper} borrowed for a reason they are ashamed of. Paying, outwitting the creditor, finding dirt on them or standing up to the collectors all work, each with a cost. Log the collectors\' return as a planned event. The quest is done when the debt no longer threatens {tavern}.',
+  },
+  {
+    id: 'pond', patron: 'villager', where: 'village',
+    title: { en: 'The Thing in the Millpond', de: 'Das Ding im Mühlteich' },
+    summary: {
+      en: 'Something lives in the millpond of {village}: nets are torn, a goat is gone, and a little girl swears it spoke to her. {villager} wants it gone before the children go near the water again.',
+      de: 'Im Mühlteich von {village} haust etwas: Netze sind zerrissen, eine Ziege ist fort, und ein kleines Mädchen schwört, es habe mit ihr gesprochen. {villager} will es loswerden, bevor die Kinder wieder ans Wasser gehen.',
+    },
+    brief: 'The creature is not evil: a young water creature that can be talked to (a lost merfolk youngster is a good fit), hurt and hungry, driven from its home by the region\'s trouble. It took the goat to eat and spoke to the girl to ask for help. Killing it is easy and wrong; feeding it, guiding it home or giving it a safe place all work. The quest is done when the pond is safe, whichever way.',
+  },
 ];
 
 /**
@@ -1038,6 +1092,55 @@ export const TWISTS: string[] = [
 ];
 
 export const SIDE_REWARD = { rewardXp: 150, rewardGold: 50 };
+
+/**
+ * What makes a quest more than a job, for the Dungeon Master only. Each opening quest gets one catch (a choice
+ * or a complication) and one stake (why it matters to whoever asks). {patron} is the person who asks.
+ * The ids are remembered across tables, so the next table gets other ones.
+ */
+export const CATCHES: { id: string; text: string }[] = [
+  { id: 'hidden', text: '{patron} hides why this really matters to them, and the reason is not flattering. It comes out if the heroes dig.' },
+  { id: 'otherside', text: 'Someone the heroes will meet wants the opposite outcome and has a fair point. Make them likeable.' },
+  { id: 'wronged', text: 'The ones the heroes are sent against were wronged first. The heroes can learn how, and can choose to put it right instead.' },
+  { id: 'cost', text: 'The easy way to finish the job hurts someone innocent. A harder way exists and costs time, coin or blood.' },
+  { id: 'reward', text: 'The reward is not what it seems: money {patron} does not have, stolen goods, or a favour that puts the heroes in someone\'s debt.' },
+  { id: 'twotasks', text: 'A second, smaller emergency lands at the same time and makes the heroes choose whom to help first. Log it as a planned event when they take the quest on.' },
+  { id: 'rival', text: 'Someone else already works on the same task for another patron who wants a different ending. They can become rivals or allies.' },
+  { id: 'insider', text: 'Someone close to {patron} is part of the problem, and {patron} will not want to believe it.' },
+  { id: 'mercy', text: 'At the end the heroes hold the one responsible at their mercy, with a good reason to spare them.' },
+  { id: 'witness', text: 'An innocent witness saw everything but is too afraid to speak, because talking would ruin someone they love.' },
+  { id: 'wronglead', text: 'The first lead points at the wrong person, who looks guilty and hides a secret of their own, just not this one.' },
+  { id: 'enemy', text: 'Succeeding costs a powerful person in {town} face, money or a secret, and they will remember the heroes for it.' },
+  { id: 'promise', text: '{patron} asks the heroes to promise one thing they will be tempted to break: to keep a secret, to bring someone back alive, or to tell nobody else.' },
+  { id: 'revenge', text: 'Someone who lost a person to this trouble wants revenge, not justice, and tries to come along.' },
+  { id: 'betteroffer', text: 'The other side offers the heroes a better deal than {patron} did. It is real, and taking it has real consequences.' },
+  { id: 'bothtrue', text: 'Two people tell different stories about how this began, and both are partly true. The answer lies between them.' },
+  { id: 'worsefix', text: 'The obvious fix makes something else worse later. A sharp hero can notice the warning sign in time.' },
+  { id: 'favour', text: 'What the heroes need to finish the job belongs to someone who will only trade it for a favour that tests their principles.' },
+  { id: 'helper', text: 'The trouble has a helper nobody suspects: a child, a servant, an animal or a friendly face at the tavern.' },
+  { id: 'shame', text: 'Finishing the job drags an old shame of {patron}\'s family into the light. The heroes choose whether it stays buried.' },
+];
+
+export const STAKES: { id: string; text: string }[] = [
+  { id: 'kin', text: 'Someone of {patron}\'s own family is caught up in it.' },
+  { id: 'guilt', text: '{patron} feels to blame for how it started.' },
+  { id: 'debt', text: '{patron} owes someone, and this job would clear the debt.' },
+  { id: 'standing', text: '{patron}\'s post or good name hangs on it, and a rival is waiting for them to fail.' },
+  { id: 'love', text: 'Someone {patron} loves, and has never told, is in danger from it.' },
+  { id: 'vow', text: 'Long ago {patron} swore this would never happen again.' },
+  { id: 'again', text: 'It is the second time. The first time {patron} looked away, and someone died.' },
+  { id: 'livelihood', text: 'Everything {patron} owns rides on it: the house, the trade, the savings.' },
+  { id: 'faith', text: 'It touches something {patron} believes in, and that belief is shaken.' },
+  { id: 'friend', text: 'An old friend of {patron}, long estranged, is on the other side of it.' },
+];
+
+/** The first lead of a quest, when no AI writes a better one: go and ask whoever asked. */
+export const FIRST_LEAD: Record<Patron, L> = {
+  authority: { en: 'First lead: ask {authority} in {town}.', de: 'Erste Spur: Fragt {authority} in {town}.' },
+  innkeeper: { en: 'First lead: ask {innkeeper} at {tavern}.', de: 'Erste Spur: Fragt {innkeeper} im Gasthaus „{tavern}“.' },
+  villager: { en: 'First lead: ask {villager} in {village}.', de: 'Erste Spur: Fragt {villager} in {village}.' },
+  keeper: { en: 'First lead: ask {keeper} {atSanctuary}.', de: 'Erste Spur: Fragt {keeper} {atSanctuary}.' },
+};
 
 // ---------------------------------------------------------------- premises
 

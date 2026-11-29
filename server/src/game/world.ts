@@ -104,6 +104,10 @@ export interface SettingState {
   premise: string;
   /** The quests' real stakes and the region's hidden twist, for the Dungeon Master. English. Missing for the classic region and older saves. */
   plot?: string;
+  /** Which hook, side quest, twist, catches and stakes a rolled region drew; the story ledger keeps them, so later tables draw others. */
+  kit?: string[];
+  /** The AI has written the opening quests' own words for this table. */
+  questsWritten?: boolean;
   /** How the story opens, for the Dungeon Master. English. */
   opening: string;
   /** How the story opens, for the players, when no AI tells it. */
@@ -311,10 +315,10 @@ export function hourIn(text: string): number | null {
  * streams of random numbers, so the same seed, region and premise always give the same map,
  * places, people and quests, and changing the premise does not redraw the map.
  */
-export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { id: string; digest: CampaignDigest }): NewWorld {
+export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { id: string; digest: CampaignDigest }, used?: ReadonlyMap<string, number>): NewWorld {
   const { seed } = start;
   const premiseId = book ? 'campaign' : resolvePremise(start);
-  const region = book ? campaignRegion(book.digest, seed, lang) : start.region === 'random' ? randomRegion(seed, lang, premiseTheme(premiseId)) : classicRegion(lang);
+  const region = book ? campaignRegion(book.digest, seed, lang) : start.region === 'random' ? randomRegion(seed, lang, premiseTheme(premiseId), used) : classicRegion(lang);
   const width = WORLD_WIDTH, height = WORLD_HEIGHT;
   const cells = generateTerrain(width, height, seedStream(seed, `terrain|${start.region}`), region.terrain);
   const idx = (h: Hex) => h.r * width + h.q;
@@ -371,7 +375,7 @@ export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { i
       id: n.id, name: n.name, role: n.role, description: n.description, disposition: n.disposition, locationId: n.locationId,
       notes: [], origin: 'seed', visual: { description: n.appearance, imageId: null }, met: false,
     })),
-    quests: region.quests.map((q) => ({ id: q.id, title: q.title, status: 'active', summary: q.summary, notes: [], rewardXp: q.rewardXp, rewardGold: q.rewardGold })),
+    quests: region.quests.map((q) => ({ id: q.id, title: q.title, status: 'active', summary: q.summary, notes: [...(q.notes ?? [])], rewardXp: q.rewardXp, rewardGold: q.rewardGold })),
     deeds: [],
     journal: [],
     chronicle: '',
@@ -385,7 +389,7 @@ export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { i
   const lair = region.locations.find((l) => l.id === 'lair') ?? region.locations.find((l) => l.questId);
   const dist = lair ? `about ${hexDistance(home, lair) * HEX_MILES} miles ${direction(home, lair)}` : 'not far';
   const setting: SettingState = {
-    name: region.name, premise: region.premise.replace('{dist}', dist), ...(region.plot ? { plot: region.plot } : {}), opening: opening.opening, intro: opening.intro,
+    name: region.name, premise: region.premise.replace('{dist}', dist), ...(region.plot ? { plot: region.plot } : {}), ...(region.kit ? { kit: region.kit } : {}), opening: opening.opening, intro: opening.intro,
     startMinutes, seed, region: start.region, premiseId, custom: premiseId === 'custom' ? start.custom.trim() : '',
     ...(book ? { campaign: { id: book.id, title: book.digest.title, digest: book.digest, focus: null, read: [] } } : {}),
   };
