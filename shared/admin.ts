@@ -7,6 +7,13 @@ import type { Money } from './credits';
 export type SettingKind = 'secret' | 'model' | 'choice' | 'number' | 'text';
 export type SettingGroup = 'dm' | 'play' | 'voice' | 'art' | 'server';
 
+/** The time zones the Innkeeper can pick for the server, by their IANA names. */
+export const TIME_ZONES = [
+  'UTC', 'Europe/Zurich', 'Europe/Berlin', 'Europe/Vienna', 'Europe/Paris', 'Europe/London', 'Europe/Lisbon', 'Europe/Helsinki',
+  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Sao_Paulo',
+  'Asia/Tokyo', 'Asia/Singapore', 'Asia/Kolkata', 'Australia/Sydney', 'Pacific/Auckland',
+] as const;
+
 export interface SettingDef {
   key: string;
   group: SettingGroup;
@@ -51,6 +58,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'REPLICATE_API_TOKEN', group: 'art', kind: 'secret', fallback: '', live: true, label: 'Replicate API token', help: 'For illustrations with FLUX on Replicate. From replicate.com/account/api-tokens. Works at once, without a restart.' },
   { key: 'HEARTHFORGE_AUTO_UPDATE', group: 'server', kind: 'choice', fallback: 'off', choices: ['off', 'on'], label: 'Automatic updates', help: 'Installs a new version by itself while nobody is playing.' },
   { key: 'HEARTHFORGE_TRUST_PROXY', group: 'server', kind: 'choice', fallback: 'off', choices: ['off', 'on'], label: 'Behind a reverse proxy', help: 'On reads the address of a player from the X-Forwarded-For header. Switch it on only behind a proxy you run.' },
+  { key: 'TZ', group: 'server', kind: 'choice', fallback: 'UTC', choices: [...TIME_ZONES], label: 'Time zone', help: 'Where the server is. Daily budgets, credits and the costs of the day start over at its midnight.' },
 ];
 
 export const SETTING_GROUPS: Record<SettingGroup, string> = {

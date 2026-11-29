@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Safer server
+- **A bad web address no longer takes the server down.** One malformed address (the kind internet scanners send) used to crash the whole server and drop every table. It now gets a plain "Bad address", and any other request or game message that fails unexpectedly is logged instead of stopping the server.
+- **Signed-out visitors see no tables.** The list of tables, with their names and the players' account names, now only reaches people who are signed in.
+- **Guessing passwords** slows down per address and per account. A flood of wrong passwords no longer locks everybody out of signing in.
+- **Browser safety headers** on the game's pages: only the server's own scripts run, and no other site may show the game in a frame.
+- **Behind a reverse proxy** the server takes the address the proxy saw (the last one in X-Forwarded-For), not one a visitor wrote in.
+- **Campaign books** need some credit left before the AI reads them, since the reading is paid from the credit of whoever brings the book.
+- **The picture list is saved safely** (written beside the old one, then swapped in), like the sound and icon lists, so a crash in the middle cannot empty it.
+
+### Time zone
+- **Innkeeper → Server → Time zone.** Daily budgets, credits and the costs of the day used to start over at midnight UTC (01:00 in Switzerland). They now follow the time zone picked here (or the TZ setting of the container). Takes effect after a restart.
+
+### Fixes
+- "Grosse Charaktere" in the German text of the Pronounced flavour was spelled with ß. The Swiss spelling test now also checks German texts written next to the English in the code.
+
 ### Rolling 3D dice
 - **A real d20.** When you press Roll for a check, a solid twenty-sided die (opposite faces add up to 21, like a real one) is thrown, bounces and settles on the number the server rolled. The die never decides anything: it always lands on the game's number, and the details of the roll (the total, success or failure) appear when it has landed. Other players watching the check see the same die. A natural 20 glows gold, a natural 1 red.
 - **Every other roll too.** Attacks, saves and the monsters' rolls in the story throw a die across the top of the screen, with two dice for advantage or disadvantage (the one that counted stays bright) and the total beneath. The roll in the story log and the blow on the battle map wait for the die to land.

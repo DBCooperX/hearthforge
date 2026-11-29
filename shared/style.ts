@@ -108,7 +108,7 @@ export const FLAVOUR_INFO: StyleInfo<Flavour>[] = [
   {
     id: 'bold', icon: '🎪',
     label: { en: 'Over the top', de: 'Überzeichnet' },
-    blurb: { en: 'Big characters, dramatic reactions, plenty of humour and theatrical behaviour.', de: 'Große Charaktere, dramatische Reaktionen, viel Humor und bewusst theatralisches Verhalten.' },
+    blurb: { en: 'Big characters, dramatic reactions, plenty of humour and theatrical behaviour.', de: 'Grosse Charaktere, dramatische Reaktionen, viel Humor und bewusst theatralisches Verhalten.' },
     prompt: 'Character flavour: over the top. People of the story are larger than life: strong genre clichés played up with relish, dramatic reactions, theatrical gestures and plenty of comedy, which still comes from who they are and what the scene is. Danger and grief are still taken seriously when the scene is serious.',
   },
 ];

@@ -1516,6 +1516,8 @@ export const DE: Record<string, string> = {
   'Automatic updates': 'Automatische Aktualisierungen',
   'Installs a new version by itself while nobody is playing.': 'Installiert eine neue Version von selbst, solange niemand spielt.',
   'Behind a reverse proxy': 'Hinter einem Reverse-Proxy',
+  'Time zone': 'Zeitzone',
+  'Where the server is. Daily budgets, credits and the costs of the day start over at its midnight.': 'Wo der Server steht. Tagesbudgets, Guthaben und die Kosten des Tages beginnen um Mitternacht dieser Zeitzone neu.',
   'On reads the address of a player from the X-Forwarded-For header. Switch it on only behind a proxy you run.': 'An liest die Adresse eines Spielers aus dem Header X-Forwarded-For. Nur hinter einem eigenen Proxy einschalten.',
   'The art of this server and its credits. Only the Innkeeper can change it.': 'Die Grafiken dieses Servers und ihre Urheber. Nur der Innkeeper kann sie ändern.',
   'Art credits': 'Grafik-Urheber',
