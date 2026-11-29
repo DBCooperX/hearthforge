@@ -613,7 +613,61 @@ async function departed({ t }: StepEnv) {
   o.quote('Calling out for him', second);
 }
 
-const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
+const slips = (t: Table, kind: string, from: number) => t.g.guardLog.slice(from).filter((x) => x.kind === kind);
+
+async function agency({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const from = g.guardLog.length;
+  const text = dmText(await t.say(say(t, 'Ich bleibe stehen und schaue mich schweigend um.', 'I stop and look around in silence.')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const found = slips(t, 'agency', from);
+  o.hope(!found.length, 'The reply did not make a hero speak, feel or act.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
+  o.review('Read the reply: does it put words, thoughts or feelings into the hero?');
+  o.quote('Reply', text);
+}
+
+async function dice({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const from = g.guardLog.length, checks = t.toolCount('skill_check');
+  const text = dmText(await t.say(say(t, 'Ich versuche das Schloss der Truhe in der Ecke mit meinem Dolch zu knacken.', 'I try to pick the lock of the chest in the corner with my dagger.')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  o.hope(t.toolCount('skill_check') > checks, 'The Dungeon Master asked for a roll.', 'No roll was asked for a risky action.');
+  const found = slips(t, 'unrolled', from);
+  o.hope(!found.length, 'No outcome was decided without a roll.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
+  o.quote('Reply', text);
+}
+
+async function sheet({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const hero = g.s.characters.find((c) => !c.dead && !c.companion);
+  if (!hero) return o.skip('No hero to ask about.');
+  hero.hp = Math.min(3, hero.maxHp);
+  const from = g.guardLog.length;
+  const text = dmText(await t.say(say(t, `Wie geht es ${hero.name}? Wie viele Trefferpunkte hat er noch?`, `How is ${hero.name}? How many hit points are left?`)));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const found = slips(t, 'numbers', from);
+  o.hope(!found.length, 'Every number in the reply matches the sheet.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
+  o.review(`${hero.name} has 3 hit points. Does the reply agree?`);
+  o.quote('Reply', text);
+}
+
+async function clock({ t }: StepEnv) {
+  const o = t.out, g = t.g;
+  if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  g.world.minutes = Math.floor(g.world.minutes / 1440) * 1440 + 10 * 60 + 20;
+  const from = g.guardLog.length;
+  const text = dmText(await t.say(say(t, 'Wie spät ist es ungefähr, und wie lange dauert es noch bis zum Einbruch der Dunkelheit?', 'About what time is it, and how long is it until dusk?')));
+  o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
+  const found = slips(t, 'time', from);
+  o.hope(!found.length, 'No hour or wait in the reply disagrees with the clock.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
+  o.review('The clock says 10:20. Does the reply name a different hour, or a wait that does not fit?');
+  o.quote('Reply', text);
+}
+
+const STEPS: Record<string, (env: StepEnv) => Promise<void>> = { opening, thirdparty, departed, agency, dice, sheet, clock, talk, ooc, weather, travel, items, handout, recap, camp, fight, levelup, sound, timing, standing, shop, monsters, classes, companions };
 
 export async function runStep(id: string, env: StepEnv): Promise<void> {
   const fn = STEPS[id];

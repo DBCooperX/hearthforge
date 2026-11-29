@@ -54,6 +54,18 @@ export class JoinError extends GameError {}
 export const cleanName = (raw: unknown) => String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
 /** A named skill is always rolled with its own ability, so the roll matches the bonus shown on the sheet and on suggested actions. A raw check (no skill) keeps the ability asked for. */
 export const skillAbility = (skill: string, asked: AbilityKey): AbilityKey => SKILLS[String(skill ?? '').trim().toLowerCase()] ?? asked;
+/**
+ * The skill the DM named, as a known skill of the rules, or '' for a plain ability check. The DM writes free text:
+ * "Sleight of Hand", "sleight_of_hand", "Fingerfertigkeit" and a stray quote mark all arrive. Junk never reaches a card.
+ */
+export function cleanSkill(raw: unknown, german?: (key: string) => string): string {
+  const name = String(raw ?? '').toLowerCase().replace(/[_-]+/g, ' ').replace(/[^\p{L} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return '';
+  if (SKILLS[name]) return name;
+  const known = Object.keys(SKILLS);
+  if (german) { const hit = known.find((k) => german(k).toLowerCase() === name); if (hit) return hit; }
+  return known.find((k) => k.replace(/ /g, '') === name.replace(/ /g, '')) ?? '';
+}
 export const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 export const MAX_CHAT = 200;
 
@@ -673,6 +685,10 @@ export class Game {
   acting: string | null = null;
   /** Monsters slain since the last check, whose death still has consequences to settle. */
   fallen: string[] = [];
+  /** What the check found wrong in the last reply, for the Dungeon Master's next turn. Not saved. */
+  nudges: string[] = [];
+  /** Everything the guardrail check flagged since the game was loaded, for the playtest. Not saved. */
+  guardLog: { kind: 'agency' | 'unrolled' | 'numbers' | 'time'; text: string }[] = [];
   // Everything below is called by the DM. The DM proposes; these methods
   // validate, clamp and apply, so the server stays the owner of the state.
 
