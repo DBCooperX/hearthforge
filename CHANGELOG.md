@@ -11,6 +11,10 @@
 - **Campaign books** need some credit left before the AI reads them, since the reading is paid from the credit of whoever brings the book.
 - **The picture list is saved safely** (written beside the old one, then swapped in), like the sound and icon lists, so a crash in the middle cannot empty it.
 
+### Faster first load
+- **A third less to download before the first screen.** The game used to send one 2 MB script (660 kB compressed) before anything showed. The battle map's drawing engine, the German dictionaries and the Innkeeper's panel now come as files of their own, so the first download is 413 kB compressed. That helps most on phones.
+- The battle map is fetched in the background as soon as you sit at a table, so a fight never waits for it. German players get the German texts before the first screen, so nothing flashes in English. A player with an English screen at a German table gets them when the table opens. The Innkeeper's panel loads when the owner opens it.
+
 ### Time zone
 - **Innkeeper → Server → Time zone.** Daily budgets, credits and the costs of the day used to start over at midnight UTC (01:00 in Switzerland). They now follow the time zone picked here (or the TZ setting of the container). Takes effect after a restart.
 

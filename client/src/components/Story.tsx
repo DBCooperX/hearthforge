@@ -23,7 +23,7 @@ import { reducedMotion } from './Die3D';
 import type { CreatureType, Size } from '../../../shared/monsterLook';
 import { playerId, useTypingSignal, type Connection } from '../net';
 import { useT, type Translate } from '../i18n';
-import { tr } from '../../../shared/i18n';
+import { loadGerman, tr } from '../../../shared/i18n';
 import { parseOoc } from '../../../shared/ooc';
 import { classLabel } from '../game/util';
 import { Icon } from '../ui/icons';
@@ -136,6 +136,8 @@ export const useEntityHover = () => useContext(HoverContext);
 /** Provides entity highlighting and one shared hover card to everything inside it. */
 export function EntityProvider({ state, children }: { state: GameState; children: ReactNode }) {
   const t = useT();
+  // A German table's story needs the German dictionaries even when this player's screen is in English.
+  useEffect(() => { if (state.language === 'de') void loadGerman().catch(() => {}); }, [state.language]);
   const [card, setCard] = useState<{ entity: Entity; x: number; y: number; below: boolean; extra?: ReactNode } | null>(null);
   const entities = useMemo(() => buildEntities(state, t), [state.memory, state.items, state.world?.locations, state.world?.party, state.characters, state.monsters, state.phase, state.players, state.language, t]);
   const pattern = useMemo(() => {
