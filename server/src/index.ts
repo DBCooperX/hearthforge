@@ -20,7 +20,8 @@ import { byteRange, musicEnabled } from './music';
 import { sfxEnabled } from './sfx';
 import { Store } from './db';
 import { Narrator, VoiceError, langOf } from './voice';
-import { speechParts, type VoiceQuality } from '../../shared/voice';
+import { type VoiceQuality } from '../../shared/voice';
+import { planEntry, setNpcVoice } from './npcVoices';
 import { SESSION_HEADER } from './accountApi';
 import { createDM } from './dm/claude';
 import { ScriptedDM } from './dm/scripted';
@@ -714,21 +715,29 @@ async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       const id = Number(url.searchParams.get('entry'));
       const entry = room.game.s.log.find((l) => l.id === id);
       if (!entry || entry.kind !== 'dm' && entry.kind !== 'recap') return json(404, { error: 'bad_request' });
-      const parts = speechParts(entry.text);
+      const lang = langOf(room.game.s.language);
+      // Important people speak their quoted lines in their own voice; a person heard for the first time gets one now.
+      const { parts, changed } = planEntry(narrator, room.game.s, lang, entry.text);
+      if (changed) room.flush();
       const part = Math.max(0, Math.floor(Number(url.searchParams.get('part')) || 0));
       if (part >= parts.length) return json(404, { error: 'bad_request' });
-      const lang = langOf(room.game.s.language);
       const paid = (chars: number, quality: VoiceQuality) => bill(room.name, credits.voiceCost(chars, quality), 'voice');
-      const audio = await narrator.speak(parts[part], lang, undefined, paid);
+      const audio = await narrator.speak(parts[part].text, lang, undefined, paid, parts[part].voice);
       // The next part is made while this one plays.
-      if (part + 1 < parts.length) void narrator.speak(parts[part + 1], lang, undefined, paid).catch(() => {});
+      if (part + 1 < parts.length) void narrator.speak(parts[part + 1].text, lang, undefined, paid, parts[part + 1].voice).catch(() => {});
       return sendAudio(req, res, audio.file, audio.type, { 'x-parts': String(parts.length), 'access-control-expose-headers': 'x-parts' });
     }
     if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
     if (req.method === 'GET' && url.pathname === '/api/voice/library') return json(200, narrator.library());
+    // The voices people of the story can be given, for one language, and what each person of a table has now.
+    if (req.method === 'GET' && url.pathname === '/api/voice/people') {
+      const lang = langOf(url.searchParams.get('lang'));
+      return json(200, { provider: narrator.manifest().provider, on: narrator.library().choice.npcVoices, voices: narrator.npcPool(lang) });
+    }
     if (req.method === 'GET' && url.pathname === '/api/voice/preview') {
       const lang = langOf(url.searchParams.get('lang'));
-      const sample = lang === 'de'
+      const person = url.searchParams.get('npc') ?? undefined;
+      const sample = person ? (lang === 'de' ? '«Ihr seid spät. Setzt euch, die Strasse nach Norden ist nicht mehr sicher.»' : '"You are late. Sit down, the north road is no longer safe."') : lang === 'de'
         ? 'Der Regen trommelt auf das Dach der Taverne. Am Kamin hebt eine Fremde den Kopf und mustert euch lange. «Ihr seid spät», sagt sie leise. «Setzt euch. Die Strasse nach Norden ist nicht mehr sicher.»'
         : 'Rain drums on the roof of the tavern. By the hearth, a stranger lifts her head and studies you for a long moment. "You are late," she says quietly. "Sit. The north road is no longer safe."';
       const over: Record<string, unknown> = {};
@@ -741,11 +750,19 @@ async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         const usd = credits.voiceCost(chars, quality);
         usage.recordExtra('Innkeeper samples', 'voice', usd);
         if (me) credits.charge([me.id], usd, 'voice');
-      });
+      }, person);
       return sendAudio(req, res, audio.file, audio.type);
     }
     if (req.method === 'POST' && url.pathname === '/api/voice/action') {
-      await narrator.action(JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}'));
+      const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}');
+      if (body?.do === 'npc_voice') {
+        const room = rooms.get(tableId(String(body.table ?? '')));
+        const npc = room?.game.s.memory.npcs.find((n) => n.id === String(body.npc ?? ''));
+        if (!room || !npc || !setNpcVoice(narrator, npc, langOf(room.game.s.language), String(body.voice ?? ''))) return json(400, { error: 'bad_request' });
+        room.flush();
+        return json(200, narrator.library());
+      }
+      await narrator.action(body);
       return json(200, narrator.library());
     }
     return json(404, { error: 'bad_request' });
