@@ -28,6 +28,8 @@ import type { CampaignDigest } from '../campaign/library';
 import { askPicture, pictureState, placePictureHint } from '../game/pictures';
 import { giveHandout } from '../game/handouts';
 import { recapDigest } from '../game/recap';
+import type { CampTalk } from '../../../shared/camp';
+import { WEATHER_TEXT } from '../../../shared/weather';
 import { findSound, moodSound, orderSound, playSound, soundState } from '../game/sounds';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
@@ -730,6 +732,45 @@ ${recapDigest(game)}
       const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 30_000).unref?.())]);
       const text = (out?.text ?? '').replace(/\*\*|^#+\s*/gm, '').trim();
       return text.length >= 20 ? text.slice(0, 900) : null;
+    } catch (err) {
+      this.report(err);
+      return null;
+    }
+  }
+
+  async campTalk(game: Game, plain: CampTalk[]): Promise<CampTalk[] | null> {
+    const along = game.s.companions.filter((c) => game.conscious(c));
+    if (!along.length || !plain.length) return null;
+    const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address a single person as "du")' : 'English';
+    const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className}${c.hp * 2 < c.maxHp ? ', hurt' : ''})`).join(', ');
+    const who = along.map((c) => `${c.name} (${c.companion?.role || c.companion?.kind || 'companion'})`).join(', ');
+    const prompt = `The party has made camp for the night and sits round the fire. Write the small talk at the fire, from these notes.
+
+Heroes: ${heroes}.
+Companions at the fire: ${who}.
+Weather: ${WEATHER_TEXT[game.weather()]}. Place: ${game.stage().where}.
+${recapDigest(game)}
+
+- Exactly ${plain.length} lines, each said by one of the companions above, in that person's own voice. One short sentence or two, 30 words at most each.
+- One line may be a question to one hero by name, the kind a player enjoys answering. The others are a remark about the night, the road, the day or a worry. Never answer for a hero and never say what a hero thinks, feels or does.
+- Only what the notes say. Invent no new people, places or secrets.
+- Write in ${lang}. No emoji, no stage directions, no quotation marks around the lines.
+- Answer with only a JSON array: [{"who":"<companion name>","to":"<hero name or empty>","text":"<the line>"}]`;
+    try {
+      const call = this.converse(game, 'camp talk', 'background', prompt, [], async () => null, 'You are the narrator of a Dungeons & Dragons game. You answer with exactly the text you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 25_000).unref?.())]);
+      const raw = out?.text ?? '';
+      const json = raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1);
+      const rows = JSON.parse(json) as { who?: unknown; to?: unknown; text?: unknown }[];
+      const lines: CampTalk[] = [];
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const c = along.find((x) => x.name.toLowerCase() === String(r.who ?? '').trim().toLowerCase());
+        const text = String(r.text ?? '').replace(/\s+/g, ' ').trim();
+        if (!c || text.length < 6) continue;
+        const to = game.s.characters.find((h) => h.name.toLowerCase() === String(r.to ?? '').trim().toLowerCase());
+        lines.push({ who: c.name, npcId: c.companion?.npcId ?? null, text, ...(to ? { to: to.name } : {}) });
+      }
+      return lines.length ? lines.slice(0, plain.length) : null;
     } catch (err) {
       this.report(err);
       return null;

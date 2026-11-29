@@ -1,4 +1,5 @@
 import { EventCard } from './EventCard';
+import { CampfireScreen } from './Campfire';
 import { itemArtUrl } from '../game/itemArt';
 import { GOOD_REASONS } from '../../../shared/odds';
 import { reasonText } from './Odds';
@@ -334,7 +335,7 @@ function Paragraph({ text }: { text: string }) {
 
 // ----------------------------------------------------------------- feed
 
-function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts }: { items: GameState['items']; handouts?: GameState['memory']['handouts']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
+function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, onCamp }: { onCamp?: (id: number) => void; items: GameState['items']; handouts?: GameState['memory']['handouts']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
   const t = useT();
   const { storyPortraits } = usePrefs();
   switch (entry.kind) {
@@ -388,7 +389,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts }:
         </article>
       );
     default:
-      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} handouts={handouts} />;
+      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} handouts={handouts} onCamp={onCamp} />;
       return <p className="line system"><RichText text={entry.text} /></p>;
   }
 }
@@ -532,6 +533,10 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
   // Entries already on screen when the feed mounts appear instantly; later ones animate in.
   const seen = useRef(state.log[state.log.length - 1]?.id ?? 0);
   const last = state.log[state.log.length - 1];
+  // A camp that is made while the feed is open sits the party down by the fire, unless the player switched that off.
+  const prefs = usePrefs();
+  const [camp, setCamp] = useState<number | null>(null);
+  useEffect(() => { if (last?.event?.camp && last.id > seen.current && prefs.campfire && !prefersReducedMotion()) setCamp(last.id); }, [last?.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [last?.id, state.dmBusy]);
 
   const signal = useTypingSignal(conn, 'story');
@@ -592,7 +597,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
           <Fragment key={l.id}>
             {roundAt.has(l.id) && <div className="round-divider" role="separator"><span>{t('Round {n}', { n: roundAt.get(l.id)! })}</span></div>}
             {l.id === dividerAt && <div className="after-battle" role="separator"><span>{t('After the battle')}</span></div>}
-            <Entry items={state.items} handouts={state.memory.handouts} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
+            <Entry onCamp={setCamp} items={state.items} handouts={state.memory.handouts} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
           </Fragment>
         ))}
         {state.dmBusy && <p className="line typing">{state.phase === 'combat' ? t('The Dungeon Master is thinking…') : t('The Dungeon Master is writing…')}</p>}
@@ -628,6 +633,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
         <button type="button" className="ooc-toggle" aria-pressed={asking} disabled={!ooc && parseOoc(text) !== null} title={t('Out-of-character question: answered as a note, the story does not move on')} onClick={() => setOoc(!ooc)}>{t('Ask the DM')}</button>
         <button className="primary" disabled={!text.trim()} title={t('Enter')}>{t('Send')}</button>
       </form>
+      {camp !== null && <CampfireScreen state={state} entryId={camp} conn={conn} onClose={() => setCamp(null)} />}
     </section>
   );
 }
