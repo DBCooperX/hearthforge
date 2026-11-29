@@ -1,3 +1,4 @@
+import { castNames, paragraphSpeaker, type CastMember } from '../../../shared/npcVoices';
 import { EventCard } from './EventCard';
 import { CampfireScreen } from './Campfire';
 import { itemArtUrl } from '../game/itemArt';
@@ -308,28 +309,35 @@ function Face({ name, image, portraitId, kind, role, about }: { name: string; im
   );
 }
 
-const OPEN_QUOTE = /["„“”«»‹›]/u;
 
-/** Who speaks in a paragraph of narration: the first named person before the first quotation mark (after it, when the quote opens the paragraph). */
-export function speakerOf(text: string, entities: Entity[], pattern: RegExp | null): Entity | null {
-  if (!pattern) return null;
-  const q = text.search(OPEN_QUOTE);
-  if (q < 0) return null;
-  const people = (from: number, to: number) => {
-    for (const m of text.slice(from, to).matchAll(pattern)) {
-      const e = entities.find((x) => x.name === m[0] && (x.kind === 'npc' || x.kind === 'hero'));
-      if (e) return e;
-    }
-    return null;
-  };
-  return people(0, q) ?? (q <= 2 ? people(q, text.length) : null);
+const castOf = new WeakMap<Entity[], CastMember[]>();
+/** The people of the story among the entities, with the names they are known by (the whole name, and the first name when it is theirs alone). */
+function castFrom(entities: Entity[]): CastMember[] {
+  let cast = castOf.get(entities);
+  if (!cast) {
+    const people = entities.filter((e) => e.kind === 'npc' || e.kind === 'hero');
+    const names = castNames(people.map((e) => ({ id: e.name, name: e.name })));
+    cast = people.map((e) => ({ id: e.name, names: names.get(e.name) ?? [e.name], voiced: e.kind === 'npc' }));
+    castOf.set(entities, cast);
+  }
+  return cast;
+}
+
+/**
+ * Who speaks in a paragraph of narration, the same way the narrator decides it (shared/npcVoices.ts): the first person named
+ * before the quotation who is not only spoken to or about, after it when the quote opens the paragraph, or the one person of
+ * the scene when only "er" or "she" follows. A name inside the words never counts.
+ */
+export function speakerOf(text: string, entities: Entity[], _pattern: RegExp | null, present: string[] = []): Entity | null {
+  const who = paragraphSpeaker(text, castFrom(entities), undefined, present);
+  return who ? entities.find((e) => e.name === who.id && (e.kind === 'npc' || e.kind === 'hero')) ?? null : null;
 }
 
 /** One paragraph of narration; when a named person speaks in it and portraits are on, the person's face sits beside it. */
-function Paragraph({ text }: { text: string }) {
+function Paragraph({ text, present }: { text: string; present?: string[] }) {
   const { entities, pattern } = useContext(HoverContext);
   const { storyPortraits } = usePrefs();
-  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern);
+  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern, present);
   if (!who) return <p><RichText text={text} /></p>;
   return (
     <div className={`speech ${storyPortraits}`}>
@@ -354,7 +362,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene?.where && <SceneStage scene={entry.scene} />}
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
-          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
         </article>
       );
     case 'recap':
@@ -363,7 +371,7 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, o
           <header>{entry.scene?.title ?? t('Previously on…')}</header>
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
-          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
         </article>
       );
     case 'chat':

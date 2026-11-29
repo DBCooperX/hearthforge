@@ -10,7 +10,7 @@ interface VoiceSource {
   npcPool(lang: Lang): NpcVoiceOption[];
 }
 
-interface TableState { memory: { npcs: Npc[] }; characters: { id: string; name: string }[] }
+interface TableState { memory: { npcs: Npc[] }; characters: { id: string; name: string }[]; stage?: { present: string[] } | null }
 
 /** The parts of a story entry to read, each with the voice key of the person saying it. `changed` when someone got a new voice. */
 export function planEntry(voices: VoiceSource, s: TableState, lang: Lang, text: string): { parts: { text: string; voice?: string }[]; changed: boolean } {
@@ -23,7 +23,8 @@ export function planEntry(voices: VoiceSource, s: TableState, lang: Lang, text: 
     ...npcs.map((n) => ({ id: n.id, names: names.get(n.id) ?? [n.name], voiced: true })),
     ...s.characters.map((c) => ({ id: `hero:${c.id}`, names: names.get(`hero:${c.id}`) ?? [c.name], voiced: false })),
   ];
-  const plan = speechPlan(text, cast);
+  const here = (s.stage?.present ?? []).map((n) => npcs.find((x) => x.name.toLowerCase() === n.toLowerCase())?.id).filter((x): x is string => !!x);
+  const plan = speechPlan(text, cast, undefined, here);
   let changed = false;
   const keyOf = (id: string): string | undefined => {
     const npc = npcs.find((n) => n.id === id);

@@ -21,10 +21,10 @@ export const WHEN_CASES: WhenCase[] = [
   { id: 'when-vor-einigen-tagen', note: '"einigen"', text: 'vor einigen Tagen', at: NOW - 4 * D },
   { id: 'when-vor-zwei-jahren', note: 'years, dative plural', text: 'vor zwei Jahren', at: NOW - 2 * 365 * D },
   { id: 'when-vor-dreissig-tagen', note: 'Swiss "ss" in dreissig', text: 'vor dreissig Tagen', at: NOW - 30 * D },
-  { id: 'when-vor-eleven', note: 'eleven is a number word', text: 'eleven days ago', at: NOW - 11 * D, known: 'eleven/elf missing in WORDS' },
-  { id: 'when-vor-elf-tagen', note: '"elf" is 11 in German', text: 'vor elf Tagen', at: NOW - 11 * D, known: 'eleven/elf missing in WORDS' },
-  { id: 'when-fifteen', note: 'fifteen', text: 'fifteen minutes ago', at: NOW - 15, known: 'fifteen/fünfzehn missing in WORDS' },
-  { id: 'when-vor-fuenfzehn', note: 'fünfzehn Minuten', text: 'vor fünfzehn Minuten', at: NOW - 15, known: 'fifteen/fünfzehn missing in WORDS' },
+  { id: 'when-vor-eleven', note: 'eleven is a number word', text: 'eleven days ago', at: NOW - 11 * D },
+  { id: 'when-vor-elf-tagen', note: '"elf" is 11 in German', text: 'vor elf Tagen', at: NOW - 11 * D },
+  { id: 'when-fifteen', note: 'fifteen', text: 'fifteen minutes ago', at: NOW - 15 },
+  { id: 'when-vor-fuenfzehn', note: 'fünfzehn Minuten', text: 'vor fünfzehn Minuten', at: NOW - 15 },
   { id: 'when-in-two-days', note: 'future, English', text: 'in 2 days', at: NOW + 2 * D },
   { id: 'when-in-zwei-tagen', note: 'future, German', text: 'in zwei Tagen', at: NOW + 2 * D },
   { id: 'when-decimal-comma', note: 'a decimal comma (Swiss texts)', text: 'vor 1,5 Stunden', at: NOW - 90 },
@@ -49,7 +49,7 @@ export const WHEN_CASES: WhenCase[] = [
   { id: 'when-negative', note: 'a negative number', text: '-2 days ago', at: null },
   { id: 'when-empty', note: 'nothing means now', text: '', at: NOW },
   { id: 'when-prose', note: 'a whole sentence', text: 'when the old bridge fell, three days ago', at: null },
-  { id: 'when-half-hour', note: 'half an hour is not whole', text: 'half an hour ago', at: NOW - 30, known: 'half an hour not understood' },
+  { id: 'when-half-hour', note: 'half an hour is not whole', text: 'half an hour ago', at: NOW - 30 },
   { id: 'when-unit-first', note: 'wrong unit word', text: '3 parsecs ago', at: null },
 ];
 

@@ -2,10 +2,13 @@
 
 ## Unreleased
 
+### Who speaks: never a name inside the words
+- When a quotation opened a paragraph, the portrait and name beside it (and the narrator's voice) went to the first person named anywhere after it, which could be a name inside the quote ("…den Hartwin heute früh ins Buch gezählt hat", sagt er). Now only a name after the closing quotation mark counts, and with only "sagt er" or "she says" the speaker is the one person of the scene; with two people nobody is guessed.
+
 ### A bank of tricky texts
 - New regression bank for code that reads the Dungeon Master's prose: about 130 German and English passages with the nasty cases (names inside quotes, a third person, possessives, nameless people, times like "vor ein paar Tagen", deaths and departures, voices from descriptions, language of a reply). It runs with the normal tests and never calls an AI. Rule in `docs/DEVELOPMENT.md` and `CLAUDE.md`: list at least 10 variations and add them to the bank before changing such code.
 - Found and fixed by it: a person who "left in total silence" or "ging diese Nacht fort" was marked dead ("tot", "die" matched inside other words), "killed", "getötet" and "gestorben" were not read as dead; "eleven", "elf", "fifteen", "half an hour ago" were not understood as times; a noble name such as "von Hagen" or "van der Berg" was taken for a nameless description, and so was not "den Fremden" in the accusative.
-- Still open, listed by the bank (not failing): a name followed by 's ("Griet's brother") is read as the speaker, portraits match full names only while the narrator also uses first names, empty quote marks show a portrait, a few voice-trait mix-ups ("his mother", "the old mill inn"), and a harvest ritual or a town coat of arms counts as a story device.
+- Also fixed with it: a name followed by 's ("Griet's brother") or after "zu", "an", "turning to" is no longer taken for the speaker, empty quote marks and a quoted word like "what they call a 'fixer'" are not speech, story portraits now use the same speaker rule and first names as the narrator, voices ignore relatives ("his mother", "brother of the abbess") and old places ("the old mill inn"), and only dark or secret rituals count as a cult (a harvest ritual or a town's Wappen no longer do).
 
 ### Fewer mysterious symbols
 - Inspecting an object no longer ends in a carved symbol that leads to a secret society at every table. The prompt asks for mostly mundane, useful details, with a symbol or a secret group as the rare exception.
