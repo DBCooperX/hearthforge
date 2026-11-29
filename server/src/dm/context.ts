@@ -417,6 +417,8 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
   }
   const here = game.placesHere().filter((l) => l.id !== place?.id);
   if (here.length) lines.push(`Other known places right here (move_to_place): ${here.map((l) => `${l.name} [${l.id}] (${l.kind})`).join('; ')}.`);
+  const lying = game.lyingHere();
+  if (lying.length) lines.push(`Left lying here: ${lying.map((x) => `${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''} (set down by ${x.by})`).join('; ')}. When a hero picks something up, hand it back with give_item.`);
   const elsewhere = w.locations.filter((l) => l.discovered && !l.parentId && hexDistance(l, w.party) > 0);
   if (elsewhere.length) {
     lines.push('Known places elsewhere on the map:');
@@ -592,7 +594,9 @@ export function describeBeats(beats: Beat[], game?: Game): string {
         case 'combat_start': return `A fight begins against ${b.monsters.join(', ')}. ${b.context} Describe the moment it breaks out; the players will fight it on the battle map.`;
         case 'combat_end': return `The fight is won${b.boss ? ', and a dangerous foe lies dead' : ''}. Rewards: ${b.rewards}. Give the moment a breath and describe the aftermath.`;
         case 'level_up': return `${b.heroes.join(' and ')} ${b.heroes.length > 1 ? 'have' : 'has'} grown in power and gained a level. Mark it with a line about how they have changed.`;
-        case 'rest': return 'The party has finished a long rest and wakes restored. Describe the morning briefly.';
+        case 'rest': return b.from !== undefined && b.to !== undefined
+          ? `The party has finished a long rest, from ${formatTime(b.from)} (${timeOfDay(b.from)}) to ${formatTime(b.to)} (${timeOfDay(b.to)}), and wakes restored. Describe the waking briefly and true to that hour: say morning only when it is morning, and let the light, the weather and the people fit ${timeOfDay(b.to)}.`
+          : 'The party has finished a long rest and wakes restored. Describe the waking briefly, true to the time of day.';
         case 'rescued': return 'The whole party was struck down. The survivors were carried to safety and wake battered the next morning, lighter of purse. Describe the waking, and who helped them.';
         case 'defeat': return 'Every hero has died. Narrate the end with some dignity.';
         case 'spell': return `${b.hero} casts ${b.spell}${b.level > (ABILITIES[b.spellId]?.spellLevel ?? b.level) ? ` at level ${b.level}` : ''}${b.target ? ` on ${b.target}` : ''}. The game spent the mana but leaves the effect to you. SRD rules: ${spellRulesText(b.spellId)} Tell what happens in a few lines, true to these rules, and use your tools if it changes the world (an NPC's mood, a found item, a skill check).`;

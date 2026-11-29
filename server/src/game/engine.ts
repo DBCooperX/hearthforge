@@ -243,6 +243,8 @@ export interface InternalState {
   testMode?: { since: number; snapshot: string };
   /** How the last fight ended, for the closing screen. Missing in older saves. */
   lastFight?: FightOutcome | null;
+  /** Things a hero set down on purpose, where they lie until somebody picks them up. Missing in older saves. */
+  lying?: { defId: string; qty: number; at: string; by: string; day: number }[];
 }
 
 /** How long a successful Stealth check lets the party open a fight by surprise, in world minutes. */
@@ -270,7 +272,7 @@ export type Beat =
   | { kind: 'combat_start'; monsters: string[]; boss: boolean; context: string }
   | { kind: 'combat_end'; boss: boolean; rewards: string }
   | { kind: 'level_up'; heroes: string[] }
-  | { kind: 'rest'; long: boolean }
+  | { kind: 'rest'; long: boolean; /** World clock when the rest began and when the party woke. */ from?: number; to?: number }
   | { kind: 'rescued' }
   | { kind: 'defeat' }
   | { kind: 'spell'; hero: string; spell: string; spellId: string; level: number; target?: string };

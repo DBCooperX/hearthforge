@@ -452,6 +452,18 @@ export class DmToolsPart {
     if (add.gold && add.gold > 0) f.gold += add.gold;
   }
 
+  /** Where the party stands, as a key for things left lying about: the place, or the hex in the wilderness. */
+  spotKey(this: Game): string {
+    const w = this.s.world;
+    return w ? (w.placeId ?? `${w.party.q},${w.party.r}`) : '';
+  }
+
+  /** What lies where the party stands now. */
+  lyingHere(this: Game): { defId: string; name: string; qty: number; by: string }[] {
+    const key = this.spotKey();
+    return (this.s.lying ?? []).filter((x) => x.at === key && this.def(x.defId)).map((x) => ({ defId: x.defId, name: this.n(this.def(x.defId)!.name), qty: x.qty, by: x.by }));
+  }
+
   grantItem(this: Game, characterId: string, itemId: string, qty: number) {
     const c = this.char(characterId);
     const def = this.def(itemId);
@@ -459,6 +471,9 @@ export class DmToolsPart {
     if (c.dead) throw new GameError(this.t`${c.name} is dead`);
     const n = Math.max(1, Math.min(def.stackable ? 10 : 1, Math.round(qty) || 1));
     if (!this.addToBag(c, itemId, n)) throw new GameError(this.t`${c.name}'s bag is full`);
+    // Taking back what was left lying here: it is no longer on the ground.
+    const lying = this.s.lying?.find((x) => x.defId === def.id && x.at === this.spotKey());
+    if (lying) { lying.qty -= n; if (lying.qty <= 0) this.s.lying = this.s.lying!.filter((x) => x !== lying); }
     this.log('system', this.t`${c.name} receives ${`${n > 1 ? `${n}× ` : ''}${this.n(def.name)}`}.`, { event: { type: 'item', itemId: def.id } });
     this.spoils({ item: `${n > 1 ? `${n}× ` : ''}${this.n(def.name)} (${c.name})` });
     return { character: c.name, item: def.name, quantity: n };
@@ -590,7 +605,7 @@ export class DmToolsPart {
    * Take an item away because the story used it up, or the party sold, gave or lost it.
    * Quest items are only released when the DM says so explicitly.
    */
-  takeItem(this: Game, input: { characterId?: string; item: string; quantity?: number; allowQuest?: boolean }) {
+  takeItem(this: Game, input: { characterId?: string; item: string; quantity?: number; allowQuest?: boolean; left?: boolean }) {
     const def = this.findItemDef(input.item);
     if (!def) throw new GameError(this.t`Unknown item "${input.item}"`);
     const owners = input.characterId ? [this.char(input.characterId)] : this.party();
@@ -608,6 +623,13 @@ export class DmToolsPart {
     if (found.item.qty <= 0) this.setLoc(found.c, found.loc, null);
     found.c.ac = this.computeAc(found.c);
     this.log('system', this.t`${found.c.name} no longer has ${`${qty > 1 ? `${qty}× ` : ''}${this.n(def.name)}`}.`);
+    if (input.left) {
+      const lying = (this.s.lying ??= []);
+      const here = lying.find((x) => x.defId === def.id && x.at === this.spotKey());
+      if (here) here.qty += qty; else lying.push({ defId: def.id, qty, at: this.spotKey(), by: found.c.name, day: this.day() });
+      if (lying.length > 30) lying.shift();
+      return { character: found.c.name, item: def.name, removed: qty, left: Math.max(0, found.item.qty), note: `${def.name} now lies here. When a hero picks it up again, hand it back with give_item.` };
+    }
     return { character: found.c.name, item: def.name, removed: qty, left: Math.max(0, found.item.qty) };
   }
 

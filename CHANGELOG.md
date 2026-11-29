@@ -7,6 +7,12 @@
 - **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
 - Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
 
+### Fixes from the first live playtest
+- **Left items can be picked up again.** An item a hero puts down is remembered where the party stands ("Left lying here" in the Dungeon Master's view); picking it up hands it back to the pack.
+- **Weather follows the story.** If the narration says the storm breaks or the rain stops and the Dungeon Master forgot the weather tool, the reconcile pass sets it.
+- **Rest and recap know the hour.** After a long rest the Dungeon Master is told when the party lay down and woke, so camp talk no longer speaks of dusk at 19:00 after sleeping; the recap is told the current time and day.
+- **Playtest report is more honest.** It counts real sound orders instead of per-turn checks, uses the right sound tool names, fights four goblins (scaled to two for two heroes) and skips travel when the nearest place is beyond a story trip.
+
 ## 0.99.0 (29 November 2026): final playtest release
 
 The last build before 1.0. Nothing new is planned for the game itself: this release is for playing, finding what still breaks and fixing it. The play-test checklist (docs/PLAYTEST.md) lists what has not yet met the live Dungeon Master. This release also cleans up the repository and rewrites the README from scratch.

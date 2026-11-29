@@ -36,7 +36,7 @@ function rig(opts: { per?: Partial<UsageSample>; dm?: boolean; sounds?: number }
     dataDir: dir, version: '9.9.9', env: () => ({ ANTHROPIC_API_KEY: 'sk-ant-test' }), usage, logs: new Logs(),
     library: { find: () => [], get: () => null, size: () => sounds },
     models: () => MODELS,
-    makeDm: (on) => (opts.dm === false ? null : (new PricedDM((s) => { on.usage(s); on.tool(s.table, 'scene'); }, opts.per) as unknown as DungeonMaster)),
+    makeDm: (on) => (opts.dm === false ? null : (new PricedDM((s) => { on.usage(s); on.tool(s.table, 'scene', {}); }, opts.per) as unknown as DungeonMaster)),
     pace: FAST,
     onTable: (t) => { table = t; },
   });
@@ -140,7 +140,7 @@ describe('a run', () => {
     const hooks = (table!.room as unknown as { hooks: { sounds: { orderGate(r: unknown): string | null; order(): never }; pictures?: unknown } }).hooks;
     expect(hooks.pictures).toBeUndefined();
     expect(hooks.sounds.orderGate(table!.room)).toMatch(/never orders/);
-    expect(table!.refusedOrders).toBe(1);
+    expect(table!.gateChecks).toBe(1);
     expect(() => hooks.sounds.order()).toThrow();
   });
 

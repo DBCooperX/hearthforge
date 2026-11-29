@@ -10,6 +10,7 @@ import type { PlayerLine } from './types';
 import { logEvent, secret } from '../game/timeline';
 import { settleFact } from '../game/facts';
 import { currentZone } from '../game/zone';
+import { WEATHER_TEXT, isWeather } from '../../../shared/weather';
 
 /** What the DM did during one reply, so the check does not repeat it. */
 export interface TurnRecord {
@@ -38,6 +39,7 @@ interface Findings {
   events?: unknown;
   revealed?: unknown;
   told?: unknown;
+  weather?: unknown;
 }
 
 export const RECONCILE_SYSTEM = 'You keep the game state of a Dungeons & Dragons game in step with what the Dungeon Master narrated. You read carefully, you report only what the narration plainly says has happened, and you answer with exactly the JSON you are asked for.';
@@ -68,6 +70,9 @@ function stateFor(game: Game, turn: TurnRecord): string {
     lines.push(`- ${c.name} [${c.id}]${c.companion ? ' (companion)' : ''}. Wearing or wielding: ${worn.join(', ') || 'nothing'}. Backpack: ${bag.join(', ') || 'empty'}.`);
   }
   lines.push(`Party gold: ${s.gold}.`);
+  lines.push(`Weather in the game now: ${game.weather()} (${WEATHER_TEXT[game.weather()]}).`);
+  const lying = game.lyingHere();
+  if (lying.length) lines.push(`Lying here, which a hero may pick up: ${lying.map((x) => `${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''}`).join(', ')}.`);
   const stage = game.stage();
   lines.push(`Scene header now: ${stage.where}. With the heroes: ${stage.present.join(', ') || 'nobody'}.`);
   const zone = currentZone(game);
@@ -107,7 +112,7 @@ ${tools.length ? tools.map(callLine).join('\n') : '(nothing)'}
 Compare the reply with the game state. List only what the reply plainly says has already happened and the game does not show yet. Leave out anything the tools above already did, anything that is only planned, offered, suggested or thought about, and anything you are not sure of. Most replies need no change at all; then answer with {}.
 
 Answer with one JSON object and nothing else. Every field is optional:
-{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
+{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
 
 - place: only when the party went to one of the known places listed, and the game has it somewhere else. The server adds the travel time itself, so do not count the walk in minutes. A place that is not listed: leave place out and use where.
 - minutes: a long talk, a search, a meal, waiting, a rest. 0 or leave out for an ordinary exchange. At most ${MAX_MINUTES}.
@@ -119,6 +124,7 @@ Answer with one JSON object and nothing else. Every field is optional:
 - events: only a past event that someone in the reply tells of with a time ("in winter I sent two guards", "three days ago the barge sank") and that is not among the events already on the timeline. Turn a vague time into the closest number and unit ("in winter" in an autumn story: "8 months ago"). Not the scene's own action. At most 2.
 - revealed: a held-back secret that the reply plainly states or lets someone say. Not hints.
 - told: a named person answered a question about the story (who did something, where someone was, when or why it happened, who sent or paid whom), so that they or someone else could be asked the same again. Give the gist of their answer, true or not. Not greetings, prices, directions or small talk. At most 2.
+- weather: only when the reply says the weather IS different now (it rains, a storm breaks, fog has come down, it has cleared) and that differs from the weather in the game. Not a storm that is only gathering, feared or foretold. Leave out when it matches.
 - where and present: when the reply moved the scene to another room or spot, or people came or went. Name people as the reply does; use "none" when the heroes are alone. Leave both out when nothing changed.
 - spot: when the party walked to another spot of this place (a building, the jetty, the reeds). Use the name from the zone map when it is listed, otherwise one or two words from the reply.`;
 }
@@ -194,8 +200,11 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
     const item = text(l.item);
     if (!item || taken.some((x) => same(x, item)) || list(f.handed).some((h) => same(h.item, item))) continue;
     // Quest items stay: only the DM itself may part the party from one.
-    tryIt(`lost ${item}`, () => game.takeItem({ characterId: hero(l.hero), item, quantity: num(l.quantity) || 1, allowQuest: false }));
+    tryIt(`lost ${item}`, () => game.takeItem({ characterId: hero(l.hero), item, quantity: num(l.quantity) || 1, allowQuest: false, left: text(l.left).toLowerCase() === 'yes' }));
   }
+
+  const wanted = text(f.weather).toLowerCase();
+  if (wanted && isWeather(wanted) && wanted !== game.weather() && !used('weather')) tryIt(`weather ${wanted}`, () => game.setWeather(wanted));
 
   const handed = list(f.handed);
   for (const h of handed) {

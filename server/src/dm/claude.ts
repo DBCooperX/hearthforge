@@ -6,7 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { BIOMES } from '../../../shared/battlemap';
 import { LOOK_HELP, applyLookTokens } from '../../../shared/monsterLook';
 import { ITEM_ICON_IDS } from '../../../shared/items';
-import { COMPASS, type Compass } from '../../../shared/hex';
+import { COMPASS, formatTime, timeOfDay, type Compass } from '../../../shared/hex';
 import { ABILITY_KEYS } from '../../../shared/rules';
 import { DISPOSITIONS, ITEM_CATEGORIES, LOCATION_KINDS, MAX_COMPANIONS, MOODS, RARITIES, type AbilityKey, type Disposition, type LocationKind, type Mood, type QuestStatus } from '../../../shared/types';
 import { MONSTERS } from '../data/monsters';
@@ -175,6 +175,7 @@ const STORY_TOOLS: Tool[] = [
     item: str('Name or id of the item.'),
     quantity: int('How many to take. Usually 1.'),
     allow_quest_item: { type: 'boolean', description: 'Quest items are refused unless this is true. Set it only when the story truly consumes the item or the party knowingly hands it over.' },
+    left_here: str('"yes" when the hero only sets the item down or leaves it lying at this place: it stays here and can be picked up again. Empty for an item used up, sold, given away or lost.'),
   }),
   // Loose on purpose, like every tool added since the grammar limit: all plain strings, checked by the engine.
   looseTool('open_shop', "Show the players a merchant's wares: their trade window opens with the shop's stock and prices, and they buy, sell and haggle there themselves while the server moves the gold and the goods. Call it whenever the party wants to trade with someone, browse a shop or meets a peddler. It reuses a shop listed under \"Shops here\" and otherwise sets up a new one with stock that fits its kind. Returns what is for sale and at what price.", {
@@ -344,11 +345,11 @@ export class ClaudeDM implements DungeonMaster {
 
   private onUsage?: (sample: UsageSample) => void;
   /** Told the name of every tool the model calls, for the Innkeeper's playtest report. */
-  private onTool?: (table: string, name: string) => void;
+  private onTool?: (table: string, name: string, input: Record<string, unknown>) => void;
   /** How long the system prompt and tools stay cached. */
   private cacheTtl: '5m' | '1h';
 
-  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; onTool?: (table: string, name: string) => void; cacheTtl?: '5m' | '1h' }) {
+  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; onTool?: (table: string, name: string, input: Record<string, unknown>) => void; cacheTtl?: '5m' | '1h' }) {
     this.onUsage = opts.onUsage;
     this.onTool = opts.onTool;
     this.cacheTtl = opts.cacheTtl ?? '1h';
@@ -427,7 +428,7 @@ export class ClaudeDM implements DungeonMaster {
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       let scene: SceneInput | null = null;
       for (const call of calls) {
-        this.onTool?.(game.s.room, call.name);
+        this.onTool?.(game.s.room, call.name, (call.input && typeof call.input === 'object' ? call.input : {}) as Record<string, unknown>);
         if (call.name === 'scene') { scene = call.input as SceneInput; continue; }
         try {
           results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(await handle(call.name, call.input)) });
@@ -487,7 +488,7 @@ export class ClaudeDM implements DungeonMaster {
           case 'update_story_item':
             return game.updateStoryItem({ item: String(i.item ?? ''), name: String(i.name ?? ''), description: String(i.description ?? ''), note: String(i.note ?? ''), ...(i.quest_item === 'yes' || i.quest_item === 'no' ? { quest: i.quest_item === 'yes' } : {}) });
           case 'take_item':
-            return game.takeItem({ characterId: String(i.character_id ?? ''), item: String(i.item ?? ''), quantity: Number(i.quantity), allowQuest: truthy(i.allow_quest_item) });
+            return game.takeItem({ characterId: String(i.character_id ?? ''), item: String(i.item ?? ''), quantity: Number(i.quantity), allowQuest: truthy(i.allow_quest_item), left: i.left_here === 'yes' });
           case 'change_standing':
             return game.adjustStanding({ faction: String(i.faction ?? ''), change: Number(i.change), reason: String(i.reason ?? '') });
           case 'rumour':
@@ -724,11 +725,13 @@ export class ClaudeDM implements DungeonMaster {
     const prompt = `A player named ${forPlayer} sits down again at an ongoing Dungeons & Dragons table after hours away. Write the "Previously on…" recap that the narrator reads aloud to them, from these notes.
 
 Heroes: ${heroes || 'none yet'}.
+In the story it is now ${formatTime(game.world.minutes)} (${timeOfDay(game.world.minutes)}); the adventure began on day 1.
 ${recapDigest(game)}
 
 - Write in ${lang}, in a warm storyteller's voice, like the start of a television episode: "Previously…" is already the card's title, so begin straight with what happened.
 - Three to five sentences, one short paragraph, 90 words at most. The most important turns of the story first, then where the party stands and what is open now.
 - Only what the notes say. Invent nothing, name no secrets the notes do not show, say nothing about what happens next.
+- Say how long ago things happened only as the clock above allows: on day 1 it was this morning or earlier today, never "days ago". The hours the player was away are not story time.
 - Plain text. No markdown, no heading, no list, no emoji, no quotation marks around the whole thing.`;
     try {
       const call = this.converse(game, 'recap', 'background', prompt, [], async () => null, 'You are the narrator of a Dungeons & Dragons game. You answer with exactly the text you are asked for.');
@@ -747,7 +750,7 @@ ${recapDigest(game)}
     const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address a single person as "du")' : 'English';
     const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className}${c.hp * 2 < c.maxHp ? ', hurt' : ''})`).join(', ');
     const who = along.map((c) => `${c.name} (${c.companion?.role || c.companion?.kind || 'companion'})`).join(', ');
-    const prompt = `The party has made camp for the night and sits round the fire. Write the small talk at the fire, from these notes.
+    const prompt = `The party has made camp and sits round the fire before sleeping eight hours. They lay down at ${formatTime(game.world.minutes - 8 * 60)} (${timeOfDay(game.world.minutes - 8 * 60)}). Write the small talk at the fire, from these notes.
 
 Heroes: ${heroes}.
 Companions at the fire: ${who}.
@@ -756,7 +759,7 @@ ${recapDigest(game)}
 
 - Exactly ${plain.length} lines, each said by one of the companions above, in that person's own voice. One short sentence or two, 30 words at most each.
 - One line may be a question to one hero by name, the kind a player enjoys answering. The others are a remark about the night, the road, the day or a worry. Never answer for a hero and never say what a hero thinks, feels or does.
-- Only what the notes say. Invent no new people, places or secrets.
+- Only what the notes say. Invent no new people, places or secrets. Talk of night, dusk or morning only when it fits the hour above.
 - Write in ${lang}. No emoji, no stage directions, no quotation marks around the lines.
 - Answer with only a JSON array: [{"who":"<companion name>","to":"<hero name or empty>","text":"<the line>"}]`;
     try {
@@ -964,7 +967,7 @@ function playerHeroes(game: Game, playerName: string): string {
   return heroes.length === 1 ? ` (who plays ${heroes[0]})` : ` (who plays ${heroes.join(', ')}; unless they say which hero acts, treat it as the party acting)`;
 }
 
-export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void, extra: { onTool?: (table: string, name: string) => void; models?: (m: ModelConfig) => ModelConfig } = {}): ClaudeDM | null {
+export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void, extra: { onTool?: (table: string, name: string, input: Record<string, unknown>) => void; models?: (m: ModelConfig) => ModelConfig } = {}): ClaudeDM | null {
   if (!env.ANTHROPIC_API_KEY) return null;
   const effort = (['low', 'medium', 'high', 'xhigh', 'max'] as const).find((e) => e === env.HEARTHFORGE_DM_EFFORT) ?? 'low';
   const cacheTtl = env.HEARTHFORGE_DM_CACHE_TTL?.trim() === '5m' ? '5m' : '1h';
