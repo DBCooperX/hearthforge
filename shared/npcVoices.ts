@@ -102,11 +102,20 @@ function soundTags(text: string): string[] {
   return [...out];
 }
 
+const KIN = 'mother|father|brother|sister|son|daughter|wife|husband|mum|dad|grandmother|grandfather|mutter|vater|bruder|schwester|sohn|tochter|frau|ehemann|grossmutter|grossvater|oma|opa';
+/** "brother of the abbess", "Schwester des Abtes". */
+const RELATIVE_OF = new RegExp(`(?<![\\p{L}])(?:${KIN})\\s+(?:of|des|der|von|vom)\\s+(?:the\\s+|dem\\s+)?\\p{L}+`, 'giu');
+/** "his mother", "her brother", "seine Schwester". */
+const HIS_RELATIVE = new RegExp(`(?<![\\p{L}])(?:his|her|their|sein|seine|seinen|seinem|seiner|ihr|ihre|ihren|ihrem|ihrer)\\s+(?:${KIN})(?![\\p{L}])`, 'giu');
+/** An old building or tree is not an old person. */
+const OLD_THING = /(?<![\p{L}])(?:old|alt|alte|alten|altes)\s+(?:mill|inn|house|tower|bridge|road|tavern|oak|well|church|chapel|keep|gate|wall|map|book|mühle|haus|turm|brücke|strasse|gasthaus|wirtshaus|eiche|brunnen|kirche|kapelle|tor|mauer|karte|buch)(?![\p{L}])/giu;
 const count = (text: string, re: RegExp) => text.match(re)?.length ?? 0;
 
 /** What the description of a person says about their gender, age and how they sound. */
 export function npcTraits(npc: { name?: string; role?: string; description?: string }): { gender?: Gender; age?: Age; tags: string[] } {
-  const text = `${npc.role ?? ''}. ${npc.description ?? ''}`;
+  // Relatives and places are mentioned, not described: "his mother", "brother of the abbess", "the old mill inn".
+  const text = `${npc.role ?? ''}. ${npc.description ?? ''}`
+    .replace(RELATIVE_OF, ' ').replace(HIS_RELATIVE, ' ').replace(OLD_THING, ' ');
   const f = count(text, FEMALE), m = count(text, MALE);
   const gender = f > m ? 'f' : m > f ? 'm' : undefined;
   const age = count(text, OLD) > 0 ? 'old' : count(text, YOUNG) > 0 ? 'young' : undefined;
@@ -174,6 +183,12 @@ export function castNames(people: { id: string; name: string }[]): Map<string, s
   return out;
 }
 
+/** A preposition right before a name: the name is somebody addressed or talked about. */
+const ADDRESSEE = /(?<![\p{L}])(?:zu|zum|zur|an|auf|gegen|mit|ohne|für|nach|von|vom|über|bei|vor|to|at|towards|toward|with|for|about|of|from|beside|behind|by|against)\s+(?:(?:dem|den|der|die|das|einem|einer|seinem|seiner|ihrem|ihrer|his|her|the|old|alten?)\s+)?$/iu;
+/** Words that put a name in quotation marks: "call a", "genannt", "so-called". */
+const SCARE = /(?<![\p{L}])(?:call|calls|called|known as|dubbed|so-called|nennen|nennt|genannt|sogenannte[rn]?|namens|word|term|wort|begriff)\s+(?:(?:a|an|the|ein|eine|einen|den|die|das)\s+)?$/iu;
+/** "'s" or "’s" right after a name: somebody of theirs, not them. */
+const POSSESSIVE = /^['’]s(?![\p{L}])/u;
 const CLOSE_QUOTE = /["“”«»›]/u;
 const PRONOUN = /^[^\p{L}]*(?:\p{L}+\s+(?:er|sie|he|she)|(?:er|sie|he|she))(?![\p{L}])/iu;
 
@@ -182,12 +197,19 @@ const PRONOUN = /^[^\p{L}]*(?:\p{L}+\s+(?:er|sie|he|she)|(?:er|sie|he|she))(?![\
  * the one named after its closing mark, or, with only a pronoun there ("…", sagt er), the one person of the scene.
  * A name inside the words never counts: it is somebody they talk about.
  */
-function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast), presentIds: string[] = []): CastMember | null {
+export function paragraphSpeaker(text: string, cast: CastMember[], pattern = namePattern(cast), presentIds: string[] = []): CastMember | null {
   if (!pattern) return null;
   const q = text.search(OPEN_QUOTE);
   if (q < 0) return null;
+  // A quoted word that only names a thing ("what the locals call a "fixer"") is not speech.
+  if (SCARE.test(text.slice(Math.max(0, q - 30), q))) return null;
+  // Something has to be said: empty quote marks are no speech.
+  if (!quoteRuns(text).some((r) => r.quoted && hasWords(r.text))) return null;
   const find = (from: number, to: number) => {
     for (const m of text.slice(from, to).matchAll(pattern)) {
+      const at = from + m.index!;
+      // Somebody spoken to or about ("zu Hartwin gewandt", "turning to Hartwin"), or whose relative is meant ("Griet's brother"), is not the speaker.
+      if (ADDRESSEE.test(text.slice(Math.max(0, at - 24), at)) || POSSESSIVE.test(text.slice(at + m[0].length, at + m[0].length + 3))) continue;
       const c = cast.find((x) => x.names.includes(m[0]));
       if (c) return c;
     }

@@ -17,6 +17,7 @@ import { DM_PICTURE_MOMENTS } from '../../../../shared/illustrations';
 import { enterSpot, followHeader, zoneRoot } from '../zone';
 import { addRumour, changeStanding, checkTrophies, hearRumour, shiftStanding } from '../reputation';
 
+import { looksNameless } from '../prose';
 import { GameError, cleanSkill, skillAbility, Beat, slug, type Game } from '../engine';
 
 export class DmToolsPart {
@@ -324,7 +325,7 @@ export class DmToolsPart {
     }
     // The Dungeon Master may have forgotten `formerly`: say so, but do not guess.
     const unnamed = created && !input.formerly?.trim()
-      ? this.presentNpcs().filter((n) => /^\p{Ll}/u.test(n.name) || /^(the|a|an|der|die|das|ein|eine)\s/i.test(n.name))
+      ? this.presentNpcs().filter((n) => looksNameless(n.name))
       : [];
     const wanted = (input.status ?? '').trim().toLowerCase();
     let statusNote: string | undefined;

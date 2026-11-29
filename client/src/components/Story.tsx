@@ -1,3 +1,4 @@
+import { castNames, paragraphSpeaker, type CastMember } from '../../../shared/npcVoices';
 import { EventCard } from './EventCard';
 import { CampfireScreen } from './Campfire';
 import { itemArtUrl } from '../game/itemArt';
@@ -308,41 +309,28 @@ function Face({ name, image, portraitId, kind, role, about }: { name: string; im
   );
 }
 
-const OPEN_QUOTE = /["„“”«»‹›]/u;
 
-const CLOSE_QUOTE = /["“”«»‹›]/u;
-/** "…", sagt er trocken / "…", he says: a pronoun in place of the name. */
-const PRONOUN = /^[^\p{L}]*(?:\p{L}+\s+(?:er|sie|he|she)|(?:er|sie|he|she))(?![\p{L}])/iu;
+const castOf = new WeakMap<Entity[], CastMember[]>();
+/** The people of the story among the entities, with the names they are known by (the whole name, and the first name when it is theirs alone). */
+function castFrom(entities: Entity[]): CastMember[] {
+  let cast = castOf.get(entities);
+  if (!cast) {
+    const people = entities.filter((e) => e.kind === 'npc' || e.kind === 'hero');
+    const names = castNames(people.map((e) => ({ id: e.name, name: e.name })));
+    cast = people.map((e) => ({ id: e.name, names: names.get(e.name) ?? [e.name], voiced: e.kind === 'npc' }));
+    castOf.set(entities, cast);
+  }
+  return cast;
+}
 
 /**
- * Who speaks in a paragraph of narration: the first named person before the first quotation mark. When the quote
- * opens the paragraph, the speaker is named after it ("…", sagt Hendrick), or is the one person of the scene when only
- * a pronoun follows ("…", sagt er). A name inside the words never counts: it is somebody they talk about.
+ * Who speaks in a paragraph of narration, the same way the narrator decides it (shared/npcVoices.ts): the first person named
+ * before the quotation who is not only spoken to or about, after it when the quote opens the paragraph, or the one person of
+ * the scene when only "er" or "she" follows. A name inside the words never counts.
  */
-export function speakerOf(text: string, entities: Entity[], pattern: RegExp | null, present: string[] = []): Entity | null {
-  if (!pattern) return null;
-  const q = text.search(OPEN_QUOTE);
-  if (q < 0) return null;
-  const people = (from: number, to: number) => {
-    for (const m of text.slice(from, to).matchAll(pattern)) {
-      const e = entities.find((x) => x.name === m[0] && (x.kind === 'npc' || x.kind === 'hero'));
-      if (e) return e;
-    }
-    return null;
-  };
-  const before = people(0, q);
-  if (before || q > 2) return before;
-  // The quote opens the paragraph: look only after its closing mark, and no further than the next quotation.
-  const close = text.slice(q + 1).search(CLOSE_QUOTE);
-  if (close < 0) return null;
-  const from = q + 1 + close + 1;
-  const next = text.slice(from).search(OPEN_QUOTE);
-  const to = next < 0 ? text.length : from + next;
-  const named = people(from, to);
-  if (named) return named;
-  if (!PRONOUN.test(text.slice(from, to))) return null;
-  const here = [...new Set(present)].map((n) => entities.find((x) => x.name === n && x.kind === 'npc')).filter((x): x is Entity => !!x);
-  return here.length === 1 ? here[0] : null;
+export function speakerOf(text: string, entities: Entity[], _pattern: RegExp | null, present: string[] = []): Entity | null {
+  const who = paragraphSpeaker(text, castFrom(entities), undefined, present);
+  return who ? entities.find((e) => e.name === who.id && (e.kind === 'npc' || e.kind === 'hero')) ?? null : null;
 }
 
 /** One paragraph of narration; when a named person speaks in it and portraits are on, the person's face sits beside it. */
