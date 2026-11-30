@@ -541,7 +541,7 @@ export class ClaudeDM implements DungeonMaster {
           case 'rest': {
             const kind = String(i.kind ?? '').toLowerCase();
             if (kind !== 'short' && kind !== 'long') throw new Error('kind must be "short" or "long"');
-            return game.storyRest(kind, record ? game.world.minutes - record.startMinutes : 0);
+            return game.storyRest(kind, record ? game.world.minutes - record.startMinutes : 0, true);
           }
           case 'weather':
             return game.setWeather(String(i.kind ?? ''), Number(i.hours ?? 0));

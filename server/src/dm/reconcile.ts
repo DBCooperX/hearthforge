@@ -3,9 +3,10 @@
 // game does not know yet: the party walked somewhere, time passed, a hero pocketed, handed over
 // or drew something, the party rested, people left. The server applies each change through the
 // same checks as the DM's own tools, and anything it cannot place is skipped, not guessed.
-import { DAY_BANDS, HEX_MILES, dayCues, direction, formatTime, hexDistance, inBand } from '../../../shared/hex';
-import { SLOT_IDS } from '../../../shared/types';
+import { COMPASS, DAY_BANDS, HEX_MILES, dayCues, direction, formatTime, hexDistance, inBand } from '../../../shared/hex';
+import { LOCATION_KINDS, SLOT_IDS, type LocationKind } from '../../../shared/types';
 import type { Game } from '../game/engine';
+import type { Compass } from '../../../shared/hex';
 import type { PlayerLine } from './types';
 import { logEvent, secret } from '../game/timeline';
 import { departureStatus } from '../game/prose';
@@ -26,6 +27,7 @@ export interface TurnRecord {
 /** The model's findings, before the server checks them. Every field may be missing. */
 interface Findings {
   place?: unknown;
+  new_place?: unknown;
   minutes?: unknown;
   rest?: unknown;
   gold?: unknown;
@@ -125,9 +127,10 @@ ${tools.length ? tools.map(callLine).join('\n') : '(nothing)'}
 Compare the reply with the game state. List only what the reply plainly says has already happened and the game does not show yet. Leave out anything the tools above already did, anything that is only planned, offered, suggested or thought about, and anything you are not sure of. Most replies need no change at all; then answer with {}.
 
 Answer with one JSON object and nothing else. Every field is optional:
-{"place": "<id of the known place the party is at by the end of the reply>", "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "hero_acts": [{"hero": "<hero id>", "what": "<what the reply makes them say, think, feel or do, a few words>"}], "unrolled": [{"hero": "<hero id>", "what": "<the risky action, a few words>"}], "unmentioned": ["<an item or coin the tools above gave or took that the reply never mentions>"], "promised": [{"who": "<named person>", "what": "<the promise, debt, threat or deadline, one sentence in the language of the reply>"}], "kept": ["<id of an open promise the reply shows kept, paid or broken>"], "daypart": "dawn" | "morning" | "midday" | "afternoon" | "dusk" | "evening" | "night" (the part of the day the reply's light, crowds, shops or sky show, or leave out), "clock": "<the clock time the reply says it is now, as HH:MM in 24 hours, or leave out>", "wait": <minutes the reply says are left until a named event, or leave out>, "stated": [{"hero": "<hero id>", "hp": <hit points the reply says they have now, or null>, "mana": <spell points they have now, or null>, "conditions": ["<condition the reply says they have>"]}], "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
+{"place": "<id of the known place the party is at by the end of the reply>", "new_place": {"name": "<a place the reply has the party reach that is not in the known list>", "kind": "landmark" | "camp" | "ruin" | "cave" | "shrine" | "village", "direction": "north" | "north-east" | "east" | "south-east" | "south" | "south-west" | "west" | "north-west", "hours": <hours of walking from where they were>, "what": "<a few words about it>"}, "minutes": <minutes of time the reply lets pass that the clock does not show yet>, "rest": "short" | "long", "gold": <gold the party received, negative when it paid>, "gold_for": "<what for, a few words in the language of the reply>", "gained": [{"hero": "<hero id>", "item": "<name>", "description": "<one sentence, only for something new>", "quantity": 1}], "lost": [{"hero": "<hero id>", "item": "<name exactly as carried>", "quantity": 1, "left": "yes" when the hero only set it down or left it lying here}], "equipped": [{"hero": "<hero id>", "item": "<name exactly as carried>"}], "handed": [{"from": "<hero or companion id>", "to": "<hero or companion id>", "item": "<name exactly as carried>", "quantity": 1}], "where": "<where the scene now plays, a few words>", "spot": "<the spot of the place the party is at now, one or two words>", "present": "<everyone in the scene besides the heroes, comma separated, or none>", "events": [{"what": "<one sentence in the language of the reply>", "when": "<a number and a unit, such as 3 days ago, 2 weeks ago, 4 months ago>", "where": "<a few words>", "known_by": "<who told it or saw it>"}], "revealed": ["<id of a held-back secret>"], "weather": "clear" | "clouds" | "rain" | "storm" | "fog" | "snow" | "wind", "hero_acts": [{"hero": "<hero id>", "what": "<what the reply makes them say, think, feel or do, a few words>"}], "unrolled": [{"hero": "<hero id>", "what": "<the risky action, a few words>"}], "unmentioned": ["<an item or coin the tools above gave or took that the reply never mentions>"], "promised": [{"who": "<named person>", "what": "<the promise, debt, threat or deadline, one sentence in the language of the reply>"}], "kept": ["<id of an open promise the reply shows kept, paid or broken>"], "daypart": "dawn" | "morning" | "midday" | "afternoon" | "dusk" | "evening" | "night" (the part of the day the reply's light, crowds, shops or sky show, or leave out), "clock": "<the clock time the reply says it is now, as HH:MM in 24 hours, or leave out>", "wait": <minutes the reply says are left until a named event, or leave out>, "stated": [{"hero": "<hero id>", "hp": <hit points the reply says they have now, or null>, "mana": <spell points they have now, or null>, "conditions": ["<condition the reply says they have>"]}], "departed": [{"who": "<the person's name>", "how": "died" | "left"}], "told": [{"who": "<the person's name>", "about": "<the question it answers, a few words>", "said": "<what they said, one sentence in the language of the reply>"}]}
 
 - place: only when the party went to one of the known places listed, and the game has it somewhere else. The server adds the travel time itself, so do not count the walk in minutes. A place that is not listed: leave place out and use where.
+- new_place: only when the reply has the party travel out of where they were (a march along the road, a ride) and arrive at a named place the known list lacks ("the first waystone", "the old mill"). Not a room or a corner of the place they are in. Leave out when they stay put or the place is already listed.
 - minutes: a long talk, a search, a meal, waiting, a rest. 0 or leave out for an ordinary exchange. At most ${MAX_MINUTES}.
 - rest: "short" when the party rested for an hour or more, "long" for a night's sleep of about eight hours. Leave out when it only talked about resting.
 - gold: coin that actually changed hands in the reply, not trade in a shop window.
@@ -207,13 +210,27 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
 
   const place = text(f.place);
   if (place && !used('move_to_place', 'travel_to') && place !== game.world.placeId) tryIt(`place ${place}`, () => game.proposeJourney(place));
+  // A place the story made up on the way ("the first waystone, two hours south") is put on the map and walked to.
+  const made = f.new_place && typeof f.new_place === 'object' ? (f.new_place as Record<string, unknown>) : null;
+  const madeName = made ? text(made.name).slice(0, 60) : '';
+  if (made && madeName && !used('move_to_place', 'travel_to', 'create_location') && !game.world.locations.some((l) => l.name.toLowerCase() === madeName.toLowerCase())) {
+    const dir = text(made.direction).toLowerCase();
+    const hours = Math.max(0.5, Math.min(24, num(made.hours) || 1));
+    const kind = (LOCATION_KINDS as readonly string[]).includes(text(made.kind)) ? (text(made.kind) as LocationKind) : 'landmark';
+    if ((COMPASS as readonly string[]).includes(dir)) {
+      tryIt(`new place ${madeName}`, () => {
+        game.createLocation({ name: madeName, kind, description: text(made.what).slice(0, 200), direction: dir as Compass, distance: Math.max(1, Math.min(4, Math.round((hours * 3) / HEX_MILES))) });
+        return game.arriveByStory(madeName);
+      });
+    }
+  }
 
   // Time that already passed during this reply (a walk across town, a journey) is not counted twice.
   const minutes = Math.max(0, Math.min(MAX_MINUTES, num(f.minutes)) - Math.max(0, game.world.minutes - turn.startMinutes));
   if (minutes && !used('advance_time', 'rest')) tryIt(`${minutes} minutes`, () => game.advanceTime(minutes));
 
   const rest = text(f.rest);
-  if ((rest === 'short' || rest === 'long') && !used('rest')) tryIt(`${rest} rest`, () => game.storyRest(rest, game.world.minutes - turn.startMinutes));
+  if ((rest === 'short' || rest === 'long') && !used('rest')) tryIt(`${rest} rest`, () => game.storyRest(rest, game.world.minutes - turn.startMinutes, true));
 
   const gold = Math.max(-MAX_GOLD, Math.min(MAX_GOLD, num(f.gold)));
   if (gold && !used('change_gold', 'open_shop')) tryIt(`gold ${gold}`, () => game.changeGold(gold, text(f.gold_for).slice(0, 60)));

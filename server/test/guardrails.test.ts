@@ -139,3 +139,45 @@ describe('the light of the hour', () => {
     expect(g.nudges).toEqual([]);
   });
 });
+
+describe('a march the story tells', () => {
+  const here = (g: Game) => ({ ...g.world.party });
+  it('puts a place made up on the way on the map and moves the party there, with the time it takes', () => {
+    const g = newGame();
+    const from = here(g), clock = g.world.minutes;
+    const out = applyFindings(g, { new_place: { name: 'Der erste Waystone', kind: 'landmark', direction: 'south', hours: 2, what: 'grauer Stein' } }, turn(g));
+    const stone = g.world.locations.find((l) => l.name === 'Der erste Waystone');
+    expect(out.skipped).toEqual([]);
+    expect(stone).toBeTruthy();
+    expect(g.world.placeId).toBe(stone!.id);
+    expect(g.world.party).not.toEqual(from);
+    expect(g.world.minutes).toBeGreaterThan(clock);
+  });
+
+  it('does not invent a place for a name that is already on the map or a bad direction', () => {
+    const g = newGame();
+    const before = g.world.locations.length;
+    applyFindings(g, { new_place: { name: 'Nirgendwo', kind: 'landmark', direction: 'sideways', hours: 2 } }, turn(g));
+    expect(g.world.locations).toHaveLength(before);
+  });
+});
+
+describe('a long rest called after the night was told', () => {
+  it('adds no hours when it is already morning, and the full night when called in the evening', () => {
+    const g = newGame();
+    g.s.lastLongRest = -2000;
+    g.world.minutes = 21 * 60;
+    expect(g.storyRest('long', 0, true)).toMatchObject({ rested: true, kind: 'long' });
+    expect(g.world.minutes).toBe(21 * 60 + 8 * 60);
+    // Morning, 05:12: the night is over already; the rest restores but the clock stays.
+    g.s.lastLongRest = -2000;
+    g.world.minutes = 3 * 1440 + 5 * 60 + 12;
+    const at = g.world.minutes;
+    expect(g.storyRest('long', 0, true)).toMatchObject({ rested: true, kind: 'long' });
+    expect(g.world.minutes).toBe(at);
+    // A player's own rest from the toolbox still sleeps the whole night.
+    g.s.lastLongRest = -2000;
+    g.storyRest('long');
+    expect(g.world.minutes).toBe(at + 8 * 60);
+  });
+});

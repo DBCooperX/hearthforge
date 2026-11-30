@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Marches, camp scenes and rests that match the story
+- A march to a place the story invents (a waystone outside the city) now creates that place on the map and moves the party there, within four hexes. Before, the reply said "you march" and the party stayed in the city because the place did not exist.
+- A long rest the Dungeon Master calls after the night was already told (04:00 to 10:00) no longer adds a fresh 8 hours; it only refreshes the party. Rests from the toolbox still sleep the whole night.
+
 ### The light of the hour
 - The Dungeon Master is now told what the hour looks like ("afternoon: bright warm light, markets and shops still busy, dusk about 4 hours away; no evening, closing-time or sunset cues yet"), and the prompt says to paint exactly that. Before it had only the clock and a one-word part of the day, so a 15:05 scene could end with traders covering their stalls and a yellowing sky.
 - The after-reply check also reads what the scene shows (light, crowds, shops, sky) and compares it with the clock; a mismatch comes back as a correction next turn. The playtest's clock step now also looks for evening cues at 10:20.

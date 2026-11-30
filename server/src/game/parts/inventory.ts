@@ -311,10 +311,13 @@ export class InventoryPart {
    * much of the rest is already on the clock; only the remainder is added. A long rest too soon
    * after the last one counts as a short rest, and with no short rest left nothing is restored.
    */
-  storyRest(this: Game, kind: 'short' | 'long', passed = 0) {
+  storyRest(this: Game, kind: 'short' | 'long', passed = 0, told = false) {
     this.needExplore();
     const w = this.world;
     let long = kind === 'long';
+    // The story calls it in the morning, after the night was already told: the sleep is over, so nothing is added to the clock.
+    const hour = Math.floor(w.minutes / 60) % 24;
+    if (long && told && hour >= 4 && hour < 10) passed = Math.max(passed, 8 * 60);
     if (long && w.minutes + Math.max(0, 8 * 60 - passed) - this.s.lastLongRest < 16 * 60) long = false;
     if (!long && this.s.shortRestsLeft <= 0) {
       return { rested: false, note: 'The party has had both its short rests since the last long rest; nothing is restored until it sleeps.' };
