@@ -37,6 +37,8 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
   const t = useT();
   const { lang } = useLang();
   const [hover, setHover] = useState<Shown | null>(null);
+  // On a phone the shop and the backpack are two pages with a switch, not one long list.
+  const [side, setSide] = useState<'shop' | 'bag'>('shop');
   useEffect(() => setHover(null), [c.id, shop.id]);
 
   const shelf = useMemo(() => shop.stock
@@ -71,9 +73,13 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
       )}
     >
       {state.shops.length > 1 && (
-        <TabBar tabs={state.shops.map((s) => ({ id: s.id, label: s.name }))} value={shop.id} onChange={onShop} />
+        <TabBar tabs={state.shops.map((s) => ({ id: s.id, label: t(s.name) }))} value={shop.id} onChange={onShop} />
       )}
-      <div className="trade-body">
+      <div className="trade-switch" role="tablist">
+        <button type="button" role="tab" aria-selected={side === 'shop'} className={side === 'shop' ? 'on' : ''} onClick={() => setSide('shop')}>{t('Buy')}</button>
+        <button type="button" role="tab" aria-selected={side === 'bag'} className={side === 'bag' ? 'on' : ''} onClick={() => setSide('bag')}>{t('Sell')}</button>
+      </div>
+      <div className={`trade-body show-${side}`}>
         <section className="trade-side">
           <header className="trade-head">
             <span className="trade-sign"><ShopGlyph kind={shop.kind} /></span>

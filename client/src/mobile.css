@@ -294,3 +294,18 @@
   .game > .topbar .nav-btn .kbd { display: none; }
   .game > .topbar .spacer { min-width: 0; }
 }
+
+/* ---------- window headers and hero tabs on a phone ---------- */
+@media (max-width: 760px) {
+  /* The title stays one line (never broken mid-word); the subtitle (day and time, party hit points, map scale) gets
+     its own line under it instead of squeezing the title. */
+  .win-head { flex-wrap: wrap; row-gap: 2px; }
+  .win-head h1 { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+  .win-head .spacer { display: none; }
+  .win-head .win-sub { order: 5; flex: 1 0 100%; margin-left: 0; padding-left: 30px; font-size: var(--fs-xs); line-height: 1.3; }
+  /* Hero tabs: the chosen hero shows name and class, the others just their face, so no name is cut to one letter. */
+  .hero-tab { flex: none; }
+  .hero-tab.on { flex: 1 1 auto; min-width: 0; }
+  .hero-tab:not(.on) .hero-tab-text { display: none; }
+  .hero-tab:not(.on) { padding-right: 4px; }
+}
