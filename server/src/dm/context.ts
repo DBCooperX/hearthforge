@@ -60,7 +60,7 @@ Keeping the game in step with the story
 The players see the game next to your story: the map, the music of the place, the clock, their hit points, their backpacks and who is in the scene. Whenever your narration changes one of these, make the matching tool call in the same response, before scene:
 - The party goes to another known place: travel_to (or move_to_place in the same hex); for another hex the players must confirm first. Never narrate an arrival somewhere the state does not have them.
 - Time passes in a way that matters (a long talk, a search, waiting for nightfall): advance_time.
-- The party rests: rest, with "short" for an hour or more and "long" for a night's sleep. The server restores hit points, mana and features by the rules and tells the players what came back, so do not narrate numbers.
+- The party rests: rest (when they lie down, before the night is told), with "short" for an hour or more and "long" for a night's sleep. The server restores hit points, mana and features by the rules and tells the players what came back, so do not narrate numbers.
 - A hero picks up, is handed, gives away, leaves behind or uses up something: give_item or give_story_item, or take_item. Coin that changes hands: change_gold.
 - Someone of the story agrees to travel with the party (a guide, a freed prisoner, a hired sword): companion with action "join", and "leave" when they part ways. They then show in the party panel and fight on the party's side.
 - A hero draws, wields, puts on or switches to something they carry: equip_item.

@@ -311,10 +311,13 @@ export class InventoryPart {
    * much of the rest is already on the clock; only the remainder is added. A long rest too soon
    * after the last one counts as a short rest, and with no short rest left nothing is restored.
    */
-  storyRest(this: Game, kind: 'short' | 'long', passed = 0) {
+  storyRest(this: Game, kind: 'short' | 'long', passed = 0, told = false) {
     this.needExplore();
     const w = this.world;
     let long = kind === 'long';
+    // The story calls it in the morning, after the night was already told: the sleep is over, so nothing is added to the clock.
+    const hour = Math.floor(w.minutes / 60) % 24;
+    if (long && told && hour >= 4 && hour < 10) passed = Math.max(passed, 8 * 60);
     if (long && w.minutes + Math.max(0, 8 * 60 - passed) - this.s.lastLongRest < 16 * 60) long = false;
     if (!long && this.s.shortRestsLeft <= 0) {
       return { rested: false, note: 'The party has had both its short rests since the last long rest; nothing is restored until it sleeps.' };
@@ -326,6 +329,19 @@ export class InventoryPart {
     if (camp?.talks.length) this.campAsk = this.s.logSeq;
     if (long) campMood(this);
     return { rested: true, kind: long ? 'long' : 'short', restored, ...(kind === 'long' && !long ? { note: 'Too soon after the last long rest, so it counts as a short rest.' } : {}) };
+  }
+
+  /**
+   * The Dungeon Master rested the party and only afterwards did the story's march put it somewhere unsafe: the rest was
+   * logged as if in town. Give that rest its camp scene now that the party stands where it really slept.
+   */
+  campAfterMove(this: Game, sinceSeq: number) {
+    if (this.isSafe()) return;
+    const rest = [...this.s.log].reverse().find((e) => e.id > sinceSeq && e.event?.type === 'rest');
+    if (!rest || !rest.event || (rest.event as { camp?: unknown }).camp || !/^Long rest/.test(rest.text)) return;
+    const camp = buildCamp(this, watchPlan(this));
+    rest.event = { type: 'rest', camp } as typeof rest.event;
+    if (camp.talks.length) this.campAsk = rest.id;
   }
 
   /** What a short rest brings back, as one line for the log: "Maeve: +9 HP, +2 mana; Brann: Second Wind". */

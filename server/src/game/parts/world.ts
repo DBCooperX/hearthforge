@@ -117,6 +117,23 @@ export class WorldPart {
     };
   }
 
+  /**
+   * The reply already told that the party got somewhere: put them there, along the true way and with the time it takes,
+   * even over ground the party has not charted yet. At most a story trip long; no confirm card, no ambush roll.
+   */
+  arriveByStory(this: Game, ref: string) {
+    this.needExplore();
+    const w = this.world;
+    const key = ref.trim().toLowerCase();
+    const loc = w.locations.find((l) => l.discovered && (l.id.toLowerCase() === key || l.name.toLowerCase() === key));
+    if (!loc) throw new GameError(`No known place "${ref}".`);
+    if (w.placeId === loc.id || sameHex(loc, w.party)) { this.goTo(loc.id); return { now_at: loc.name, moved: true, minutes: 0 }; }
+    const route = findRoute(w.width, w.height, (h) => trueTerrain(w, h), w.party, loc);
+    if (!route) throw new GameError(`There is no way on foot to ${loc.name}.`);
+    if (route.length > STORY_TRAVEL_HEXES) throw new GameError(`${loc.name} is ${route.length * HEX_MILES} miles away: more than a story trip.`);
+    return this.makeJourney(loc, route);
+  }
+
   /** Read the place and the way there. A place in this hex has no route. */
   planJourney(this: Game, ref: string): { loc: LocationState; route: Hex[] | null } {
     this.needExplore();
