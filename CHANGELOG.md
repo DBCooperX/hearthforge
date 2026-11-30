@@ -7,6 +7,198 @@
 - **German tables.** The lists of German creature and item names moved behind the cached part, so new loot or a new monster no longer rewrites the transcript in the cache. The models, prompts and story text stay the same.
 - **Innkeeper → AI costs → By task** shows what the Dungeon Master's tokens went to (story, replies, monster turns, after-reply check, recaps, world, journal). It starts counting with this version.
 
+### Marches, camp scenes and rests that match the story
+- A march to a place the story invents (a waystone outside the city) now creates that place on the map and moves the party there, within four hexes. Before, the reply said "you march" and the party stayed in the city because the place did not exist.
+- A long rest the Dungeon Master calls after the night was already told (04:00 to 10:00) no longer adds a fresh 8 hours; it only refreshes the party. Rests from the toolbox still sleep the whole night.
+- A rest the Dungeon Master called in town, before the story's march put the party in the wild, now gets its camp scene (watches, talks) once the party stands there. Before, the check used the old, safe place.
+
+### The light of the hour
+- The Dungeon Master is now told what the hour looks like ("afternoon: bright warm light, markets and shops still busy, dusk about 4 hours away; no evening, closing-time or sunset cues yet"), and the prompt says to paint exactly that. Before it had only the clock and a one-word part of the day, so a 15:05 scene could end with traders covering their stalls and a yellowing sky.
+- The after-reply check also reads what the scene shows (light, crowds, shops, sky) and compares it with the clock; a mismatch comes back as a correction next turn. The playtest's clock step now also looks for evening cues at 10:20.
+
+### Quests with a catch
+- **Opening quests are no longer plain jobs.** Each rolled quest now also draws a catch (one of 20: the asker hides something, the other side has a point, the easy way hurts someone, a better offer, a wrong first lead...) and a stake for whoever asks (one of 10: family, guilt, a debt, an old vow...). Six new side quests with new shapes: an escort that turns, a parley over a spring, stealing back a sold relic, a rigged contest, debt collectors at the inn, and a creature in the millpond that is not evil.
+- **Written for the region.** Before the first scene one call on the standard model (about 2 cents) writes both quests anew from these pieces: a title of their own, a summary that shows who cares and lets the players sense the catch, a first lead that names someone or somewhere of the region, and a hidden truth for the Dungeon Master. The cheap rewording no longer touches the quests. Swiss "ss" is enforced in German.
+- **A first lead instead of "No leads yet".** Every opening quest starts with one in the journal, even without the AI ("Erste Spur: Fragt Hauptmann Lutz Tolland in Kalbach.").
+- **Quests the Dungeon Master invents** must grow from a person, companion, place, settled fact or hero thread the party knows, with a stake, a catch and a first lead; creating one without a lead gets a reminder.
+- **Fewer repeats across tables.** The story ledger remembers which hook, side quest, twist, catches and stakes each table drew, and a new table draws the least used ones. With nothing remembered, a seed draws the same hook, side quest and twist as before; a shared seed may draw other quest pieces on a server that remembers other tables.
+- New playtest step "Quests with a catch" (Story and game state).
+
+### Who speaks: never a name inside the words
+- When a quotation opened a paragraph, the portrait and name beside it (and the narrator's voice) went to the first person named anywhere after it, which could be a name inside the quote ("…den Hartwin heute früh ins Buch gezählt hat", sagt er). Now only a name after the closing quotation mark counts, and with only "sagt er" or "she says" the speaker is the one person of the scene; with two people nobody is guessed.
+
+### A bank of tricky texts
+- New regression bank for code that reads the Dungeon Master's prose: about 130 German and English passages with the nasty cases (names inside quotes, a third person, possessives, nameless people, times like "vor ein paar Tagen", deaths and departures, voices from descriptions, language of a reply). It runs with the normal tests and never calls an AI. Rule in `docs/DEVELOPMENT.md` and `CLAUDE.md`: list at least 10 variations and add them to the bank before changing such code.
+- Found and fixed by it: a person who "left in total silence" or "ging diese Nacht fort" was marked dead ("tot", "die" matched inside other words), "killed", "getötet" and "gestorben" were not read as dead; "eleven", "elf", "fifteen", "half an hour ago" were not understood as times; a noble name such as "von Hagen" or "van der Berg" was taken for a nameless description, and so was not "den Fremden" in the accusative.
+- Also fixed with it: a name followed by 's ("Griet's brother") or after "zu", "an", "turning to" is no longer taken for the speaker, empty quote marks and a quoted word like "what they call a 'fixer'" are not speech, story portraits now use the same speaker rule and first names as the narrator, voices ignore relatives ("his mother", "brother of the abbess") and old places ("the old mill inn"), and only dark or secret rituals count as a cult (a harvest ritual or a town's Wappen no longer do).
+
+### Fewer mysterious symbols
+- Inspecting an object no longer ends in a carved symbol that leads to a secret society at every table. The prompt asks for mostly mundane, useful details, with a symbol or a secret group as the rare exception.
+- The memory of earlier stories (Innkeeper → Tables → Fresh stories) now also notices story devices: a mysterious symbol, a secret society, a cult, a hooded stranger, an anonymous letter, an ancient relic. A device that two or more recent tables used goes into a new table's avoid note, so the Dungeon Master looks for a different kind of secret. Found by plain word matching in English and German, with no AI call.
+
+### More guardrails: promises, silent changes, language, rewards
+- Promises, debts, threats and deadlines between a named person and the party are kept as open promises, shown to the Dungeon Master every turn, and dropped when the story keeps, pays or breaks them.
+- The check notices when the tools gave or took something (an item, gold) that the reply never shows, and a reply in the wrong language (a cheap word count, no extra call). Both come back as a correction next turn.
+- Gold given in one day beyond about 120 per hero level warns the Dungeon Master to slow down; the gold still goes through. XP was already capped per call.
+- **Walking inside a place now takes time.** Moving to another spot of a village or town (across the market, to the harbour) advanced no clock before: only travel on the hex map and the Dungeon Master's own time call did. It now costs 2 to 30 minutes by the distance on the zone map, and the check no longer adds a walk twice.
+- Three new playtest steps under "Guardrails". No extra AI calls: the new questions ride on the check that already runs after each reply.
+
+### Guardrails: the story and the game must agree
+- After each reply the check now also looks for: a hero made to speak, feel or act on their own; a risky action decided without a roll; hit points, spell points or conditions that differ from the sheet; and a clock hour or a wait ("the bell strikes eleven", "nine hours left") that differs from the game clock or the planned event. Each finding is kept for the playtest and told to the Dungeon Master in its next turn as a correction. The reply itself is not rewritten.
+- The prompt says the clock in the state is the only time.
+- Four new playtest steps under "Guardrails".
+- **Check cards never show junk.** A skill name the Dungeon Master sends as free text ("Sleight_of_Hand", "Fingerfertigkeit", a stray quote mark) is matched to a skill of the rules; anything unknown becomes a plain ability check with the ability's name. Before, a stray character made a card read "Wurf auf ".
+
+### Names for somebody else
+- A name somebody only mentions (who they steal for, who sent them) no longer renames whoever is speaking. The server stopped guessing a rename when the Dungeon Master forgets to say so, and tells it to check instead; the prompt asks for unambiguous wording.
+- A journal question is not closed in the reply that opens it, and a name alone does not close it.
+- Innkeeper → Tables → Story: **Rename** a person (picture, memory and what they told the party stay) and **Reopen** a closed question, to repair a table that already went wrong.
+- New playtest step "A name for somebody else".
+
+### The dead stay dead
+- People of the story now have a status: dead or gone. They are taken out of the scene header and the "who is here" list, the Dungeon Master is told so every turn, and a scene cannot bring them back. Coming back needs `remember_npc` with status alive and a reason in note. The after-reply check marks a person who died or left in the text, and a person killed in a fight is marked dead.
+- New playtest step "The dead stay dead".
+
+### Painted battle board
+- **Painted ground per kind of place.** The picture service paints, once for the whole server, a sheet of ground textures for each of the 13 kinds of place (open ground, rough ground, path or floor, water, wall tops, as that place needs) and a sheet of scenery (trees, boulders, crates, tables). About 25 pictures in all. A place without them keeps the board painted in the browser.
+- **Scenery stands up.** In the 2.5D view, painted trees, rocks and furniture stand on their squares like the miniatures. They turn see-through when they would hide a figure, or the square you point at, behind them, and the row along the near edge stays faint. In the flat view they stand on their square.
+- **Lighter move marks.** The squares you can reach are no longer solid blue: a faint warm tint, a thin grid inside the area, and one fine gold line round its edge. The board's rim falls into shade like a lamp over the table.
+- **Innkeeper → Art → Battle boards** paints the missing pictures (with the cost asked first), paints one again with an optional wish, and switches a place off. The pictures live with the server's own icons, so backups and restores keep them.
+
+### Live playtest from the Innkeeper
+- **Innkeeper → Server → Playtest** plays the checks of docs/PLAYTEST.md against the live Dungeon Master and writes one downloadable Markdown report: results per step, what the Dungeon Master said, the log lines that matter, the tools it used and what it cost, by model.
+- **Credit safe.** The estimate is shown before the run; a spending limit (2 US dollars by default, 20 at most) swaps the AI for the free scripted Dungeon Master when it is reached; a run is one throwaway table in memory (not listed, not saved, not in the story ledger); and no music, effects, loops, icons, pictures or voices can be made, since the table has no hooks for them and refuses any sound order. The report states that the sound library did not change.
+- Steps can be switched off one by one, and key moments can run on the standard model for a cheaper run.
+
+### Playtest fixes after the third live run
+- The spells step now starts from full mana, plays its one-goblin fight to the end and revives the fallen before the long rest. Before, the rest was refused in the unfinished fight, which made the counters look stuck and left the companion step with no exploring party.
+- The camp music now plays when the party camps inside a place too (it used to be for the open country only). Indoors the battle weather is no longer expected to be fog, since the weather does not reach the battle map there. The dragon-warning check knows more German wording.
+
+### Playtest fixes after the second live run
+- Steps that talk to people (timing, reputation, merchant, companion) first walk the party back to the starting town, so there is somebody to ask; the companion step only asks after people who are in the scene.
+- Walking by typing: when the Dungeon Master sends the players to the map for a long way, the script clicks the map like a player and checks the arrival and the clock.
+- A music mood counts as using the sound tool; a cantrip is no longer expected to cost mana; the dragon warning check knows more German wording; the monster-search prompt asks for rules lookups.
+
+### More live playtest steps
+- The Innkeeper playtest has six new steps for what depends on the AI: story timing (two people asked a day apart, and a held-back reveal), reputation and rumours, a merchant (opens and buys), monster search with a too-hard dragon challenge, spells and class counters (mana and features come back after a long rest), and a companion plus the same question asked twice. Each can be switched off; the estimate and the spending limit cover them.
+
+### Fixes from the first live playtest
+- **Left items can be picked up again.** An item a hero puts down is remembered where the party stands ("Left lying here" in the Dungeon Master's view); picking it up hands it back to the pack.
+- **Weather follows the story.** If the narration says the storm breaks or the rain stops and the Dungeon Master forgot the weather tool, the reconcile pass sets it.
+- **Rest and recap know the hour.** After a long rest the Dungeon Master is told when the party lay down and woke, so camp talk no longer speaks of dusk at 19:00 after sleeping; the recap is told the current time and day.
+- **Playtest report is more honest.** It counts real sound orders instead of per-turn checks, uses the right sound tool names, fights four goblins (scaled to two for two heroes) and skips travel when the nearest place is beyond a story trip.
+
+## 0.99.0 (29 November 2026): final playtest release
+
+The last build before 1.0. Nothing new is planned for the game itself: this release is for playing, finding what still breaks and fixing it. The play-test checklist (docs/PLAYTEST.md) lists what has not yet met the live Dungeon Master. This release also cleans up the repository and rewrites the README from scratch.
+
+### Dice show the number
+- Once a die has landed, the number rolled appears large in a label above it (on the check card, on thrown dice, and in the Settings preview). With advantage or disadvantage both dice carry their number, the one that counted bright.
+
+### Safer server
+- **A bad web address no longer takes the server down.** One malformed address (the kind internet scanners send) used to crash the whole server and drop every table. It now gets a plain "Bad address", and any other request or game message that fails unexpectedly is logged instead of stopping the server.
+- **Signed-out visitors see no tables.** The list of tables, with their names and the players' account names, now only reaches people who are signed in.
+- **Guessing passwords** slows down per address and per account. A flood of wrong passwords no longer locks everybody out of signing in.
+- **Browser safety headers** on the game's pages: only the server's own scripts run, and no other site may show the game in a frame.
+- **Behind a reverse proxy** the server takes the address the proxy saw (the last one in X-Forwarded-For), not one a visitor wrote in.
+- **Campaign books** need some credit left before the AI reads them, since the reading is paid from the credit of whoever brings the book.
+- **The picture list is saved safely** (written beside the old one, then swapped in), like the sound and icon lists, so a crash in the middle cannot empty it.
+
+### Faster first load
+- **A third less to download before the first screen.** The game used to send one 2 MB script (660 kB compressed) before anything showed. The battle map's drawing engine, the German dictionaries and the Innkeeper's panel now come as files of their own, so the first download is 413 kB compressed. That helps most on phones.
+- The battle map is fetched in the background as soon as you sit at a table, so a fight never waits for it. German players get the German texts before the first screen, so nothing flashes in English. A player with an English screen at a German table gets them when the table opens. The Innkeeper's panel loads when the owner opens it.
+
+### Tidier code
+- Helpers that had been copied into several files now live in one place each: the text cleaner for AI and player input (seven copies), the seeded random stream and text hash (three), "reduced motion" (four), the hour of the day and loading a picture (two each).
+- Removed code nothing used: the old emoji maps for shops and zone spots, a few unused constants, and about 30 style rules left over from the old art pack screens. Exports used only inside their own file are no longer exported (227), so unused code now shows up in the type check.
+- The rules engine (6,400 lines in one file) is split into 16 files by topic under server/src/game/parts: setup, world, combat, attacks, spells, monsters, conditions, trading, the Dungeon Master's tools and so on. engine.ts keeps the state and the core (about 700 lines). Nothing changes in play.
+- The Innkeeper's media routes (campaign books, icons, sound library, narrator, pictures) moved from index.ts to server/src/media.ts, with one JSON helper instead of five copies.
+
+### Time zone
+- **Innkeeper → Server → Time zone.** Daily budgets, credits and the costs of the day used to start over at midnight UTC (01:00 in Switzerland). They now follow the time zone picked here (or the TZ setting of the container). Takes effect after a restart.
+
+### Fixes
+- "Grosse Charaktere" in the German text of the Pronounced flavour was spelled with ß. The Swiss spelling test now also checks German texts written next to the English in the code.
+
+### Rolling 3D dice
+- **A real d20.** When you press Roll for a check, a solid twenty-sided die (opposite faces add up to 21, like a real one) is thrown, bounces and settles on the number the server rolled. The die never decides anything: it always lands on the game's number, and the details of the roll (the total, success or failure) appear when it has landed. Other players watching the check see the same die. A natural 20 glows gold, a natural 1 red.
+- **Every other roll too.** Attacks, saves and the monsters' rolls in the story throw a die across the top of the screen, with two dice for advantage or disadvantage (the one that counted stays bright) and the total beneath. The roll in the story log and the blow on the battle map wait for the die to land.
+- **Looks.** Settings → Game → **3D dice**: switch them off for the flat die, or pick Ivory, Obsidian, Emerald, Ruby, Sapphire or Gilded. The choice is kept in this browser. Reduced motion shows the die already at rest. Drawn by the browser with CSS 3D, no library and nothing downloaded; it works on phones.
+- English and German.
+
+### Rule tooltips everywhere
+- **Rules cards in the story.** Spells, conditions and rules words in the story log now explain themselves: hover (or tap on a phone or tablet) **Fireball**, *poisoned*, *opportunity attack* or *concentration* and a short card shows the SRD rule. Names of people, places, items, heroes and monsters keep their own cards and win where a word is both. Spells show their level, their cost and what they do; conditions show what they do in a fight.
+- **One index, used everywhere.** The same words also explain themselves in the hotbar tips, the character sheet, item descriptions and the creator (the old glossary words are part of it). The condition chips on the party cards and the sheet now use the same floating tooltip, and the words inside it have cards too.
+- **Careful with everyday words.** One-word spell names that are also plain words (Light, Shield, Sleep, Command, Fly...) are left alone in narration so "the light fades" is not a spell. They still have their card on the hotbar and spellbook.
+- English and German (official SRD 5.2.1 names, adjective endings such as "vergiftete Gegner" are found), Swiss spelling.
+
+### Campfire rest scenes
+- **Campfire screen.** A long rest outside a safe place opens a full-screen camp: night sky, hills, a flickering fire with rising embers, the heroes and companions sitting round it with their portraits, and the weather drawn over it. All drawn in the browser, nothing downloaded. The camp is also kept as a story card (*Sit by the fire* opens it again). Settings -> Game -> *Campfire screen* turns the automatic opening off; reduced motion skips it too.
+- **Watch order.** With two or more heroes, *Long rest* in the wild first asks who keeps watch and in which order (up to four). A night attack now falls on one watch: whoever keeps it rolls Perception against the raiders' Stealth. A good roll wakes the camp in time; a bad one catches the watcher, and every sleeper whose Passive Perception falls short, with Disadvantage on Initiative.
+- **Camp talk.** Companions at the fire say something short, and one may ask a hero a question. The player can answer in the screen or just leave. The server writes plain lines at once (English and German, by kind of person, weather and wounded heroes); the cheap model then replaces them with lines that fit the story (one small call per rest, none in test mode). The Dungeon Master sees the talk next turn so it can answer a hero who answers, and it never speaks for a hero.
+- Rests the Dungeon Master calls itself get the same camp scene with the default watch order. Not yet tried against the live AI.
+
+### Guided level up
+- **A step-by-step level-up guide.** When a hero levels up, the guide opens by itself once nothing else is going on (never in a fight or while a check waits for its roll); the Level up badge on the party panel and the button on the character sheet open it again. Steps across the top: *New at this level*, one step per choice, *Done*.
+- **New at this level** shows exactly what each new level brought: hit points gained, the new hit die, a higher proficiency bonus, more mana, the spell slot table with the new slots marked, spells of a new grade within reach, stronger cantrips at 5, 11 and 17, the subclass at level 3 with its text, every new or improved class feature (and whether the engine or the Dungeon Master plays it), abilities learned without a choice, the choices still ahead, and a peek at the next level. The hero card beside it shows old and new numbers.
+- **Choices** (feat or ability scores, epic boons, spells, cantrips, fighting styles, expertise and other class options) are the same pickers as before, one step each; the server checks and applies each one. **Done** lists what was picked. Several levels at once show level by level. The SRD has one subclass per class, so the subclass is shown, not picked.
+- The server keeps what each level brought (`Character.levelNews`) until the player finishes the guide (`level_seen`). English and German.
+
+### Back up and restore all art and sound
+- **Backups now hold every file.** The daily backup, **Back up now** and **Download a backup** (Innkeeper → Backups) used to keep only the lists of sounds and icons. They now also cover the audio files, the icon sheets and every painted picture (scene pictures, portraits, battle figures). **Restore** brings tables, lists and files back together, also on a server that lost its data folder.
+- **Disk use stays small.** The files never change once written, so they are copied once into `backups/media` and shared by all kept backups (14 by default). A new day only copies what is new, and files no kept backup names any more are removed. The backup list shows how many files each backup names.
+- **One zip.** A downloaded backup is a zip with `backup.json` and the files; restoring takes that zip (older `.json` backups still work). It streams from the server, so big libraries do not fill the browser's memory.
+- **Pictures zip.** Innkeeper → Art → Illustrations → Latest pictures has **Download all pictures** and **Restore from a zip**, like the sound and icon libraries. Restoring skips pictures that are already there.
+- **Fix: same-named heroes at different tables.** Pictures, figures and facts were already kept per table (portraits by picture id, never by name). One shortcut was not: a refused or running portrait of hero `pc1` at one table could hold back the portrait of the `pc1` of another table. Those checks now include the table.
+
+### Party overview
+- Party overview: a window (key P, People button in the top bar) showing every hero and companion with hit points, spell points, concentration, conditions and spell effects, class resources, death saves and who plays whom.
+
+### Previously on... and handouts
+- **"Previously on..." recap.** When a player sits down again after **six hours or more** away, the table gets a short recap card of the story so far, written by the Dungeon Master's cheap model from the table's own notes (deeds, open quests and questions, the last scenes), in the table language. It is narrated aloud for that player only, and illustrated through the story pictures when they are on (Innkeeper → Art → Story illustrations → *Which moments* has a new "recap" switch, on by default, within the usual budget and credit limits). If the model cannot write it, the server writes a plain recap from the same notes. Short breaks, a second window, a fight in progress, test mode and brand-new players get none. The recap never enters what the Dungeon Master reads as the story so far.
+- **Handouts.** The Dungeon Master can hand the party a **letter, a map, a wanted poster or a scrap of paper** with a new small tool (`handout`: plain strings, checked by the server). The players get a card in the story with a Read button; every handout is kept in the journal under Lore → *Letters, maps and posters*. The browser draws each one as a prop: a letter in a slanted hand with a wax seal, a poster nailed up with a reward, a torn scrap, and a hand-drawn map (coast, hills, river and the places on it, drawn from a seed so it looks the same every time). Nothing is downloaded or bought. A handout's words never change once given, and the Dungeon Master sees what the party holds each turn so it does not contradict it or hand it over twice.
+- **Test mode** has a Handouts and recap row: hand over a sample letter, map, poster or note, or show the recap card. English and German.
+- Not yet tried against the live AI: the recap text and the handout tool.
+
+### Music that follows the mood
+- **Moods.** The music now follows how the story feels, not only where the party stands. **Night** (from the world clock, on the road and in towns), **camp** (after a long rest in the open), and **tension**, **mystery** and **grief**, which the Dungeon Master puts on with a plain word through its sound tool (`do "mood"`; it holds for a few hours of game time, until the party moves on, or until it says "clear"). A mood fades in and out slowly, never cuts, and the place's own tune picks up again where it left off. Fights keep their own music.
+- **Stings.** Short pieces play over the music at big moments: a critical hit, a hero going down, a level up, a victory fanfare and a big reveal (the Dungeon Master can call for one with `do "mood"` and the word "reveal"). The music steps back under each and comes back slowly. The music also steps back while the narrator reads, as before.
+- **Starter set.** 13 new pieces (8 mood tracks, 5 stings, about $3 at list prices; the Library page shows the price before anything is made). Servers that already made the starter set press "Make what is missing" once. Without them nothing changes: moods and stings are simply silent.
+
+### Weather and the light of the hour
+- **Weather.** Every region now has weather: clear, overcast, rain, thunderstorm, fog, snow (only in the mountains) or strong wind. It follows from the world seed and the land under the party and changes every six hours or so, so the same seed gives the same skies. Fog lifts by midday, storms ease into rain.
+- **You see it.** Rain, a storm with lightning, snow, drifting fog banks, gusts of wind and cloud shadows are drawn over the region map, the place map and the battle map under the open sky. The maps turn warm at dawn and dusk and dark blue at night. The side panel shows the weather under the clock, and scene headers name it. Everything is drawn by the browser, nothing is downloaded. Reduced motion shows a still picture; **Settings → Game → Weather and time of day** switches it off (handy on phones for the battery).
+- **You hear it.** The ambient loop follows the weather and the hour: rain, thunder, fog or snow loops play while that weather is on, a tavern plays its rain loop when it rains outside, and night loops win at night. The starter set has two new loops for it (fog, quiet snowfall).
+- **It counts.** On a battle map under the open sky, fog hides everyone farther than 30 ft (blindsight still works), and strong wind or a thunderstorm gives ranged weapon attacks Disadvantage (the hit chance says so) and blows torches out, while lanterns keep burning. Rain and snow only hinder Perception by sight, so they colour the story, not the grid.
+- **The Dungeon Master** sees the weather each turn and can call for other weather with a new small tool (`weather`: a storm on the night of the raid), which holds for a few hours.
+- **Test mode** has a Weather row: set any weather, or let it go its own way again. English and German.
+
+### Phones: the battle board comes first
+- **The board fills the screen.** On a phone held upright the battle map now takes about two thirds or more of the screen. The party strip gives way to the initiative row, which already shows every face and its hit points, and the top bar keeps to one line. Phones start closer in (230%) and remember their own zoom apart from the computer's.
+- **One slim bar.** Under the board sit the turn's pips and feet, an **Actions** button and **End turn**. Actions opens a sheet from the bottom with every action, spell and the spellbook, each with its name under the icon; picking one closes the sheet so you can tap the target on the board. Opportunity attacks are switched at the bottom of the sheet.
+- **Cards slide up from the bottom.** Tapping a monster (or a name in the story) shows its card at the bottom of the screen instead of over the board. "Tap again to move" and "pick a target" float just above the bar, with an ✕ to cancel.
+- **View menu.** 2.5D/Flat, zoom and the notes about the ground fold into one button on the board; recentre stays beside it.
+- Tablets and computers are unchanged. English and German.
+
+### Library: "Delete everything" and the starter counter
+- **Delete everything** in Sound and voice → Library removes every sound and its file, and lets the starter set be made again from nothing, for example with the newer ElevenLabs models.
+- **Fixed the starter bar** that said "0 of 32 made" and "All made" together. Sounds you had deleted one by one counted as neither made nor missing. They now show as "{n} deleted by you: make them again", with the price.
+
+### People keep their story straight (#132)
+- **Settled facts.** When the heroes question people (who brought the letter, where someone was last night), the Dungeon Master now fixes the true answer once with a new `fact` tool and the server notes what each person told the party. Both are listed for the Dungeon Master every turn, so a second person questioned later knows the same truth, or lies for a reason the Dungeon Master chose, and the first person repeats what they said before. A settled truth is never replaced; trying to settle it again gives the old one back.
+- **Safety net.** If the Dungeon Master forgets the tool, the check after each reply notes the answer anyway (never for heroes) and reminds the Dungeon Master to settle the truth behind it.
+- **Where to see it.** Players find what someone told them on that person's page in the journal (*What they told you* / *Aussagen*). The Innkeeper's story view lists all settled facts, with the truths behind the spoiler switch. English and German.
+
+### Suggested rolls match the real roll (#131)
+- **Same bonus on the chip and in the roll.** A skill is now always rolled with its own ability (Persuasion with Charisma, Stealth with Dexterity), even when the Dungeon Master asks for another one, so the bonus on the suggested action, the Roll card and the roll itself agree. Jack of All Trades is counted on the chip too.
+- **A picked suggestion keeps its skill.** When you pick a suggestion with a skill tag, the Dungeon Master is told which skill it was, so a roll it calls for uses that skill and not another.
+
+### Your own sound library (phase 5): the old sources are gone, the library is in backups
+- **Removed.** The Freesound, Kenney, Kevin MacLeod, OpenGameArt and game-icons.net downloaders, the art, tile and sound uploads, their Innkeeper tabs, the "Art credits" window and the options `FREESOUND_API_KEY`, `HEARTHFORGE_ART`, `HEARTHFORGE_AUTO_ASSETS` and `HEARTHFORGE_ART_UPLOADS`. Music and effects now come only from the sound library, icons only from the painted icons, and the browser's own synth sounds and emoji stay as the fallback. Make the starter set first: a server without one is silent until it has made sounds.
+- **Old files.** Files already in `/data/music`, `/data/sfx` and `/data/art` are no longer used; delete them when you like.
+- **Backups.** The daily backup now holds the lists of sounds and icons, and restoring a backup brings them back. The audio and sheets themselves live in the data volume; *Download* saves a zip of them, and the new *Restore from a zip* button in Library and Icons puts one back (sounds up to 600 MB, files checked, nothing overwritten). Icon ids lost their author prefix; saved choices convert on load.
+- Docs and credits rewritten, English and German.
+
 ### Your own sound library (phase 4): painted icons
 - **Art → Icons.** The server can paint its own icons for every item, spell, skill, feat and class feature (411 pictures) in one look that matches the hero portraits, with the picture service set up under Illustrations (Gemini by default). Four icons go on one picture, which keeps them alike and costs a quarter as much: about 103 sheets, roughly $7 at Gemini's list price. *Paint missing icons* shows the price first and runs in the background. Players see each icon as soon as its sheet is there; the browser cuts it out and takes the background away.
 - **Four new takes.** Open an icon, optionally say how it should look, and get four new takes on one sheet; the old one stays until you pick another. Switch an icon off to bring back the older icon or the emoji. *Download icons* saves every sheet and `icons.json` as a zip for your own copy.
@@ -163,7 +355,7 @@
 - **A tavern behind the table.** The lobby, the table room and the character creator now sit in front of a candlelit tavern table: darkened, softly blurred and vignetted so the forms stay readable, with the panels turned into frosted iron that lets the firelight through. A very slow drift and candle flicker bring it to life (off with "reduce motion"); the creator pushes it further back. Phones get a tall crop of the party. The picture is WebP with a JPEG fallback.
 
 ### Playing
-- **Test mode.** In the Innkeeper's Tables page the owner can switch a table into test mode. The table is saved as it stands, a "Test mode" badge shows in the top bar for everyone, and the host gets a toolbox (click the badge). **Fight:** pick creatures from the whole catalogue or let the server draw a group for a challenge budget, and start normally, with the heroes surprising the enemies (optionally with one hero striking first from hiding) or with the enemies ambushing the party. **Heroes:** level up, give experience, set hit points (down to knocked out), revive, put on or lift conditions, refill mana and class resources, hand out items and gold. **World:** jump to a known place and a spot on its zone map, reveal the whole region, move the clock (+1 hour, +4 hours, +1 day, or to midnight, dawn, noon, dusk), take a short or long rest that always works. **Scene:** tell the Dungeon Master what should happen next ("a merchant appears"); the hint never shows in the story. Ending test mode in the Innkeeper either keeps what the tests changed or puts the story back to how it was when test mode began. There is no weather in the game yet, so none can be set.
+- **Test mode.** In the Innkeeper's Tables page the owner can switch a table into test mode. The table is saved as it stands, a "Test mode" badge shows in the top bar for everyone, and the host gets a toolbox (click the badge). **Fight:** pick creatures from the whole catalogue or let the server draw a group for a challenge budget, and start normally, with the heroes surprising the enemies (optionally with one hero striking first from hiding) or with the enemies ambushing the party. **Heroes:** level up, give experience, set hit points (down to knocked out), revive, put on or lift conditions, refill mana and class resources, hand out items and gold. **World:** jump to a known place and a spot on its zone map, reveal the whole region, move the clock (+1 hour, +4 hours, +1 day, or to midnight, dawn, noon, dusk), take a short or long rest that always works. **Scene:** tell the Dungeon Master what should happen next ("a merchant appears"); the hint never shows in the story. Ending test mode in the Innkeeper either keeps what the tests changed or puts the story back to how it was when test mode began. (Weather can be set in test mode since the weather update.)
 - **Zone maps.** Inside a village, a marsh or a dungeon, the side panel now shows an inked map of the place itself, with the region's hex map one tab away (also in the big map window, M). It marks the spots the story has named (the toll house, the jetty, the reeds), the paths between them, where the party stands and what is still in the fog. The Dungeon Master names spots as the scene moves, and the background check after each reply follows the party when the narration walks it somewhere. Taverns and other places inside a town are on it from the start, a click walks you in, and a dungeon shows its sections as far as you have got.
 - **Ask the Dungeon Master out of character.** Start a line with "to DM:", "an SL:", "Spielleiter:" or "OOC:" (or press "Ask the DM" beside the input) and the answer comes back as a plain grey note, not a story card. It does not move the story on, uses no turn and does not hold up the other players. If your question reveals a mistake, such as a missing coin, the Dungeon Master puts the game right and says so. At a shared table everyone sees the question and the note.
 - **A story you can follow.** Every scene card names where it plays, the time of day and who is there. The Dungeon Master stages each scene and tags every speaker, explains what the heroes would plainly know, adds at most one new mystery per scene, and lets people answer what they are asked instead of pushing hooks. Clues the party finds are filed in a new Clues tab of the journal, grouped by open question.

@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import type { ExtraKind, UsageReport, UsageTotals } from '../../../shared/admin';
 import { readJson, writePrivate } from './config';
+import { dayOf } from '../day';
 
 /**
  * Dollars per million tokens. Writing to the cache costs a quarter more than plain input when it keeps for five
@@ -69,7 +70,7 @@ function add(into: UsageTotals, model: string, c: Counts) {
   into.cost = cost === null || into.cost === null ? null : into.cost + cost;
 }
 
-export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export { dayOf } from '../day';
 
 export class Usage {
   private file: string;

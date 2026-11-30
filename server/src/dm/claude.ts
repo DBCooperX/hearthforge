@@ -6,7 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { BIOMES } from '../../../shared/battlemap';
 import { LOOK_HELP, applyLookTokens } from '../../../shared/monsterLook';
 import { ITEM_ICON_IDS } from '../../../shared/items';
-import { COMPASS, type Compass } from '../../../shared/hex';
+import { COMPASS, formatTime, timeOfDay, type Compass } from '../../../shared/hex';
 import { ABILITY_KEYS } from '../../../shared/rules';
 import { DISPOSITIONS, ITEM_CATEGORIES, LOCATION_KINDS, MAX_COMPANIONS, MOODS, RARITIES, type AbilityKey, type Disposition, type LocationKind, type Mood, type QuestStatus } from '../../../shared/types';
 import { MONSTERS } from '../data/monsters';
@@ -20,12 +20,17 @@ import type { DungeonMaster, MonsterActor, PlayerLine, Scene } from './types';
 import { RECONCILE_SYSTEM, applyFindings, parseFindings, reconcilePrompt, type TurnRecord } from './reconcile';
 import type { UsageSample } from '../admin/usage';
 import { logEvent, secret } from '../game/timeline';
+import { settleFact } from '../game/facts';
 import { CAMPAIGN_TOOL_DESCRIPTION, campaignTool } from '../campaign/prompt';
 import { readCampaign } from '../campaign/digest';
 import type { Book } from '../campaign/read';
 import type { CampaignDigest } from '../campaign/library';
 import { askPicture, pictureState, placePictureHint } from '../game/pictures';
-import { findSound, orderSound, playSound, soundState } from '../game/sounds';
+import { giveHandout } from '../game/handouts';
+import { recapDigest } from '../game/recap';
+import type { CampTalk } from '../../../shared/camp';
+import { WEATHER_TEXT } from '../../../shared/weather';
+import { findSound, moodSound, orderSound, playSound, soundState } from '../game/sounds';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
 type Tool = Anthropic.Beta.BetaTool;
@@ -113,7 +118,7 @@ const STORY_TOOLS: Tool[] = [
     skill: str('Skill name in lower case, for example "perception" or "persuasion", or an empty string for a raw ability check.'),
     dc: int('Difficulty class. 10 easy, 13 moderate, 16 hard, 19 very hard.'),
   }),
-  tool('remember_npc', 'Save or update a named character in your memory. Call it when you introduce someone or the party learns something lasting about them. Matching is by name. To give a name to someone you saved without one, set formerly instead of saving a second person.', {
+  tool('remember_npc', 'Save or update a named character in your memory when you introduce someone or the party learns something lasting. Matching is by name. To name someone saved without one, set formerly.', {
     name: str("The character's full name."),
     role: str('Who they are in a few words, for example "blacksmith\'s apprentice". Empty string to leave unchanged.'),
     description: str('One or two sentences on their manner (how they talk, a quirk, a want or flaw) and situation. Keep to it every time you play them. Empty string to leave unchanged.'),
@@ -121,7 +126,8 @@ const STORY_TOOLS: Tool[] = [
     disposition: { type: 'string', enum: [...DISPOSITIONS], description: 'How they currently feel about the party.' },
     location_id: str('Id of the location where they are. Empty string for the place the party is in now.'),
     note: str('A new fact worth remembering about them, or an empty string.'),
-    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure"): the name they were saved under, so this is the same person and keeps their picture and memory. Empty string otherwise.'),
+    status: str('"dead" or "gone"; "alive" only with a reason in note. Else empty.'),
+    formerly: str('Only when the party just learned the name of someone you already saved without one (for example "the gaunt figure") because they gave it as their own: the name they were saved under. Never for a name mentioned about another person. Else empty.'),
   }),
   tool('create_location', 'Add a new place to the world so the party can find it again. It is marked on their map. Use direction "here" for a place inside or beside where the party is now (a shop in town, a cave mouth in this hex).', {
     name: str('Name of the place.'),
@@ -182,6 +188,7 @@ const STORY_TOOLS: Tool[] = [
     item: str('Name or id of the item.'),
     quantity: int('How many to take. Usually 1.'),
     allow_quest_item: { type: 'boolean', description: 'Quest items are refused unless this is true. Set it only when the story truly consumes the item or the party knowingly hands it over.' },
+    left_here: str('"yes" when the hero only sets the item down or leaves it lying at this place: it stays here and can be picked up again. Empty for an item used up, sold, given away or lost.'),
   }),
   // Loose on purpose, like every tool added since the grammar limit: all plain strings, checked by the engine.
   looseTool('open_shop', "Show the players a merchant's wares: their trade window opens with the shop's stock and prices, and they buy, sell and haggle there themselves while the server moves the gold and the goods. Call it whenever the party wants to trade with someone, browse a shop or meets a peddler. It reuses a shop listed under \"Shops here\" and otherwise sets up a new one with stock that fits its kind. Returns what is for sale and at what price.", {
@@ -249,7 +256,7 @@ const STORY_TOOLS: Tool[] = [
     question: str('The open question this clue belongs to, as the heroes would ask it, in the table language, for example "Who wants the guild silver back?". Reuse the exact wording of a question listed under "Open questions" to add to it.'),
     clue: str('What the heroes now know, as one plain sentence of fact in the table language, for example "Griet says the guild shipped crates down the river past the mill when the mine flooded." Empty string when you only mark the question solved.'),
     source: str('Who or what it came from, for example "Griet Möllner" or "the wet coin".'),
-    solved: str('"yes" once the heroes know the answer, otherwise "no".'),
+    solved: str('"yes" only once the whole question is answered, never in the reply that opens it; otherwise "no".'),
   }),
   tool('delve', 'The party pushes into the next uncleared section of the dungeon it is standing in. The server sets up that fight.', {}),
   tool('move_to_place', "Move the party to another known place in its current hex, such as into a tavern in the town it is in.", {
@@ -261,6 +268,11 @@ const STORY_TOOLS: Tool[] = [
   // Loose, like every tool added since the grammar limit: plain strings that the engine checks.
   looseTool('travel_to', "Take the party to a known place when the story walks them there: back to town, on to the mill, into the tavern of the town they reach. A place in the party's own hex is reached at once. Anywhere else only PROPOSES the trip: the players see a confirm card and the party stays put, no time passes, until they confirm. Scouting ahead or a short look around is not a trip: narrate it, and never narrate the party arriving. For longer journeys, tell the players to travel on the map.", {
     place: str('Id or exact name of the place, as listed in the state.'),
+  }),
+  // Loose, like every tool added since the grammar limit: a plain word that the engine checks.
+  looseTool('weather', 'Call for other weather when the story needs it: a storm on the night of the raid, fog rolling in over the moor. The weather now is listed in the state and otherwise changes by itself every few hours, so use this only for a reason the story gives. It holds for the hours given and then the natural weather comes back. On a battle map fog hides everything farther than 30 feet, and strong wind or a storm gives ranged weapon attacks Disadvantage and puts out torches.', {
+    kind: str('One of: clear, clouds, rain, storm, fog, snow, wind. "natural" to end weather you called for earlier.'),
+    hours: int('How long it holds, 1 to 24. 0 for the usual six hours.'),
   }),
   looseTool('rest', 'The party rests in the story. An hour or more is a short rest (hit dice, some mana, short-rest features), a night of about eight hours a long rest (everything back). The server restores it by the rules and tells the players what came back. Call it whenever you narrate a rest; time already added this reply counts toward it.', {
     kind: str('"short" or "long".'),
@@ -290,16 +302,29 @@ const STORY_TOOLS: Tool[] = [
     after: str('For hold: what must happen first, in plain words, for example "the party has found the ledger in the mill cellar". Empty string otherwise.'),
     not_before: str('For hold, when timing matters: the earliest moment, as "in 2 days", "tomorrow", "tonight" or "day 4". Empty string for no limit.'),
   }),
+  looseTool('fact', 'Keep the story straight when people are questioned. Before someone answers a question about the story that the state does not answer yet (who brought the letter, where someone was last night, who paid whom), settle what is really so; and note what a person told the party about it, true or not. A settled truth never changes: asking again with the same about gives it back. Settled facts are listed for you each turn with what everyone said.', {
+    about: str('The question it answers, a few words in the table language, for example "who brought the letter". Reuse the wording or id from the list to add to one.'),
+    truth: str('What is really so, one sentence in the table language. Required the first time; empty string to only note what someone said.'),
+    told_by: str('Who just told the party something about it, by name as in your memory. Empty string if nobody did.'),
+    told: str('What they said, one sentence, true or not: a lie or a mistake they hold to. Empty string if nobody said anything.'),
+  }),
   looseTool('illustrate', 'Ask for a hand-drawn picture of this moment, shown above the scene of this reply. Only for a moment the state lists as available for illustrations; the server refuses the rest. Call it at most once per reply, before scene.', {
     moment: str('What kind of moment it is: "boss" (a boss or mighty foe steps out), "victory" (a hard fight is won), "reveal" (a big secret comes out), "opening" (the first scene of an adventure), "place" (the party has just arrived at a new place for the first time; the server only allows it then) or "farewell" (a death, a parting, the end of a quest).'),
     picture: str('The picture in one to three sentences of English: who does what, where, in what light. One clear moment, as a painter would frame it. No text or letters in the picture.'),
     who: str('The heroes and people in the picture by name, comma separated, so the server draws them as they look. Empty string for the whole party.'),
   }),
   // Loose, like every tool added since the grammar limit: plain strings that the server checks.
-  looseTool('sound', 'The sound library. do "find": look for sounds by words; returns up to five with id, title and what they sound like. do "play": put one on for everyone at the table (music and ambient hold until the party moves on to another kind of scene; an effect plays once). do "order": have a new one made when nothing fits a moment that deserves its own; it costs real money, so only for a scene that will last or come back. Music takes about a minute and takes over by itself; the closest match named in id plays meanwhile. A new effect is only kept for next time.', {
-    do: str('"find", "play" or "order".'),
+  looseTool('handout', 'Give the party a paper to read: a letter, hand-drawn map, wanted poster or scrap. The players get a card that opens it as a prop, and it stays in their journal. Rarely, for a paper that matters, at most once per reply. text is exactly what they read, so put in nothing secret; do not repeat it in your scene, just narrate that they get it.', {
+    kind: str('"letter", "map", "poster" or "note".'),
+    title: str('Short heading, for example "Letter from the reeve" or "Wanted: Old Garn".'),
+    text: str('What it says, in the table language, at most 120 words, as written (a letter in the writer\'s voice). A map: one or two sentences on what it shows.'),
+    from: str('Who wrote or signed it, or put the poster up. Empty if nobody.'),
+    extra: str('Map: places drawn on it, comma separated. Poster: the reward line. Letter: who it is for. Else empty.'),
+  }),
+  looseTool('sound', 'The sound library. do "find": look for sounds by words; returns up to five with id, title and what they sound like. do "play": put one on for everyone at the table (music and ambient hold until the party moves on to another kind of scene; an effect plays once). do "order": have a new one made when nothing fits a moment that deserves its own; it costs real money, so only for a scene that will last or come back. Music takes about a minute and takes over by itself; the closest match named in id plays meanwhile. A new effect is only kept for next time. do "mood": the music follows the story. words is "tension" (danger is near), "mystery" (something strange or wondrous), "grief" (loss, a farewell), "reveal" (one short sting for a big reveal) or "clear" (the mood has passed). Night and camp fires are handled by the server. Use it sparingly, for moments that matter; it holds for a few hours or until the party moves on.', {
+    do: str('"find", "play", "order" or "mood".'),
     kind: str('"music", "ambient" (a loop under the music: a crowd, rain, a cave) or "effect" (a short sound, played once). Not needed for play.'),
-    words: str('find: a few English words, for example "misty harbour night" or "heavy door creak". order: what it should sound like, in English, for example "slow fiddle and low strings, misty harbour at night, a little eerie".'),
+    words: str('mood: the mood word. find: a few English words, for example "misty harbour night" or "heavy door creak". order: what it should sound like, in English, for example "slow fiddle and low strings, misty harbour at night, a little eerie".'),
     id: str('play: the id from find. order: the id of the closest sound to play meanwhile, or an empty string.'),
   }),
   CAMPAIGN_TOOL,
@@ -332,11 +357,14 @@ export class ClaudeDM implements DungeonMaster {
   private strictOff = false;
 
   private onUsage?: (sample: UsageSample) => void;
+  /** Told the name of every tool the model calls, for the Innkeeper's playtest report. */
+  private onTool?: (table: string, name: string, input: Record<string, unknown>) => void;
   /** How long the system prompt and tools stay cached. */
   private cacheTtl: '5m' | '1h';
 
-  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; cacheTtl?: '5m' | '1h' }) {
+  constructor(opts: { models?: ModelConfig; model?: string; effort: Effort; apiKey?: string; onUsage?: (sample: UsageSample) => void; onTool?: (table: string, name: string, input: Record<string, unknown>) => void; cacheTtl?: '5m' | '1h' }) {
     this.onUsage = opts.onUsage;
+    this.onTool = opts.onTool;
     this.cacheTtl = opts.cacheTtl ?? '1h';
     this.models = opts.models ?? { background: opts.model!, standard: opts.model!, key: opts.model!, forced: opts.model! };
     this.model = this.models.standard;
@@ -413,6 +441,7 @@ export class ClaudeDM implements DungeonMaster {
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       let scene: SceneInput | null = null;
       for (const call of calls) {
+        this.onTool?.(game.s.room, call.name, (call.input && typeof call.input === 'object' ? call.input : {}) as Record<string, unknown>);
         if (call.name === 'scene') { scene = call.input as SceneInput; continue; }
         try {
           results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(await handle(call.name, call.input)) });
@@ -445,7 +474,7 @@ export class ClaudeDM implements DungeonMaster {
             if (!ABILITY_KEYS.includes(i.ability)) throw new Error('Unknown ability');
             return game.requestCheck(String(i.character_id), i.ability as AbilityKey, String(i.skill ?? ''), Math.max(1, Math.min(30, Math.round(i.dc))));
           case 'remember_npc':
-            return game.rememberNpc({ name: String(i.name), role: i.role, description: i.description, appearance: i.appearance, disposition: i.disposition as Disposition, locationId: i.location_id, note: i.note, formerly: i.formerly });
+            return game.rememberNpc({ name: String(i.name), role: i.role, description: i.description, appearance: i.appearance, disposition: i.disposition as Disposition, locationId: i.location_id, note: i.note, formerly: i.formerly, status: i.status });
           case 'create_location':
             return game.createLocation({ name: String(i.name), kind: i.kind as LocationKind, description: String(i.description ?? ''), appearance: i.appearance, direction: i.direction as Compass | 'here', distance: Number(i.distance) });
           case 'update_quest':
@@ -472,7 +501,7 @@ export class ClaudeDM implements DungeonMaster {
           case 'update_story_item':
             return game.updateStoryItem({ item: String(i.item ?? ''), name: String(i.name ?? ''), description: String(i.description ?? ''), note: String(i.note ?? ''), ...(i.quest_item === 'yes' || i.quest_item === 'no' ? { quest: i.quest_item === 'yes' } : {}) });
           case 'take_item':
-            return game.takeItem({ characterId: String(i.character_id ?? ''), item: String(i.item ?? ''), quantity: Number(i.quantity), allowQuest: truthy(i.allow_quest_item) });
+            return game.takeItem({ characterId: String(i.character_id ?? ''), item: String(i.item ?? ''), quantity: Number(i.quantity), allowQuest: truthy(i.allow_quest_item), left: i.left_here === 'yes' });
           case 'change_standing':
             return game.adjustStanding({ faction: String(i.faction ?? ''), change: Number(i.change), reason: String(i.reason ?? '') });
           case 'rumour':
@@ -524,8 +553,10 @@ export class ClaudeDM implements DungeonMaster {
           case 'rest': {
             const kind = String(i.kind ?? '').toLowerCase();
             if (kind !== 'short' && kind !== 'long') throw new Error('kind must be "short" or "long"');
-            return game.storyRest(kind, record ? game.world.minutes - record.startMinutes : 0);
+            return game.storyRest(kind, record ? game.world.minutes - record.startMinutes : 0, true);
           }
+          case 'weather':
+            return game.setWeather(String(i.kind ?? ''), Number(i.hours ?? 0));
           case 'equip_item':
             return game.equipItem(String(i.character_id ?? ''), String(i.item ?? ''));
           case 'companion':
@@ -536,13 +567,18 @@ export class ClaudeDM implements DungeonMaster {
             return campaignTool(game, i);
           case 'illustrate':
             return askPicture(game, i);
+          case 'handout':
+            return giveHandout(game, { kind: i.kind, title: i.title, text: i.text, from: i.from, extra: i.extra });
           case 'sound': {
             const what = String(i.do ?? '').trim().toLowerCase();
             if (what === 'find') return findSound(game, { kind: i.kind, words: i.words });
             if (what === 'play') return playSound(game, { id: i.id });
             if (what === 'order') return orderSound(game, { kind: i.kind, description: i.words, meanwhile: i.id });
-            throw new Error('do must be "find", "play" or "order".');
+            if (what === 'mood') return moodSound(game, { words: i.words });
+            throw new Error('do must be "find", "play", "order" or "mood".');
           }
+          case 'fact':
+            return settleFact(game, { about: String(i.about ?? ''), truth: String(i.truth ?? ''), toldBy: String(i.told_by ?? ''), told: String(i.told ?? ''), by: 'dm' });
           case 'secret':
             return secret(game, { action: String(i.action ?? ''), text: String(i.text ?? ''), after: String(i.after ?? ''), notBefore: String(i.not_before ?? '') });
           default:
@@ -651,18 +687,20 @@ export class ClaudeDM implements DungeonMaster {
     const inCombat = game.s.phase === 'combat';
     const one = said.length === 1 ? said[0] : null;
     const who = one ? `the player ${one.player}${playerHeroes(game, one.player)}` : '';
-    const lines = said.map((l) => `- ${l.player}${playerHeroes(game, l.player)}: ${JSON.stringify(l.text)}`).join('\n');
+    // A picked suggestion that carried a skill tag showed the player that skill's bonus: a roll for it must be that skill.
+    const tag = (l: PlayerLine) => (l.skill ? ` (picked from a suggestion tagged ${l.skill}: if it needs a roll, call skill_check with skill "${l.skill}", and the server uses that skill's own ability)` : '');
+    const lines = said.map((l) => `- ${l.player}${playerHeroes(game, l.player)}: ${JSON.stringify(l.text)}${tag(l)}`).join('\n');
     // Several players who answered the same scene get one reply, so nobody is narrated over.
     const together = `These players act at the same moment, each for their own hero:\n${lines}\n\nResolve all of it in one scene, in whatever order makes sense in the story. Give every one of them a result of their own and about the same weight; do not let the first or the loudest decide for the others. If two of them want things that cannot both happen, let the world settle it (a roll, or a character in the scene reacting) instead of picking a favourite.`;
     const ask = inCombat
       ? `${one ? `In the middle of the fight, ${who} says to you: ${JSON.stringify(one.text)}` : `In the middle of the fight, several players speak to you:\n${lines}`}\n\nAnswer briefly as the Dungeon Master. Attacks, spells and movement happen through the battle map, so point them there for those. Then call scene with no suggested actions. Never mention tools or that anything is missing.`
-      : `${one ? `The player ${one.player}${playerHeroes(game, one.player)} says or does this: ${JSON.stringify(one.text)}` : together}\n\nResolve it as the Dungeon Master: use your tools for anything that changes the world or needs a roll, then call scene. ${one ? 'Their message is' : 'Their messages are'} already shown to everyone, so open with how the world answers ${one ? 'it' : 'them'} instead of repeating ${one ? 'it' : 'them'}.`;
+      : `${one ? `The player ${one.player}${playerHeroes(game, one.player)} says or does this: ${JSON.stringify(one.text)}${tag(one)}` : together}\n\nResolve it as the Dungeon Master: use your tools for anything that changes the world or needs a roll, then call scene. ${one ? 'Their message is' : 'Their messages are'} already shown to everyone, so open with how the world answers ${one ? 'it' : 'them'} instead of repeating ${one ? 'it' : 'them'}.`;
     const directed = hints.length
       ? `PLAYTEST DIRECTION from the table's host (no hero knows of it, and no player sees this note): ${hints.map((h) => JSON.stringify(h.text)).join(' and ')}\n\nMake that happen in the story now, in a way that fits the place, the time and what the heroes were doing. Use your tools for whatever changes the world (a merchant, a person, a fight, a roll), then call scene. Never mention the note, the host or testing; narrate it as the world acting on its own.`
       : '';
     const prompt = this.turn(game, [said.length ? ask : '', directed].filter(Boolean).join('\n\n'));
     this.turns.delete(game);
-    const record: TurnRecord | null = !inCombat && game.s.world ? { said, narration: '', startMinutes: game.world.minutes, calls: [] } : null;
+    const record: TurnRecord | null = !inCombat && game.s.world ? { said, narration: '', startMinutes: game.world.minutes, startSeq: game.s.logSeq, calls: [] } : null;
     try {
       const tools = inCombat ? STORY_TOOLS.filter((t) => ['skill_check', 'scene'].includes(t.name)) : STORY_TOOLS;
       const out = await this.converse(game, 'reply', inCombat ? tierForReply(game) : storyTier(this.models, tierForReply(game)), prompt, tools, this.storyHandler(game, onUpdate, record ?? undefined));
@@ -694,13 +732,160 @@ export class ClaudeDM implements DungeonMaster {
   }
 
   /**
+   * The "Previously on…" recap for a player who sits down again after hours away. One short call on the cheapest model,
+   * written from the table's own notes; nothing in the story changes.
+   */
+  async recap(game: Game, forPlayer: string): Promise<string | null> {
+    const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address the party as "ihr")' : 'English';
+    const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className})`).join(', ');
+    const prompt = `A player named ${forPlayer} sits down again at an ongoing Dungeons & Dragons table after hours away. Write the "Previously on…" recap that the narrator reads aloud to them, from these notes.
+
+Heroes: ${heroes || 'none yet'}.
+In the story it is now ${formatTime(game.world.minutes)} (${timeOfDay(game.world.minutes)}); the adventure began on day 1.
+${recapDigest(game)}
+
+- Write in ${lang}, in a warm storyteller's voice, like the start of a television episode: "Previously…" is already the card's title, so begin straight with what happened.
+- Three to five sentences, one short paragraph, 90 words at most. The most important turns of the story first, then where the party stands and what is open now.
+- Only what the notes say. Invent nothing, name no secrets the notes do not show, say nothing about what happens next.
+- Say how long ago things happened only as the clock above allows: on day 1 it was this morning or earlier today, never "days ago". The hours the player was away are not story time.
+- Plain text. No markdown, no heading, no list, no emoji, no quotation marks around the whole thing.`;
+    try {
+      const call = this.converse(game, 'recap', 'background', prompt, [], async () => null, 'You are the narrator of a Dungeons & Dragons game. You answer with exactly the text you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 30_000).unref?.())]);
+      const text = (out?.text ?? '').replace(/\*\*|^#+\s*/gm, '').trim();
+      return text.length >= 20 ? text.slice(0, 900) : null;
+    } catch (err) {
+      this.report(err);
+      return null;
+    }
+  }
+
+  async campTalk(game: Game, plain: CampTalk[]): Promise<CampTalk[] | null> {
+    const along = game.s.companions.filter((c) => game.conscious(c));
+    if (!along.length || !plain.length) return null;
+    const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address a single person as "du")' : 'English';
+    const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className}${c.hp * 2 < c.maxHp ? ', hurt' : ''})`).join(', ');
+    const who = along.map((c) => `${c.name} (${c.companion?.role || c.companion?.kind || 'companion'})`).join(', ');
+    const prompt = `The party has made camp and sits round the fire before sleeping eight hours. They lay down at ${formatTime(game.world.minutes - 8 * 60)} (${timeOfDay(game.world.minutes - 8 * 60)}). Write the small talk at the fire, from these notes.
+
+Heroes: ${heroes}.
+Companions at the fire: ${who}.
+Weather: ${WEATHER_TEXT[game.weather()]}. Place: ${game.stage().where}.
+${recapDigest(game)}
+
+- Exactly ${plain.length} lines, each said by one of the companions above, in that person's own voice. One short sentence or two, 30 words at most each.
+- One line may be a question to one hero by name, the kind a player enjoys answering. The others are a remark about the night, the road, the day or a worry. Never answer for a hero and never say what a hero thinks, feels or does.
+- Only what the notes say. Invent no new people, places or secrets. Talk of night, dusk or morning only when it fits the hour above.
+- Write in ${lang}. No emoji, no stage directions, no quotation marks around the lines.
+- Answer with only a JSON array: [{"who":"<companion name>","to":"<hero name or empty>","text":"<the line>"}]`;
+    try {
+      const call = this.converse(game, 'camp talk', 'background', prompt, [], async () => null, 'You are the narrator of a Dungeons & Dragons game. You answer with exactly the text you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 25_000).unref?.())]);
+      const raw = out?.text ?? '';
+      const json = raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1);
+      const rows = JSON.parse(json) as { who?: unknown; to?: unknown; text?: unknown }[];
+      const lines: CampTalk[] = [];
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const c = along.find((x) => x.name.toLowerCase() === String(r.who ?? '').trim().toLowerCase());
+        const text = String(r.text ?? '').replace(/\s+/g, ' ').trim();
+        if (!c || text.length < 6) continue;
+        const to = game.s.characters.find((h) => h.name.toLowerCase() === String(r.to ?? '').trim().toLowerCase());
+        lines.push({ who: c.name, npcId: c.companion?.npcId ?? null, text, ...(to ? { to: to.name } : {}) });
+      }
+      return lines.length ? lines.slice(0, plain.length) : null;
+    } catch (err) {
+      this.report(err);
+      return null;
+    }
+  }
+
+  /**
    * Put fresh words to a rolled region before the first scene, on the cheapest model: the
    * descriptions come from tables, and one short call makes them this table's own. Names,
    * places on the map, quests and rewards stay exactly as rolled; only wording changes.
    */
   async prepare(game: Game): Promise<void> {
-    await this.fleshOut(game);
+    // The quests are written apart from the rest, on a stronger model, while the cheap rewording runs.
+    await Promise.all([this.fleshOut(game), this.writeQuests(game)]);
     await this.weaveThreads(game);
+  }
+
+  /**
+   * Write the opening quests of a freshly rolled region as this table's own: a person who cares, a catch the
+   * players can sense, and a first lead, tied to the region's people and places. The rolled hook, catch and
+   * stake are the skeleton; who asks, where it leads and when it is done stay as rolled. One call on the
+   * standard model, before the first scene.
+   */
+  async writeQuests(game: Game): Promise<void> {
+    const s = game.s, setting = s.setting, world = s.world;
+    if (!setting || !world || setting.region !== 'random' || setting.campaign || setting.questsWritten || !setting.plot) return;
+    const quests = s.memory.quests.filter((q) => (q.id === 'main' || q.id === 'side') && q.status === 'active');
+    if (!quests.length) return;
+    const placeName = (id: string | null | undefined) => world.locations.find((l) => l.id === id)?.name ?? '';
+    const brief = {
+      people: s.memory.npcs.map((n) => ({ name: n.name, role: n.role, where: placeName(n.locationId), about: n.description })),
+      places: world.locations.filter((l) => !l.parentId).map((l) => ({ name: l.name, kind: l.kind })),
+      quests: quests.map((q) => ({ id: q.id, title: q.title, summary: q.summary })),
+      heroes: s.characters.map((c) => `${c.name} (${c.className})`),
+    };
+    const de = game.lang === 'de';
+    const language = de
+      ? 'German: natural and idiomatic, Swiss spelling with "ss" instead of "ß", the party addressed as "ihr", official German D&D names'
+      : 'English';
+    const prompt = `A Dungeons & Dragons campaign is about to begin in a freshly rolled region. Its two opening quests were rolled from building blocks and read like generic jobs. Write each one as a quest players will want to follow.
+
+Region: ${setting.name}
+What is going on: ${setting.premise}
+For the Dungeon Master only, what each quest really is (with its catch and what it means to whoever asks) and the region's hidden twist: ${setting.plot}
+How the story opens: ${setting.opening}
+
+The pieces, as JSON:
+${JSON.stringify(brief)}
+
+Answer with one JSON object and nothing else, in this shape:
+{"main": {"title": "...", "summary": "...", "lead": "...", "truth": "..."}, "side": {"title": "...", "summary": "...", "lead": "...", "truth": "..."}}
+
+- Keep each quest's facts: who asks, where it leads, what has to be done and when it is done. The catch and the stake bend to fit them, never the other way round. Do not reveal the hidden twist.
+- "title": in ${language}, two to five words, specific to this quest, never a generic job title like "Hunt the Hunters" or "Clear the Cave". At most 40 characters.
+- "summary": in ${language}, two or three sentences, at most 380 characters, what the players read in their quest log. Name who asks and what they want, show why it matters to that person, and let the players sense the catch as an open question (a doubt, a second voice, a detail that does not fit) without giving away the answer. Concrete details, no filler like "time is running out".
+- "lead": in ${language}, one sentence, at most 160 characters, starting with "${de ? 'Erste Spur:' : 'First lead:'}": a concrete first step, a named person or place from the lists and what they know or saw.
+- "truth": in English, for the Dungeon Master only, at most 450 characters: what is really going on behind the catch, the real choice the heroes face at the end, and how the stake can pay off. It must agree with the brief above.
+- Use only names from the lists; you may mention one new person by role, without a name. No two quests with the same shape or the same kind of catch. No mysterious symbols or secret societies. No markdown.`;
+    try {
+      const call = this.converse(game, 'quests', 'standard', prompt, [], async () => null, 'You are a quest designer for a Dungeons & Dragons game. You answer with exactly the JSON you are asked for.');
+      const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 60_000).unref?.())]);
+      const raw = out?.text ?? '';
+      const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+      if (!json) return;
+      const written = JSON.parse(json) as Record<string, { title?: unknown; summary?: unknown; lead?: unknown; truth?: unknown } | undefined>;
+      // A new adventure may have begun while the model was writing.
+      if (game.s !== s || s.setting !== setting) return;
+      const line = (v: unknown, min: number, max: number) => {
+        if (typeof v !== 'string') return null;
+        let t = v.replace(/\s+/g, ' ').trim().replace(/^["„“]+|["“”]+$/g, '');
+        if (de) t = t.replace(/ß/g, 'ss');
+        return t.length >= min ? t.slice(0, max) : null;
+      };
+      const truths: string[] = [];
+      for (const q of quests) {
+        const w = written[q.id];
+        if (!w) continue;
+        const title = line(w.title, 3, 60), summary = line(w.summary, 40, 400), lead = line(w.lead, 15, 200), truth = line(w.truth, 30, 600);
+        // A title another quest already has would make update_quest match the wrong one.
+        if (title && !s.memory.quests.some((o) => o !== q && o.title.toLowerCase() === title.toLowerCase())) {
+          setting.plot = setting.plot!.split(`quest "${q.title}"`).join(`quest "${title}"`);
+          q.title = title;
+        }
+        if (summary) q.summary = summary;
+        if (lead && q.notes.length <= 1) q.notes = [lead];
+        if (truth) truths.push(`Behind "${q.title}": ${truth}`);
+      }
+      if (truths.length) setting.plot = `${setting.plot} ${truths.join(' ')}`;
+      setting.questsWritten = true;
+    } catch (err) {
+      if (err instanceof SyntaxError) console.warn('[dm] The opening quests came back malformed; keeping the rolled ones.');
+      else this.report(err);
+    }
   }
 
   /**
@@ -766,7 +951,6 @@ Answer with one JSON object and nothing else, mapping each hero id to their thre
     const brief = {
       places: places.map((l) => ({ id: l.id, name: l.name, kind: l.kind, description: l.description })),
       people: s.memory.npcs.map((n) => ({ id: n.id, name: n.name, role: n.role, looks: n.visual.description, description: n.description })),
-      quests: s.memory.quests.map((q) => ({ id: q.id, title: q.title, summary: q.summary })),
     };
     const language = game.lang === 'de' ? 'German (natural and idiomatic)' : 'English';
     const prompt = `A new campaign is about to begin in a freshly rolled region. Its facts are fixed; the wording is generic. Rewrite the wording so this region feels like one particular place with its own history, and so that it fits how the story opens.
@@ -779,24 +963,23 @@ The pieces, as JSON:
 ${JSON.stringify(brief)}
 
 Answer with one JSON object and nothing else, in this shape:
-{"premise": "...", "places": {"<id>": "..."}, "people": {"<id>": "..."}, "quests": {"<id>": "..."}}
+{"premise": "...", "places": {"<id>": "..."}, "people": {"<id>": "..."}}
 
 - "premise": the "What is going on" text rewritten in English, at most 160 words, with two or three concrete local details added (a past event, a rivalry, a rumour) that connect the places and people. Keep every name and every fact.
-- "places", "people", "quests": a new description or summary for each id, in ${language}, one or two sentences each, at most 280 characters. Keep each one's facts, who is involved and where; give people a personality, a want or a secret that touches the region's trouble, and respect the gender their looks give.
-- Never change, translate or invent a name. Do not add new places, people or quests. No markdown.`;
+- "places", "people": a new description for each id, in ${language}, one or two sentences each, at most 280 characters. Keep each one's facts, who is involved and where; give people a personality, a want or a secret that touches the region's trouble, and respect the gender their looks give.
+- Never change, translate or invent a name. Do not add new places or people. No markdown.`;
     try {
       const call = this.converse(game, 'world', 'background', prompt, [], async () => null, 'You are a worldbuilding assistant for a Dungeons & Dragons game. You answer with exactly the JSON you are asked for.');
       const out = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), 45_000).unref?.())]);
       const raw = out?.text ?? '';
       const json = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
       if (!json) return;
-      const flavour = JSON.parse(json) as { premise?: unknown; places?: Record<string, unknown>; people?: Record<string, unknown>; quests?: Record<string, unknown> };
+      const flavour = JSON.parse(json) as { premise?: unknown; places?: Record<string, unknown>; people?: Record<string, unknown> };
       // A new adventure may have begun while the model was writing.
       if (game.s !== s || s.setting !== setting) return;
       const line = (v: unknown, max: number) => (typeof v === 'string' && v.trim().length >= 20 ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null);
       for (const l of places) { const d = line(flavour.places?.[l.id], 400); if (d) l.description = d; }
       for (const n of s.memory.npcs) { const d = line(flavour.people?.[n.id], 400); if (d) n.description = d; }
-      for (const q of s.memory.quests) { const d = line(flavour.quests?.[q.id], 400); if (d) q.summary = d; }
       const premise = line(flavour.premise, 1600);
       // The premise must still name the places the rolled one named.
       if (premise && places.filter((l) => !l.parentId).every((l) => !setting.premise.includes(l.name) || premise.includes(l.name))) setting.premise = premise;
@@ -877,11 +1060,12 @@ function playerHeroes(game: Game, playerName: string): string {
   return heroes.length === 1 ? ` (who plays ${heroes[0]})` : ` (who plays ${heroes.join(', ')}; unless they say which hero acts, treat it as the party acting)`;
 }
 
-export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void): ClaudeDM | null {
+export function createDM(env: NodeJS.ProcessEnv, onUsage?: (sample: UsageSample) => void, extra: { onTool?: (table: string, name: string, input: Record<string, unknown>) => void; models?: (m: ModelConfig) => ModelConfig } = {}): ClaudeDM | null {
   if (!env.ANTHROPIC_API_KEY) return null;
   const effort = (['low', 'medium', 'high', 'xhigh', 'max'] as const).find((e) => e === env.HEARTHFORGE_DM_EFFORT) ?? 'low';
   const cacheTtl = env.HEARTHFORGE_DM_CACHE_TTL?.trim() === '5m' ? '5m' : '1h';
-  return new ClaudeDM({ models: resolveModels(env), effort, apiKey: env.ANTHROPIC_API_KEY, onUsage, cacheTtl });
+  const models = resolveModels(env);
+  return new ClaudeDM({ models: extra.models ? extra.models(models) : models, effort, apiKey: env.ANTHROPIC_API_KEY, onUsage, onTool: extra.onTool, cacheTtl });
 }
 
 /** What a start by surprise did, in the words the Dungeon Master narrates from. */

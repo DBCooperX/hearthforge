@@ -1,11 +1,14 @@
 import { CLASS_INFO } from '../../../shared/content';
+import { levelUpWaiting } from './LevelUp';
 import { BEAST_FORMS, shownResources } from '../../../shared/classes';
 import { MAX_LEVEL, XP_THRESHOLDS, type Character, type CompanionStance, type GameState, type InvLoc } from '../../../shared/types';
 import { artOfCharacter, companionFace, heroPortraitUrl } from '../game/heroArt';
 import { playerId } from '../net';
 import { useT } from '../i18n';
+import { Hint } from '../ui/Hint';
+import { Rich } from './Guide';
 import { classLabel, conditionHelp } from '../game/util';
-import { FeatureGlyph, UiGlyph } from '../ui/Glyph';
+import { FeatureGlyph, Glyph, UiGlyph } from '../ui/Glyph';
 import { itemDef } from '../../../shared/items';
 
 interface Props {
@@ -30,7 +33,7 @@ const STANCE_HELP: Record<CompanionStance, string> = {
 const MIME = 'application/x-hearthforge-item';
 
 
-function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
+export function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; max: number; temp?: number }) {
   const t = useT();
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   return (
@@ -45,7 +48,7 @@ function Bar({ kind, value, max, temp }: { kind: 'hp' | 'mana'; value: number; m
  * In a fight, what a hero still has: action, bonus action and reaction on the hero whose turn it
  * is, and the reaction on everyone else, as the same pips as the hotbar. Spent ones empty.
  */
-function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
+export function TurnPips({ state, c, active }: { state: GameState; c: Character; active: boolean }) {
   const t = useT();
   const combat = state.phase === 'combat' ? state.combat : null;
   if (!combat || c.dead || c.hp <= 0 || !combat.order.some((o) => o.id === c.id)) return null;
@@ -65,6 +68,33 @@ function TurnPips({ state, c, active }: { state: GameState; c: Character; active
   );
 }
 
+/**
+ * Hit points (and mana, where the hero has it) as arcs around the portrait: the slim party strip beside
+ * the story page shows only these. Hidden by CSS wherever the full cards are shown.
+ */
+export function VitalRing({ c }: { c: Character }) {
+  const t = useT();
+  const R = 33, C = 2 * Math.PI * R;
+  const hp = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
+  const mana = c.maxMana > 0 ? Math.max(0, Math.min(1, c.mana / c.maxMana)) : null;
+  // With mana the ring is shared: hit points take the left 62%, mana the right 30%, with gaps between.
+  const hpSpan = mana === null ? 1 : 0.62, manaSpan = 0.3, gap = 0.04;
+  const say = mana === null
+    ? `${t('Hit points')}: ${c.hp} / ${c.maxHp}`
+    : `${t('Hit points')}: ${c.hp} / ${c.maxHp} · ${t('Mana (spell points)')}: ${c.mana} / ${c.maxMana}`;
+  return (
+    <svg className="vital-ring" viewBox="0 0 72 72" role="img" aria-label={say}>
+      <title>{say}</title>
+      <circle className="vr-track" cx="36" cy="36" r={R} strokeDasharray={`${C * hpSpan} ${C}`} transform={`rotate(${mana === null ? -90 : 90 + 360 * gap / 2} 36 36)`} />
+      <circle className="vr-hp" cx="36" cy="36" r={R} strokeDasharray={`${C * hpSpan * hp} ${C}`} transform={`rotate(${mana === null ? -90 : 90 + 360 * gap / 2} 36 36)`} />
+      {mana !== null && <>
+        <circle className="vr-track" cx="36" cy="36" r={R} strokeDasharray={`${C * manaSpan} ${C}`} transform={`rotate(${90 + 360 * (hpSpan + gap * 1.5)} 36 36)`} />
+        <circle className="vr-mana" cx="36" cy="36" r={R} strokeDasharray={`${C * manaSpan * mana} ${C}`} transform={`rotate(${90 + 360 * (hpSpan + gap * 1.5)} 36 36)`} />
+      </>}
+    </svg>
+  );
+}
+
 export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onGive, onSheet, onLevelUp, onCompanion }: Props) {
   const t = useT();
   return (
@@ -74,7 +104,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
         const down = c.hp <= 0 && !c.dead;
         const mine = c.ownerId === playerId;
         const owner = state.players.find((p) => p.id === c.ownerId);
-        const cls = ['card', c.id === selectedId && 'selected', c.id === activeId && 'active', c.dead && 'dead', down && 'down', targeting && 'targetable'].filter(Boolean).join(' ');
+        const cls = ['card', c.id === selectedId && 'selected', c.id === activeId && 'active', c.dead && 'dead', down && 'down', targeting && 'targetable', mine && levelUpWaiting(c) && 'can-level', c.conditions.length > 0 && 'has-conditions'].filter(Boolean).join(' ');
         return (
           <div
             key={c.id}
@@ -90,13 +120,14 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
             }}
           >
             <div className="portrait" style={{ borderColor: CLASS_INFO[c.classId].color }}>
+              <VitalRing c={c} />
               <img className="hero-art" src={heroPortraitUrl(artOfCharacter(c, state.items))} alt="" />
               <span className="ac" title={t('Armor Class')}>{c.ac}</span>
             </div>
             <div className="info">
               <div className="name">
                 <b title={c.name}>{c.name}</b>
-                {c.heroic && <span className="heroic-spark" title={t('Inspiration: the next failed check is rolled again')} aria-label={t('Inspiration: the next failed check is rolled again')}><UiGlyph id="inspiration" emoji="✨" /></span>}
+                {c.heroic && <span className="heroic-spark" title={t('Inspiration: the next failed check is rolled again')} aria-label={t('Inspiration: the next failed check is rolled again')}><UiGlyph id="inspiration" /></span>}
                 <button className="link sheet-link" title={t('Character sheet (c)')} onClick={(e) => { e.stopPropagation(); onSheet(c); }}>{classLabel(c, t)} {c.level}</button>
               </div>
               <Bar kind="hp" value={c.hp} max={c.maxHp} temp={c.tempHp} />
@@ -104,16 +135,16 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
               <div className="xpbar" title={c.level < MAX_LEVEL ? t('{xp} / {next} XP to level {level}', { xp: c.xp, next: XP_THRESHOLDS[c.level], level: c.level + 1 }) : `${c.xp} XP`}>
                 <div style={{ width: `${c.level < MAX_LEVEL ? Math.min(100, ((c.xp - XP_THRESHOLDS[c.level - 1]) / (XP_THRESHOLDS[c.level] - XP_THRESHOLDS[c.level - 1])) * 100) : 100}%` }} />
               </div>
-              {mine && c.pending.length > 0 && <button className="levelup-badge" onClick={(e) => { e.stopPropagation(); onLevelUp(c); }}><UiGlyph id="level_up" emoji="⬆" /> {t('Level up')}</button>}
+              {mine && levelUpWaiting(c) && <button className="levelup-badge" onClick={(e) => { e.stopPropagation(); onLevelUp(c); }}><UiGlyph id="level_up" /> {t('Level up')}</button>}
               {shownResources(c).length > 0 && (
                 <div className="uses">
-                  {shownResources(c).map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={`${t(r.def.name)}: ${r.left} / ${r.max}`}><FeatureGlyph id={r.def.id} emoji={r.def.icon} /> {r.left}</span>)}
+                  {shownResources(c).map((r) => <span key={r.def.id} className={r.left ? '' : 'out'} title={`${t(r.def.name)}: ${r.left} / ${r.max}`}><FeatureGlyph id={r.def.id} /> {r.left}</span>)}
                 </div>
               )}
               <div className="conditions">
                 <TurnPips state={state} c={c} active={c.id === activeId} />
-                {c.form && BEAST_FORMS[c.form] && <span className="chip form" title={t('Wild Shape')}>{BEAST_FORMS[c.form].icon} {t(BEAST_FORMS[c.form].name)}</span>}
-                {c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}
+                {c.form && BEAST_FORMS[c.form] && <span className="chip form" title={t('Wild Shape')}><Glyph keys={[`feature:wild_shape_${c.form}`, 'feature:wild_shape']} /> {t(BEAST_FORMS[c.form].name)}</span>}
+                {c.conditions.map((x) => <Hint key={x} title={t(x)} text={conditionHelp(x, t) ? <Rich text={conditionHelp(x, t)!} /> : undefined}><span className={`chip ${x}`} tabIndex={0}>{t(x)}</span></Hint>)}
                 {down && !c.conditions.includes('stable') && (
                   <span className="saves" title={t('Death saves')}>
                     {'●'.repeat(c.deathSaves.successes)}{'○'.repeat(3 - c.deathSaves.successes)} <i>{'✖'.repeat(c.deathSaves.failures)}</i>
@@ -162,7 +193,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
                     <TurnPips state={state} c={c} active={c.id === activeId} />
                     {c.dead ? <span className="chip">{t('fallen')}</span> : <span className={`chip stance ${info.stance}`} title={t(STANCE_HELP[info.stance])}>{t(STANCE_LABELS[info.stance])}</span>}
                     <span className="chip weapon" title={t('Weapon in hand')}>{weapon ? t(weapon) : t('unarmed')}</span>
-                    {c.conditions.map((x) => <span key={x} className={`chip ${x}`} title={conditionHelp(x, t)}>{t(x)}</span>)}
+                    {c.conditions.map((x) => <Hint key={x} title={t(x)} text={conditionHelp(x, t) ? <Rich text={conditionHelp(x, t)!} /> : undefined}><span className={`chip ${x}`} tabIndex={0}>{t(x)}</span></Hint>)}
                     {down && !c.conditions.includes('stable') && (
                       <span className="saves" title={t('Death saves')}>
                         {'●'.repeat(c.deathSaves.successes)}{'○'.repeat(3 - c.deathSaves.successes)} <i>{'✖'.repeat(c.deathSaves.failures)}</i>
@@ -175,7 +206,7 @@ export function PartyPanel({ state, selectedId, activeId, targeting, onPick, onG
           })}
         </section>
       )}
-      <div className="gold" title={t('Party gold')}><UiGlyph id="gold" emoji="🪙" /> {state.gold} {t('gp')}</div>
+      <div className="gold" title={t('Party gold')}><UiGlyph id="gold" /> {state.gold} {t('gp')}</div>
     </aside>
   );
 }

@@ -23,3 +23,16 @@ Layout:
 - `client/src/` the React UI. `theme.css` holds the colour tokens and `forge.css` the logo-specific rules.
 
 Saves from before the open world cannot be converted: such a table keeps its players and starts a new adventure.
+
+## Code that reads prose
+
+Several parts of the server and client read what the Dungeon Master wrote: who speaks in a paragraph, which names belong to whom, "three days ago", which language a reply is in, how a person left, what a description says about someone. Every one of them was first written against neat English examples, and the live bugs came from the cases nobody tried: a name inside a quote, a third person, "er" for someone else, a clock hour in the text.
+
+The rule, for people and for Claude threads alike:
+
+1. **Before** you change or add code that reads prose, write down at least 10 variations of the text it will meet. Include German (Swiss "ss", "ihr" and "du" forms) as well as English, a name inside a quote, a third person who is only mentioned, someone nameless, a possessive, an empty or half-open quote, and the plain case.
+2. Put them in the bank, `server/test/prose-bank/` (data) and `server/test/prose-bank.test.ts` (runner), with the result you expect from every reader the text passes through. No AI is called, so it runs with `npm test`.
+3. Only then change the code, until the bank passes.
+4. A bug found in a live game goes into the bank first, as a failing case, and then gets fixed.
+
+A case with a `known` note is a bug that is already written down: it still runs and a failure only shows in the output. Fix it and delete the note.

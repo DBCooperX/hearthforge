@@ -1,6 +1,7 @@
 // Overworld state and procedural generation. The server keeps the true terrain;
 // players (and the route planner) only ever see hexes they have explored.
 
+import type { WeatherOverride } from '../../../shared/weather';
 import { HEX_MILES, UNKNOWN, direction, findRoute, hexDistance, neighbors, type Hex, type TerrainCode } from '../../../shared/hex';
 import type { Deed, Location, Mystery, Npc, Quest } from '../../../shared/types';
 import { hashSeed, seedStream, type RegionChoice, type StartOptions } from '../../../shared/start';
@@ -12,6 +13,8 @@ import { PREMISE_HOURS, campaignRegion, classicRegion, openingFor, premiseTheme,
 import type { CampaignDigest } from '../campaign/library';
 
 import type { SecretState, TimelineEvent } from './timeline';
+import type { FactState } from './facts';
+import type { Handout } from '../../../shared/handouts';
 
 export interface LocationState extends Omit<Location, 'dungeon'> {
   /** The party knows this place exists and where it is. */
@@ -25,7 +28,7 @@ export interface NpcState extends Npc {
   met: boolean;
 }
 
-export interface QuestState extends Quest {
+interface QuestState extends Quest {
   rewardXp?: number;
   rewardGold?: number;
 }
@@ -40,6 +43,8 @@ export interface WorldState {
   explored: string;
   party: Hex;
   minutes: number;
+  /** Weather the Dungeon Master called for, while it lasts. Missing or null: the natural weather (shared/weather.ts). */
+  weather?: WeatherOverride | null;
   placeId: string | null;
   locations: LocationState[];
 }
@@ -77,10 +82,16 @@ export interface MemoryState {
   timeline: TimelineEvent[];
   /** Revelations held back until their condition is met. Missing in saves from before the timeline. */
   secrets: SecretState[];
+  /** Questions of the story with their settled answers and what people told the party. Missing in older saves. */
+  facts: FactState[];
+  /** Letters, maps and posters the party holds. Missing in saves from before handouts. */
+  handouts: Handout[];
+  /** Promises, debts, threats and deadlines still open, taken from the story by the check of each reply. Missing in older saves. */
+  promises?: { id: string; who: string; what: string; day: number }[];
 }
 
 /** Where and how this table's story is set. Saved with the game; tables from before start options have none. */
-export interface HeroThread {
+interface HeroThread {
   characterId: string;
   backstory: string;
   hook: string;
@@ -93,6 +104,10 @@ export interface SettingState {
   premise: string;
   /** The quests' real stakes and the region's hidden twist, for the Dungeon Master. English. Missing for the classic region and older saves. */
   plot?: string;
+  /** Which hook, side quest, twist, catches and stakes a rolled region drew; the story ledger keeps them, so later tables draw others. */
+  kit?: string[];
+  /** The AI has written the opening quests' own words for this table. */
+  questsWritten?: boolean;
   /** How the story opens, for the Dungeon Master. English. */
   opening: string;
   /** How the story opens, for the players, when no AI tells it. */
@@ -268,7 +283,7 @@ function wildStart(home: Hex, shore: boolean, locations: SeedLocation[], cells: 
   return choice;
 }
 
-export interface NewWorld {
+interface NewWorld {
   world: WorldState;
   memory: MemoryState;
   setting: SettingState;
@@ -300,10 +315,10 @@ export function hourIn(text: string): number | null {
  * streams of random numbers, so the same seed, region and premise always give the same map,
  * places, people and quests, and changing the premise does not redraw the map.
  */
-export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { id: string; digest: CampaignDigest }): NewWorld {
+export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { id: string; digest: CampaignDigest }, used?: ReadonlyMap<string, number>): NewWorld {
   const { seed } = start;
   const premiseId = book ? 'campaign' : resolvePremise(start);
-  const region = book ? campaignRegion(book.digest, seed, lang) : start.region === 'random' ? randomRegion(seed, lang, premiseTheme(premiseId)) : classicRegion(lang);
+  const region = book ? campaignRegion(book.digest, seed, lang) : start.region === 'random' ? randomRegion(seed, lang, premiseTheme(premiseId), used) : classicRegion(lang);
   const width = WORLD_WIDTH, height = WORLD_HEIGHT;
   const cells = generateTerrain(width, height, seedStream(seed, `terrain|${start.region}`), region.terrain);
   const idx = (h: Hex) => h.r * width + h.q;
@@ -360,7 +375,7 @@ export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { i
       id: n.id, name: n.name, role: n.role, description: n.description, disposition: n.disposition, locationId: n.locationId,
       notes: [], origin: 'seed', visual: { description: n.appearance, imageId: null }, met: false,
     })),
-    quests: region.quests.map((q) => ({ id: q.id, title: q.title, status: 'active', summary: q.summary, notes: [], rewardXp: q.rewardXp, rewardGold: q.rewardGold })),
+    quests: region.quests.map((q) => ({ id: q.id, title: q.title, status: 'active', summary: q.summary, notes: [...(q.notes ?? [])], rewardXp: q.rewardXp, rewardGold: q.rewardGold })),
     deeds: [],
     journal: [],
     chronicle: '',
@@ -368,11 +383,13 @@ export function generateWorld(start: StartOptions, lang: Lang = 'en', book?: { i
     mysteries: [],
     timeline: [],
     secrets: [],
+    facts: [],
+    handouts: [],
   };
   const lair = region.locations.find((l) => l.id === 'lair') ?? region.locations.find((l) => l.questId);
   const dist = lair ? `about ${hexDistance(home, lair) * HEX_MILES} miles ${direction(home, lair)}` : 'not far';
   const setting: SettingState = {
-    name: region.name, premise: region.premise.replace('{dist}', dist), ...(region.plot ? { plot: region.plot } : {}), opening: opening.opening, intro: opening.intro,
+    name: region.name, premise: region.premise.replace('{dist}', dist), ...(region.plot ? { plot: region.plot } : {}), ...(region.kit ? { kit: region.kit } : {}), opening: opening.opening, intro: opening.intro,
     startMinutes, seed, region: start.region, premiseId, custom: premiseId === 'custom' ? start.custom.trim() : '',
     ...(book ? { campaign: { id: book.id, title: book.digest.title, digest: book.digest, focus: null, read: [] } } : {}),
   };

@@ -1,0 +1,85 @@
+/* Handouts as props, and the "Previously on…" card. Paper, ink, wax and nails are drawn here; nothing is downloaded. */
+.ho-defs { position: absolute; width: 0; height: 0; }
+
+.handout-prop { position: relative; margin: 0 auto; width: min(100%, 460px); color: #2c1e12; font-family: var(--font-story); transform: rotate(var(--ho-tilt, 0deg)); }
+.handout-prop.large { width: min(92vw, 560px); font-size: 1.12em; }
+.handout-prop .ho-paper { position: absolute; inset: 0; background: var(--paper-grain), linear-gradient(165deg, #f0e2bd 0%, #e4cf9f 55%, #d6bd88 100%); background-blend-mode: multiply, normal; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); }
+.handout-prop .ho-body { position: relative; padding: 30px 34px 34px; display: grid; gap: 10px; }
+.handout-prop p { margin: 0; line-height: 1.42; }
+.handout-prop .ho-title { margin: 0; font-family: var(--font-head); font-weight: 700; font-size: 1.02em; letter-spacing: 0.04em; color: #5a3a1d; text-transform: none; }
+
+/* Letter: slanted hand on a sheet, a signature and a wax seal. */
+.ho-letter .ho-body { font-style: italic; font-size: 1.08em; padding-bottom: 66px; }
+.ho-letter .ho-paper { background-image: var(--paper-grain), repeating-linear-gradient(180deg, transparent 0 25px, rgba(110, 76, 38, 0.11) 25px 26px), linear-gradient(165deg, #f2e5c2 0%, #e6d2a3 60%, #d8c08c 100%); }
+.ho-to { font-style: normal; font-size: 0.86em; color: #6a5236; }
+.ho-sign { text-align: right; font-size: 1.18em; color: #3d2a17; padding-right: 74px; }
+.ho-seal { position: absolute; right: 22px; bottom: 14px; width: 64px; height: 64px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); transform: rotate(-9deg); }
+
+/* Poster: nailed up, bold lettering, a ruled gap, a reward. */
+.ho-poster { text-align: center; }
+.ho-poster .ho-paper { background-image: var(--paper-grain), linear-gradient(170deg, #e8d7ad 0%, #d9c18b 100%); outline: 2px solid rgba(80, 52, 24, 0.5); outline-offset: -14px; }
+.ho-poster .ho-body { padding: 36px 40px 38px; gap: 8px; }
+.ho-wanted { font-family: var(--font-head); font-weight: 700; font-size: 2.1em; letter-spacing: 0.22em; text-transform: uppercase; color: #3a1d10; line-height: 1.1; }
+.ho-name { margin: 0; font-family: var(--font-head); font-weight: 700; font-size: 1.45em; color: #5b1e12; text-transform: none; letter-spacing: 0.03em; }
+.ho-rule { height: 3px; border-top: 1px solid #5a3a1d; border-bottom: 1px solid #5a3a1d; margin: 2px 14%; }
+.ho-reward { font-family: var(--font-head); font-weight: 700; font-size: 1.5em; color: #4a2a10; display: grid; line-height: 1.1; margin-top: 4px; }
+.ho-reward small { font-size: 0.5em; letter-spacing: 0.3em; text-transform: uppercase; color: #6a5236; }
+.ho-by { font-style: italic; color: #6a5236; font-size: 0.92em; }
+.ho-nail { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d8d2c6, #5d574f 62%, #25211d); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55); z-index: 2; }
+.ho-nail.tl { left: 12px; top: 12px; } .ho-nail.tr { right: 12px; top: 12px; }
+.ho-nail.bl { left: 12px; bottom: 12px; } .ho-nail.br { right: 12px; bottom: 12px; }
+
+/* Map: parchment with a drawn coast, hills, a river and a dotted way. */
+.ho-map .ho-paper { background-image: var(--paper-grain), radial-gradient(ellipse at 50% 45%, #ecdcb4 0%, #dcc28c 70%, #c6a86c 100%); }
+.ho-map .ho-body { padding: 22px 22px 24px; gap: 8px; }
+.ho-mapdraw { width: 100%; height: auto; display: block; }
+.ho-land { fill: rgba(236, 222, 176, 0.9); stroke: none; }
+.ho-shore { fill: none; stroke: #6b4a28; stroke-width: 2.2; stroke-linejoin: round; stroke-dasharray: 1 0; }
+.ho-river { fill: none; stroke: #5e86a0; stroke-width: 3; stroke-linecap: round; opacity: 0.85; }
+.ho-hill { fill: none; stroke: #7a5732; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ho-way { fill: none; stroke: #9a2f1c; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+.ho-x { stroke: #9a2f1c; stroke-width: 3; stroke-linecap: round; fill: none; }
+.ho-place { font-family: Alegreya, Georgia, serif; font-style: italic; font-size: var(--fs-sm); fill: #2c1e12; paint-order: stroke; stroke: rgba(236, 222, 176, 0.85); stroke-width: 3px; }
+.ho-rose { fill: #6b4a28; stroke: #6b4a28; stroke-width: 1; }
+.ho-rose circle { stroke: #6b4a28; }
+.ho-rose text { font-family: Cinzel, Georgia, serif; font-size: var(--fs-xs); font-weight: 700; stroke: none; text-anchor: middle; }
+.ho-cartouche { text-align: center; font-family: var(--font-head); font-weight: 700; letter-spacing: 0.08em; color: #5a3a1d; }
+.ho-caption { text-align: center; font-style: italic; font-size: 0.95em; }
+
+/* Note: a small torn scrap in a quick hand. */
+.ho-note { width: min(100%, 360px); }
+.handout-prop.ho-note.large { width: min(92vw, 440px); }
+.ho-note .ho-paper { background-image: var(--paper-grain), linear-gradient(160deg, #eadbb4 0%, #d9c395 100%); }
+.ho-note .ho-body { font-style: italic; padding: 24px 26px 28px; }
+
+/* Opened large. */
+.handout-viewer { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: rgba(8, 6, 4, 0.78); cursor: zoom-out; overflow: auto; }
+.handout-stage { display: grid; gap: 12px; max-height: 96vh; cursor: default; }
+.handout-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-family: var(--font-head); letter-spacing: 0.06em; }
+.handout-viewer .handout-prop { transform: rotate(var(--ho-tilt, 0deg)); max-height: calc(92vh - 60px); overflow: visible; }
+
+/* The card in the story and the page in the journal. */
+.event.ev-handout .ev-open { margin-left: auto; align-self: center; white-space: nowrap; }
+.entry .handout-page { display: grid; gap: 14px; justify-items: center; padding: 6px 0 12px; }
+.entry .handout-page .page-button { justify-self: center; }
+.handout-mark { display: inline-block; width: 22px; height: 28px; border-radius: 2px; background: var(--paper-grain), linear-gradient(160deg, #eadbb4, #d2b97f); border: 1px solid #8a6b3d; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); position: relative; flex: none; }
+.handout-mark::after { content: ''; position: absolute; left: 4px; right: 4px; top: 8px; height: 8px; background: repeating-linear-gradient(180deg, #6a5236 0 1px, transparent 1px 4px); opacity: 0.55; }
+.handout-mark.map::after { top: 6px; height: 14px; border: 1px dashed #9a2f1c; background: none; border-radius: 3px; opacity: 0.8; }
+.handout-mark.poster { border-color: #5a3a1d; }
+.handout-mark.poster::after { top: 5px; height: 4px; left: 3px; right: 3px; background: #3a1d10; opacity: 0.8; box-shadow: 0 7px 0 -1px #6a5236, 0 12px 0 -1px #6a5236; }
+.handout-mark.note { transform: rotate(-5deg) scale(0.9); }
+
+/* "Previously on…": a recap card with its own picture. */
+article.recap { position: relative; border: 1px solid rgba(230, 183, 101, 0.4); border-radius: 6px; padding: 14px 18px 16px; margin: 14px 0; background: linear-gradient(180deg, rgba(40, 31, 22, 0.9), rgba(26, 20, 15, 0.9)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+article.recap.enter { animation: recap-in 700ms ease-out both; }
+article.recap header { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-head); color: var(--gold); letter-spacing: 0.1em; text-transform: uppercase; font-size: 0.95em; margin-bottom: 8px; }
+article.recap header small { margin-left: auto; text-transform: none; letter-spacing: 0; color: var(--muted); font-family: var(--font-body); }
+article.recap p { font-family: var(--font-story); font-style: italic; font-size: 1.06em; line-height: 1.5; }
+article.recap p + p { margin-top: 8px; }
+@keyframes recap-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { article.recap.enter { animation: none; } }
+@media (max-width: 640px) {
+  .handout-prop .ho-body { padding: 24px 24px 28px; }
+  .ho-poster .ho-body { padding: 30px 28px 32px; }
+  .ho-wanted { font-size: 1.7em; }
+}

@@ -7,6 +7,7 @@ import type { VoiceManifest } from '../../shared/voice';
 import { SESSION_HEADER, accountSession } from './account';
 import { useT } from './i18n';
 import { music } from './music';
+import { playerId } from './net';
 import { addToQueue, speaksBattleLine, takeFromQueue } from '../../shared/battleNarration';
 import { getPrefs, masterLevel, onMasterChange } from './ui/prefs';
 
@@ -15,7 +16,7 @@ const KEY = 'hearthforge.narrator';
 const MAX_QUEUE = 3;
 
 interface Settings { muted: boolean; volume: number }
-export interface NarratorSnapshot extends Settings {
+interface NarratorSnapshot extends Settings {
   manifest: VoiceManifest;
   /** The story entry being read, if any. */
   playing: number | null;
@@ -33,7 +34,7 @@ function storedSettings(): Settings {
 
 interface Job { table: string; entry: number; /** A line of a fight: only the newest waits, and it goes stale. */ battle: boolean; at: number }
 
-export class NarratorPlayer {
+class NarratorPlayer {
   private settings = storedSettings();
   private manifest: VoiceManifest = { enabled: false, provider: 'off', langs: [] };
   private queue: Job[] = [];
@@ -179,7 +180,9 @@ export function useNarrator(state: GameState | null) {
     if (!narrator.speaks(state.language)) return;
     const mode = getPrefs().battleNarration;
     for (const l of state.log) {
-      if (l.id <= prev.last || l.kind !== 'dm') continue;
+      if (l.id <= prev.last || (l.kind !== 'dm' && l.kind !== 'recap')) continue;
+      // A recap is read to the player it was written for, not to the whole table.
+      if (l.kind === 'recap' && l.forPlayer !== playerId) continue;
       if (l.battle && !speaksBattleLine(mode, l.battle)) continue;
       narrator.enqueue(state.room, l.id, !!l.battle);
     }

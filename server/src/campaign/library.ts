@@ -34,13 +34,13 @@ export interface CampaignDigest {
   gists: Record<string, string>;
 }
 
-export interface StoredBook {
+interface StoredBook {
   sections: Section[];
   digest: CampaignDigest | null;
 }
 
 /** Reads a book with the AI: returns its digest. `progress` goes from 0 to 1. */
-export type BookReader = (id: string, book: Book, progress: (p: number) => void) => Promise<CampaignDigest | null>;
+type BookReader = (id: string, book: Book, progress: (p: number) => void) => Promise<CampaignDigest | null>;
 
 export class CampaignError extends Error {
   constructor(readonly code: string) { super(code); }
@@ -207,7 +207,7 @@ export class CampaignLibrary {
 }
 
 /** Without an AI to read it, a book still gets an index of its sections. */
-export function plainDigest(book: Book): CampaignDigest {
+function plainDigest(book: Book): CampaignDigest {
   const intro = book.sections[0]?.text.slice(0, 1200) ?? '';
   return {
     title: book.title, levels: '', blurb: '', overview: intro, opening: 'Open the way the first section of the book does.', system: '', theme: 'vale', region: '',

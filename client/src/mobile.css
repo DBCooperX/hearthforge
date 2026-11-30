@@ -27,7 +27,7 @@
   /* Story and fight keep the party in view as a strip of portraits with their bars. */
   .game[data-pane='story'] > .party, .game[data-pane='fight'] > .party {
     display: flex; flex: none; flex-direction: row; gap: 6px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden;
-    border-right: none; border-bottom: 1px solid #564f48; box-shadow: none; scrollbar-width: none;
+    border-right: none; border-bottom: 1px solid var(--line-hi); box-shadow: none; scrollbar-width: none;
   }
   .game[data-pane='story'] > .party::-webkit-scrollbar, .game[data-pane='fight'] > .party::-webkit-scrollbar { display: none; }
   .game[data-pane='story'] > .party > h2, .game[data-pane='fight'] > .party > h2,
@@ -40,27 +40,27 @@
   .game[data-pane='story'] > .party .portrait img.hero-art, .game[data-pane='fight'] > .party .portrait img.hero-art { width: 40px; height: 40px; }
   .game[data-pane='story'] > .party .portrait .ac, .game[data-pane='fight'] > .party .portrait .ac { display: none; }
   .game[data-pane='story'] > .party .info, .game[data-pane='fight'] > .party .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .game[data-pane='story'] > .party .name, .game[data-pane='fight'] > .party .name { font-size: 13px; line-height: 1.1; }
+  .game[data-pane='story'] > .party .name, .game[data-pane='fight'] > .party .name { font-size: var(--fs-xs); line-height: 1.1; }
   .game[data-pane='story'] > .party .name b, .game[data-pane='fight'] > .party .name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game[data-pane='story'] > .party .sheet-link, .game[data-pane='fight'] > .party .sheet-link,
   .game[data-pane='story'] > .party .xpbar, .game[data-pane='fight'] > .party .xpbar,
   .game[data-pane='story'] > .party .uses, .game[data-pane='fight'] > .party .uses,
   .game[data-pane='story'] > .party .conditions .owner, .game[data-pane='fight'] > .party .conditions .owner { display: none; }
-  .game[data-pane='story'] > .party .conditions, .game[data-pane='fight'] > .party .conditions { flex-wrap: nowrap; overflow: hidden; font-size: 10px; }
+  .game[data-pane='story'] > .party .conditions, .game[data-pane='fight'] > .party .conditions { flex-wrap: nowrap; overflow: hidden; font-size: var(--fs-micro); }
   .game[data-pane='story'] > .party .bar, .game[data-pane='fight'] > .party .bar { height: 11px; }
-  .game[data-pane='story'] > .party .bar span, .game[data-pane='fight'] > .party .bar span { line-height: 9px; font-size: 9.5px; }
-  .game[data-pane='story'] > .party .levelup-badge, .game[data-pane='fight'] > .party .levelup-badge { font-size: 10px; padding: 1px 6px; }
+  .game[data-pane='story'] > .party .bar span, .game[data-pane='fight'] > .party .bar span { line-height: 9px; font-size: var(--fs-micro); }
+  .game[data-pane='story'] > .party .levelup-badge, .game[data-pane='fight'] > .party .levelup-badge { font-size: var(--fs-micro); padding: 1px 6px; }
 
   /* The tab bar. */
   .mobile-tabs {
     display: flex; flex: none; gap: 2px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
-    background: var(--iron-grain), linear-gradient(#1c1917, #141210); border-top: 1px solid #564f48;
+    background: var(--iron-grain), linear-gradient(#1c1917, #141210); border-top: 1px solid var(--line-hi);
     box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.35);
   }
   .mtab {
     flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     background: none; border: 1px solid transparent; border-radius: 8px; color: var(--muted);
-    font-family: var(--font-story); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase;
+    font-family: var(--font-story); font-size: var(--fs-xs); letter-spacing: 0.04em; text-transform: uppercase;
     -webkit-tap-highlight-color: transparent;
   }
   .mtab.on { color: #f6dfae; background: rgba(238, 143, 60, 0.12); border-color: rgba(217, 168, 81, 0.45); }
@@ -70,7 +70,7 @@
 
 /* A tablet upright has room for the story under the battle, so the fight pane shows both and the story tab goes. */
 @media (min-width: 641px) and (max-width: 1000px) {
-  .game[data-battle][data-pane='fight'] > .story.compact { display: flex; flex: 0 0 34%; border-top: 1px solid #564f48; }
+  .game[data-battle][data-pane='fight'] > .story.compact { display: flex; flex: 0 0 34%; border-top: 1px solid var(--line-hi); }
   .mobile-tabs .mtab.phone-only { display: none; }
   .game[data-pane='story'] > .party .card, .game[data-pane='fight'] > .party .card { width: 180px; }
 }
@@ -102,7 +102,7 @@
   .hb-slot .hk { display: none; }
 }
 @media (max-width: 640px) {
-  .map-legend { font-size: 11px; padding: 4px 8px; left: 6px; bottom: 6px; max-width: calc(100% - 12px); }
+  .map-legend { font-size: var(--fs-micro); padding: 4px 8px; left: 6px; bottom: 6px; max-width: calc(100% - 12px); }
   .map-controls { top: 6px; right: 6px; }
   .turnbar { padding: 5px 8px; gap: 6px; }
 }
@@ -117,13 +117,13 @@
   .bookmarks::-webkit-scrollbar { display: none; }
   .bookmarks .tabbar-tab { flex: 0 0 auto; white-space: nowrap; }
   /* The map window: a one-line title and a hex map that fits its box. */
-  .win.bigmap .win-head h1 { font-size: 15px; letter-spacing: 0.08em; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .win.bigmap .win-head h1 { font-size: var(--fs-md); letter-spacing: 0.08em; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .win.bigmap .win-body { padding: 10px; }
   .win.bigmap .hexmap svg, .hexmap svg { width: 100%; height: auto; max-height: calc(100dvh - 300px); }
   .win.bigmap .maptabs { max-width: none; }
 }
 @media (pointer: coarse) {
-  .hexmap-hint { min-height: 32px; font-size: 14px; display: flex; align-items: center; }
+  .hexmap-hint { min-height: 32px; font-size: var(--fs-sm); display: flex; align-items: center; }
   .maptabs button, .bookmarks .tabbar-tab, .home-tab-btn, .win-close { min-height: 44px; }
   .win-close { min-width: 44px; }
   .kbd, .win-head .hotkey, .hotkey { display: none; }
@@ -138,11 +138,174 @@
   .inn-table th:first-child, .inn-table td:first-child { position: sticky; left: 0; background: #1d1916; z-index: 1; }
   .inn-table tr.inn-subrow td:first-child { position: static; }
   /* Settings rows that sat in two columns stack. */
-  .win-body .row, .win-body .field-row { flex-wrap: wrap; }
+  .win-body .row { flex-wrap: wrap; }
   .win-body input, .win-body select { max-width: 100%; }
 }
 @media (pointer: coarse) {
   /* A drop area cannot be dropped on: leave the button, drop the instruction to drop. */
   .art-drop > b:not(.busy) { display: none; }
   .art-drop { border-style: solid; }
+}
+
+/* ---------- a phone in a fight: the board first ----------
+   The board fills the screen between a slim initiative row and one slim bar: what the hero still has, an Actions
+   button and End turn. The actions open as a sheet from the bottom (Hud.tsx, phone branch of ActionBar); the
+   view switches and the notes on the ground fold into one menu (MapView.tsx); cards slide up from the bottom. */
+@media (max-width: 640px) {
+  /* The top bar keeps to one row. */
+  .game > .topbar { flex-wrap: nowrap; gap: 6px; padding: 4px 8px; min-height: 44px; }
+  .game > .topbar h1.brand .brand-emblem, .game > .topbar .brand-emblem { width: 28px; height: auto; }
+  .game > .topbar .nav { gap: 2px; }
+  .game > .topbar .nav-btn, .game > .topbar .menu-btn { min-width: 34px; padding: 4px 6px; }
+  .game > .topbar .nav-btn > span { display: none; }
+  .game > .topbar .chat-toggle { font-size: var(--fs-xs); }
+
+  /* In a fight the initiative row already shows every face and its hit points; the party has its own tab. */
+  .game[data-battle][data-pane='fight'] > .party { display: none; }
+  .game[data-battle] .turnbar { min-height: 0; padding: 4px 8px 2px; gap: 8px; }
+  .game[data-battle] .turnbar .phase { font-size: var(--fs-sm); white-space: nowrap; }
+  .game[data-battle] .turnbar .init { width: 38px; }
+  .game[data-battle] .turnbar .init-face { width: 28px; height: 28px; }
+  .game[data-battle] .turnbar .init.now .init-face { width: 34px; height: 34px; }
+  .game[data-battle] .turnbar .init-hp { width: 26px; }
+  .game[data-battle] .turnbar .init.now .init-hp { width: 30px; }
+  .game[data-battle] .turnbar .init-name { display: none; }
+  .game[data-battle] .turnbar .init.now .init-name { display: block; max-width: 60px; }
+  .game[data-battle] .turnbar .thinking { font-size: var(--fs-xs); white-space: nowrap; }
+
+  /* The view menu over the board. */
+  .map-controls.phone { top: 8px; right: 8px; gap: 6px; }
+  .map-controls.phone button { min-width: 42px; min-height: 40px; display: grid; place-items: center; }
+  .map-menu {
+    position: absolute; top: 56px; right: 8px; left: 8px; z-index: 6; display: grid; gap: 8px; padding: 8px;
+    background: rgba(18, 15, 13, 0.96); border: 1px solid #5c534a; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  }
+  .map-menu-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .map-menu-row > span { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .map-menu-row button:not(.chip) { min-width: 44px; min-height: 40px; background: none; border: none; color: var(--text); font-family: var(--font-head); }
+  .map-menu-row button:not(.chip) + button { border-left: 1px solid var(--line); }
+  .map-menu-row button.on { color: #1b140c; background: linear-gradient(#e2bf72, #b98e45); }
+  .map-menu-row button:disabled { opacity: 0.4; }
+  .map-menu-row .close { margin-left: auto; min-width: 40px; min-height: 40px; }
+  .map-menu .map-legend { position: static; max-width: none; font-size: var(--fs-xs); background: none; border: none; padding: 0 2px; box-shadow: none; }
+
+  /* The slim bar: pips and feet, Actions, End turn. */
+  .actionbar.hotbar.phone { padding: 6px 8px; gap: 0; border-top: 1px solid #3a3530; }
+  .hb-phonebar { display: flex; align-items: stretch; gap: 6px; min-height: 48px; }
+  .hb-phonebar .economy { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-content: center; gap: 4px 10px; font-size: var(--fs-xs); }
+  /* The pips speak for themselves here; holding one still names it. */
+  .hb-phonebar .eco.action, .hb-phonebar .eco.bonus, .hb-phonebar .eco.reaction { font-size: 0; gap: 0; }
+  .hb-phonebar .eco.action b { font-size: var(--fs-micro); margin-left: 3px; }
+  .hb-phonebar .eco.move .track { width: 38px; }
+  .hb-phonebar .eco.mana { font-size: var(--fs-xs); }
+  .hb-actions, .hb-phonebar .hb-endturn {
+    flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 12px;
+    font-family: var(--font-label); font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; border-radius: 8px; font-weight: 700; }
+  .hb-actions { background: linear-gradient(#2b2622, #1d1a17); border: 1px solid #6a5f53; color: #f1e2c8; }
+  .hb-actions.on { border-color: var(--gold); color: var(--gold); }
+  .hb-actions .item-art.glyph, .hb-phonebar .hb-endturn .item-art.glyph { width: 20px; height: 20px; }
+  .hb-phonebar .hb-endturn { flex-direction: row; min-width: 0; }
+
+  /* What the board is waiting for (tap again, pick a target) floats just above the bar. */
+  .hb-prompt {
+    position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 25; display: flex; align-items: center; gap: 8px;
+    padding: 7px 8px 7px 12px; font-size: var(--fs-sm); line-height: 1.3; color: #f3e6cf;
+    background: rgba(20, 16, 12, 0.94); border: 1px solid var(--gold-dim); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  }
+  .hb-prompt > span { flex: 1; min-width: 0; }
+  .hb-prompt .close { flex: none; min-width: 36px; min-height: 36px; }
+  .actionbar.phone .endturn-nudge { right: 8px; bottom: calc(100% + 10px); max-width: calc(100% - 16px); }
+
+  /* The actions sheet. */
+  .hb-scrim { position: fixed; inset: 0; z-index: 19; background: rgba(0, 0, 0, 0.35); }
+  .hb-sheet {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 1px); z-index: 20; max-height: min(62dvh, 520px); overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; background: var(--iron); border-top: 1px solid #6a5f53; border-radius: 14px 14px 0 0;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.7); animation: sheet-up 0.18s ease-out both;
+  }
+  .hb-sheet-grip { flex: none; height: 16px; display: grid; place-items: center; }
+  .hb-sheet-grip::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: #5c534a; }
+  .hb-sheet-head { display: flex; align-items: flex-start; gap: 10px; padding: 0 12px 8px; }
+  .hb-sheet-head b { font-family: var(--font-head); letter-spacing: 0.08em; color: #f1d7a8; text-transform: uppercase; font-size: var(--fs-sm); padding-top: 6px; }
+  .hb-sheet-head .muted { flex: 1; font-size: var(--fs-xs); line-height: 1.35; }
+  .hb-sheet-head .close, .hb-sheet .hb-book-head .close { min-width: 36px; min-height: 36px; }
+  .hb-sheet-grid { --hb: 52px; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px 6px; padding: 0 10px 10px; }
+  .hb-slot.named { width: 100%; height: auto; aspect-ratio: auto; min-height: 74px; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hb-slot.named .hb-icon { width: 34px; height: 34px; font-size: var(--fs-3xl); flex: none; }
+  .hb-slot .hb-name { display: none; }
+  .hb-slot.named .hb-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: var(--fs-micro); line-height: 1.15; text-align: center; color: #e8dcc8; overflow-wrap: anywhere; hyphens: auto;
+  }
+  .hb-slot.named.off .hb-name { color: #8a8178; }
+  .hb-sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 12px; border-top: 1px solid #3a3530; font-size: var(--fs-xs); }
+  .hb-sheet-foot .oa-mode { min-height: 40px; font-size: var(--fs-xs); padding: 4px 12px; }
+  /* The spellbook takes the sheet's place, with room to tap. */
+  .hb-sheet .hb-book { position: static; max-height: none; border: none; border-radius: 0; box-shadow: none; background: none; }
+  .hb-sheet .hb-book-body { overflow: visible; }
+  .hb-sheet .hb-book-group { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .hb-sheet .hb-book-label { padding-top: 0; }
+  .hb-sheet .hb-book-slots { --hb: 48px; gap: 6px; }
+  .hb-sheet .hb-castat .chip { min-width: 34px; min-height: 32px; }
+
+  /* Cards about a monster, a person or a thing slide up from the bottom instead of covering what was tapped. */
+  .game ~ .hovercard {
+    left: 8px !important; right: 8px; top: auto !important; bottom: calc(118px + env(safe-area-inset-bottom)); width: auto; transform: none !important;
+    max-height: 46dvh; overflow-y: auto; padding: 10px 12px; gap: 6px; font-size: var(--fs-sm); border-radius: 12px 12px 10px 10px;
+    animation: sheet-up 0.16s ease-out both;
+  }
+  .game[data-pane='story']:not([data-battle]) ~ .hovercard { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .game ~ .hovercard .hc-portrait, .game ~ .hovercard.monster .hc-portrait, .game ~ .hovercard.hero .hc-portrait { width: 40px; height: 40px; }
+  .game ~ .hovercard p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
+  .game ~ .hovercard ul { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+
+  /* The tab bar a little slimmer. */
+  .mtab { min-height: 46px; font-size: var(--fs-micro); }
+}
+@keyframes sheet-up { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hb-sheet, .game ~ .hovercard { animation: none; } }
+@media (max-width: 640px) {
+  .hb-sheet .hb-book-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px 6px; }
+  .hb-slot.named.marked { outline: 2px solid var(--gold); outline-offset: -2px; }
+  /* The wordmark gives its room to the table's name. */
+  .game > .topbar .brand-emblem, .game > .topbar h1.brand { display: none; }
+  .game > .topbar .table-name { flex: 1 1 auto; }
+}
+/* The narrowest phones: the movement track goes, the feet stay. */
+@media (max-width: 380px) {
+  .hb-phonebar .eco.move .track { display: none; }
+  .hb-actions, .hb-phonebar .hb-endturn { padding: 0 8px; font-size: var(--fs-xs); gap: 4px; letter-spacing: 0.03em; }
+  .hb-phonebar { gap: 4px; }
+}
+
+/* ---------- top bar on a phone (look review, phase 5) ----------
+   One row that always fits: the table's name gives way (the home screen shows it), table talk becomes an
+   icon, and the window icons sit without boxes. */
+.topbar .ct-icon { display: none; }
+@media (max-width: 640px) {
+  .game > .topbar { gap: 2px; padding: 4px 6px; background: linear-gradient(rgba(8, 6, 4, 0.95), rgba(8, 6, 4, 0.8)); }
+  .game > .topbar .table-name, .game > .topbar > .dot { display: none; }
+  .game > .topbar .chat-toggle { display: inline-flex; align-items: center; position: relative; padding: 0 6px; min-height: 40px; }
+  .game > .topbar .chat-toggle .ct-icon { display: inline-flex; }
+  .game > .topbar .chat-toggle .ct-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .game > .topbar .chat-toggle .badge { position: absolute; top: 2px; right: -2px; }
+  .game > .topbar .nav-btn, .game > .topbar .menu-btn { min-width: 0; width: 40px; height: 40px; padding: 0; justify-content: center; border: none; border-radius: 50%; background: none; box-shadow: none; }
+  .game > .topbar .nav-btn.on { background: rgba(217, 168, 91, 0.18); box-shadow: inset 0 0 0 1px rgba(243, 207, 136, 0.55); color: var(--gold-hi); }
+  .game > .topbar .nav-btn .kbd { display: none; }
+  .game > .topbar .spacer { min-width: 0; }
+}
+
+/* ---------- window headers and hero tabs on a phone ---------- */
+@media (max-width: 760px) {
+  /* The title stays one line (never broken mid-word); the subtitle (day and time, party hit points, map scale) gets
+     its own line under it instead of squeezing the title. */
+  .win-head { flex-wrap: wrap; row-gap: 2px; }
+  .win-head h1 { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+  .win-head .spacer { display: none; }
+  .win-head .win-sub { order: 5; flex: 1 0 100%; margin-left: 0; padding-left: 30px; font-size: var(--fs-xs); line-height: 1.3; }
+  /* Hero tabs: the chosen hero shows name and class, the others just their face, so no name is cut to one letter. */
+  .hero-tab { flex: none; }
+  .hero-tab.on { flex: 1 1 auto; min-width: 0; }
+  .hero-tab:not(.on) .hero-tab-text { display: none; }
+  .hero-tab:not(.on) { padding-right: 4px; }
 }

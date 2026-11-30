@@ -47,6 +47,10 @@ export class Store {
       .map((r) => ({ room: r.room, savedAt: Number(r.savedAt), data: r.data }));
   }
 
+  ledgerDelete(room: string) {
+    this.db.prepare('DELETE FROM story_ledger WHERE room = ?').run(room);
+  }
+
   ledgerClear() {
     this.db.prepare('DELETE FROM story_ledger').run();
   }

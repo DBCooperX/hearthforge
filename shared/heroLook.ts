@@ -26,7 +26,7 @@ export const SPECIES_SKINS: Record<SpeciesId, string[]> = {
 };
 
 export const HAIR_STYLES = ['bald', 'short', 'long', 'braid', 'topknot', 'wild'] as const;
-export type HairStyle = (typeof HAIR_STYLES)[number];
+type HairStyle = (typeof HAIR_STYLES)[number];
 export const HAIR_COLORS: Record<string, string> = {
   black: '#2a2430', brown: '#5a3a22', auburn: '#8a3f22', copper: '#c0652a', blond: '#d8b860', grey: '#8f8f96', white: '#e6e6ea', blue: '#3f6ab0', violet: '#7a4aa0',
 };
@@ -62,7 +62,7 @@ const hash = (s: string) => [...s].reduce((n, c) => (Math.imul(n, 31) + c.charCo
 interface Who { speciesId: SpeciesId; gender: Gender; classId: ClassId; name?: string }
 
 /** A sensible look for a hero nobody has styled: steady for the same name, different between heroes. */
-export function defaultLook(who: Who): HeroLook {
+function defaultLook(who: Who): HeroLook {
   const h = hash(`${who.name ?? ''}/${who.speciesId}/${who.classId}`);
   const skins = SPECIES_SKINS[who.speciesId] ?? FOLK;
   const colors = Object.keys(HAIR_COLORS).slice(0, 7);

@@ -5,6 +5,7 @@
 // out, and the server refuses one whose earliest time has not come yet.
 import { formatTime } from '../../../shared/hex';
 import { GameError, type Game } from './engine';
+import { oneLine as clean } from '../text';
 
 /** One thing that happened, or is planned, at a fixed moment on the world clock. */
 export interface TimelineEvent {
@@ -34,9 +35,9 @@ export interface SecretState {
 }
 
 /** Every new adventure starts at 08:00 on day 1. */
-export const ADVENTURE_START = 8 * 60;
+const ADVENTURE_START = 8 * 60;
 /** When this table's adventure began: the time of day its opening plays at, on day 1. */
-export const startOf = (g: Game) => g.s.setting?.startMinutes ?? ADVENTURE_START;
+const startOf = (g: Game) => g.s.setting?.startMinutes ?? ADVENTURE_START;
 const MAX_EVENTS = 80;
 const MAX_SECRETS = 30;
 const HOUR = 60, DAY = 1440;
@@ -50,8 +51,8 @@ const UNITS: [RegExp, number][] = [
   [/^(?:year|years|jahr|jahre|jahren)$/, 365 * DAY],
 ];
 const WORDS: Record<string, number> = {
-  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20, thirty: 30, a_few: 3, few: 3, several: 4, couple: 2,
-  ein: 1, eine: 1, einem: 1, einer: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwölf: 12, zwanzig: 20, dreissig: 30, paar: 3, einigen: 4, einige: 4,
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, a_few: 3, few: 3, several: 4, couple: 2,
+  ein: 1, eine: 1, einem: 1, einer: 1, einen: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20, dreissig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, paar: 3, einigen: 4, einige: 4,
 };
 const amount = (w: string) => (/^\d+(?:[.,]\d+)?$/.test(w) ? Number(w.replace(',', '.')) : WORDS[w]);
 const unitOf = (w: string) => UNITS.find(([re]) => re.test(w))?.[1];
@@ -83,6 +84,9 @@ export function parseWhen(raw: string, now: number): number | null {
   ];
   for (const [re, at] of fixed) if (re.test(s)) return Math.round(at());
   // "3 weeks ago", "a few days ago", "vor drei Wochen", "in 2 days", "in zwei Tagen".
+  // "half an hour ago", "vor einer halben Stunde".
+  if (/^(?:half an hour ago|vor einer halben stunde|vor 'ner halben stunde)$/.test(s)) return now - 30;
+  if (/^(?:in half an hour|in einer halben stunde)$/.test(s)) return now + 30;
   const words = s.replace(/a few/g, 'a_few').replace(/a couple of/g, 'couple').replace(/ein paar/g, 'paar').split(' ');
   let sign = 0;
   if (words[words.length - 1] === 'ago') { sign = -1; words.pop(); } else if (words[0] === 'vor') { sign = -1; words.shift(); } else if (words[0] === 'in') { sign = 1; words.shift(); }
@@ -116,7 +120,6 @@ function span(abs: number): string {
             : `${Math.round(abs / (365 * DAY))} years`;
 }
 
-const clean = (v: string | undefined, max: number) => (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function newId(prefix: string, taken: { id: string }[]) {

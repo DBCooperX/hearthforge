@@ -6,14 +6,18 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { Zip, ZipPassThrough } from 'fflate';
+import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import { STARTER_SET, starterCost, type StarterSound } from '../../shared/starterLibrary';
 import {
   LIBRARY_KINDS, LENGTH_LIMITS, SOUND_USD_PER_MINUTE, isLibraryKind, isScene, isSfxEvent, soundCost, tagsFrom,
   type LibraryEntry, type LibraryErrorCode, type StarterProgress, type LibraryKind, type LibraryOrigin, type LibraryView,
 } from '../../shared/library';
-import { type MusicManifest, type MusicTrack } from '../../shared/music';
+import { WEATHER_TAGS, moodOfTags, stingOfTags, type MusicManifest, type MusicTrack, type Sting } from '../../shared/music';
+
+const WEATHER_LOOP_TAGS = new Set(Object.values(WEATHER_TAGS).flat().filter((x) => x !== 'wind'));
 import type { SfxEvent, SfxManifest } from '../../shared/sfx';
+import { dayOf } from './day';
+import { oneLine as clean } from './text';
 
 export class LibraryError extends Error {
   constructor(readonly code: LibraryErrorCode, readonly detail = '') { super(detail ? `${code}: ${detail}` : code); }
@@ -29,7 +33,7 @@ interface Saved {
 
 /** Who pays for a take: the account that pressed the button, or the table that asked. */
 export interface Payer { account?: string; table?: string }
-export interface LibraryHooks {
+interface LibraryHooks {
   fetchFn?: typeof fetch;
   /** A take was paid for, in dollars. */
   onCost?: (usd: number, entry: LibraryEntry, payer: Payer) => void;
@@ -39,7 +43,7 @@ export interface LibraryHooks {
   onDone?: (entry: LibraryEntry) => void;
 }
 
-export interface MakeInput {
+interface MakeInput {
   kind?: unknown; description?: unknown; title?: unknown; tags?: unknown; scene?: unknown; event?: unknown; seconds?: unknown;
 }
 
@@ -48,7 +52,6 @@ const MAX_BYTES = 40_000_000;
 /** Takes running at the same time. ElevenLabs allows a few per account; music is slow, so two keeps the queue moving. */
 const PARALLEL = 2;
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'sound';
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
@@ -74,13 +77,18 @@ function reasonOf(body: string): { status: string; message: string } {
   return { status: '', message: body.slice(0, 300) };
 }
 
+/** Newest ElevenLabs models (music_v1 goes away Jan 31 2027). Loops stay on the v2 effects model, whose docs still list loop support; v2 goes away Mar 1 2027. */
+const MUSIC_MODEL = 'music_v2_5';
+const SFX_MODEL = 'eleven_text_to_sound_v3';
+const AMBIENT_MODEL = 'eleven_text_to_sound_v2';
+
 /** Ask ElevenLabs for one sound. Returns the mp3. Throws LibraryError with the provider's reason. */
 export async function elevenSound(key: string, kind: LibraryKind, prompt: string, seconds: number, fetchFn: typeof fetch = fetch): Promise<Uint8Array> {
   const music = kind === 'music';
   const url = music ? `${ELEVEN}/music?output_format=mp3_44100_128` : `${ELEVEN}/sound-generation?output_format=mp3_44100_128`;
   const body = music
-    ? { prompt, music_length_ms: Math.round(seconds * 1000), model_id: 'music_v1', force_instrumental: true }
-    : { text: prompt, duration_seconds: seconds, prompt_influence: 0.4, model_id: 'eleven_text_to_sound_v2', ...(kind === 'ambient' ? { loop: true } : {}) };
+    ? { prompt, music_length_ms: Math.round(seconds * 1000), model_id: MUSIC_MODEL, force_instrumental: true }
+    : { text: prompt, duration_seconds: seconds, prompt_influence: 0.4, model_id: kind === 'ambient' ? AMBIENT_MODEL : SFX_MODEL, ...(kind === 'ambient' ? { loop: true } : {}) };
   let res: Response;
   try {
     res = await fetchFn(url, {
@@ -152,9 +160,9 @@ export class SoundLibrary {
   }
 
   /** Starter lines that have no sound yet (or only a failed one), leaving out the ones the owner deleted. */
-  private starterMissing(kinds: readonly LibraryKind[]): StarterSound[] {
+  private starterMissing(kinds: readonly LibraryKind[], again = false): StarterSound[] {
     const have = new Set(this.s.entries.filter((e) => e.starter && e.status !== 'failed').map((e) => e.starter));
-    const dropped = new Set(this.s.droppedStarter ?? []);
+    const dropped = new Set(again ? [] : this.s.droppedStarter ?? []);
     return STARTER_SET.filter((x) => kinds.includes(x.kind) && !have.has(x.key) && !dropped.has(x.key));
   }
 
@@ -164,7 +172,7 @@ export class SoundLibrary {
       const all = STARTER_SET.filter((x) => x.kind === kind);
       const missing = this.starterMissing([kind]);
       const made = new Set(this.s.entries.filter((e) => e.kind === kind && e.starter && e.status !== 'failed').map((e) => e.starter)).size;
-      out[kind] = { total: all.length, made, missing: missing.length, missingUsd: round(starterCost(missing, SOUND_USD_PER_MINUTE)) };
+      out[kind] = { total: all.length, made, missing: missing.length, missingUsd: round(starterCost(missing, SOUND_USD_PER_MINUTE)), ...(() => { const rest = this.starterMissing([kind], true).filter((x) => !missing.some((m) => m.key === x.key)); return { deleted: rest.length, deletedUsd: round(starterCost(rest, SOUND_USD_PER_MINUTE)) }; })() };
     }
     return out;
   }
@@ -173,11 +181,12 @@ export class SoundLibrary {
    * Make every missing starter sound of these kinds. A line whose earlier try failed gets a new try in its old
    * entry. Returns how many were put in the queue.
    */
-  makeStarter(kinds: unknown, payer: Payer = {}): number {
+  makeStarter(kinds: unknown, payer: Payer = {}, again = false): number {
     if (!this.key()) throw new LibraryError('no_key');
     const wanted = (Array.isArray(kinds) ? kinds : [kinds]).filter(isLibraryKind);
     if (!wanted.length) throw new LibraryError('bad_request');
-    const missing = this.starterMissing(wanted);
+    const missing = this.starterMissing(wanted, again);
+    if (again) this.s.droppedStarter = (this.s.droppedStarter ?? []).filter((k) => !missing.some((x) => x.key === k));
     for (const x of missing) {
       const failed = this.s.entries.find((e) => e.starter === x.key);
       if (failed) {
@@ -274,6 +283,21 @@ export class SoundLibrary {
     this.hooks.onChange?.();
   }
 
+  /** Delete every sound of these kinds (all kinds if none are named), files included, and let the starter set be made afresh. */
+  clear(kinds?: unknown): number {
+    const wanted = new Set((Array.isArray(kinds) && kinds.length ? kinds : [...LIBRARY_KINDS]).filter(isLibraryKind));
+    const gone = this.s.entries.filter((e) => wanted.has(e.kind));
+    this.s.entries = this.s.entries.filter((e) => !wanted.has(e.kind));
+    const ids = new Set(gone.map((e) => e.id));
+    this.queue = this.queue.filter((q) => !ids.has(q.id));
+    for (const e of gone) this.dropFile(e.file);
+    const starterKeys = new Set(STARTER_SET.filter((x) => wanted.has(x.kind)).map((x) => x.key));
+    this.s.droppedStarter = (this.s.droppedStarter ?? []).filter((k) => !starterKeys.has(k));
+    this.save();
+    this.hooks.onChange?.();
+    return gone.length;
+  }
+
   private dropFile(file: string | undefined) {
     if (file && !this.s.entries.some((x) => x.file === file)) rmSync(join(this.dir, 'files', file), { force: true });
   }
@@ -332,6 +356,63 @@ export class SoundLibrary {
     }
   }
 
+  /** The audio files that exist, as backup paths ("library/<name>") with where they are. */
+  mediaFiles(): { rel: string; abs: string }[] {
+    return this.s.entries.filter((e) => e.file && existsSync(join(this.dir, 'files', e.file))).map((e) => ({ rel: `library/${e.file}`, abs: join(this.dir, 'files', e.file!) }));
+  }
+
+  /** Where an audio file of a backup goes, or null when the name is not one of ours. */
+  mediaTarget(name: string): string | null {
+    return /^[0-9a-f]{20}\.mp3$/.test(name) ? join(this.dir, 'files', name) : null;
+  }
+
+  /** The list of sounds without the audio, for the daily backup. The files go along as media files. */
+  exportable() { return { entries: this.s.entries, droppedStarter: this.s.droppedStarter ?? [] }; }
+
+  /** Bring back entries from a backup whose audio is still in the folder. Entries already here are left alone. */
+  restoreList(d: unknown): number {
+    const list = (d as { entries?: unknown } | null)?.entries;
+    if (!Array.isArray(list)) return 0;
+    let added = 0;
+    for (const raw of list as Stored[]) {
+      if (!raw || typeof raw.id !== 'string' || !isLibraryKind(raw.kind) || typeof raw.file !== 'string' || !/^[0-9a-f]{20}\.mp3$/.test(raw.file)) continue;
+      if (this.s.entries.some((e) => e.id === raw.id) || !existsSync(join(this.dir, 'files', raw.file))) continue;
+      this.s.entries.push({ ...raw, status: 'ready' });
+      added++;
+    }
+    if (added) { this.save(); this.hooks.onChange?.(); }
+    return added;
+  }
+
+  /** Put a downloaded library zip back: its sounds come back with their titles, scenes and moments. Sounds already here are skipped. */
+  restoreZip(zip: Uint8Array): { added: number; skipped: number } {
+    let files: Record<string, Uint8Array>;
+    try { files = unzipSync(zip); } catch { throw new LibraryError('bad_request', 'not a zip'); }
+    let meta: { format?: unknown; entries?: (Stored & { path?: string })[] };
+    try { meta = JSON.parse(new TextDecoder().decode(files['library.json'])); } catch { throw new LibraryError('bad_request', 'no library.json'); }
+    if (meta.format !== 'hearthforge-library' || !Array.isArray(meta.entries)) throw new LibraryError('bad_request', 'not a Hearthforge library');
+    let added = 0, skipped = 0;
+    mkdirSync(join(this.dir, 'files'), { recursive: true });
+    for (const raw of meta.entries) {
+      const bytes = raw && typeof raw.path === 'string' ? files[raw.path] : undefined;
+      const mp3 = !!bytes && bytes.length > 1000 && bytes.length <= MAX_BYTES && ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
+      if (!raw || !mp3 || typeof raw.id !== 'string' || !isLibraryKind(raw.kind) || this.s.entries.some((e) => e.id === raw.id)) { skipped++; continue; }
+      const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 20)}.mp3`;
+      if (!existsSync(join(this.dir, 'files', name))) writeFileSync(join(this.dir, 'files', name), bytes);
+      const { path: _path, ...rest } = raw;
+      const lim = LENGTH_LIMITS[raw.kind];
+      this.s.entries.push({
+        ...rest, file: name, status: 'ready', bytes: bytes.length,
+        title: clean(raw.title, 80) || 'Sound', description: clean(raw.description, 400), tags: Array.isArray(raw.tags) ? raw.tags.map((t) => clean(t, 30).toLowerCase()).filter(Boolean).slice(0, 16) : [],
+        seconds: Number.isFinite(raw.seconds) ? Math.min(lim.max, Math.max(lim.min, raw.seconds)) : lim.fallback, loop: raw.kind === 'ambient',
+        usd: Number.isFinite(raw.usd) ? raw.usd : 0, by: raw.by === 'dm' || raw.by === 'starter' ? raw.by : 'innkeeper', createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : this.now(),
+      } as Stored);
+      added++;
+    }
+    if (added) { this.save(); this.hooks.onChange?.(); }
+    return { added, skipped };
+  }
+
   /** The entry with this id, or null. */
   get(id: unknown): LibraryEntry | null {
     const e = this.s.entries.find((x) => x.id === id);
@@ -362,11 +443,25 @@ export class SoundLibrary {
    */
   mergeMusic(m: MusicManifest): MusicManifest {
     if (!m.enabled) return m;
-    const own: MusicTrack[] = this.playable().filter((e) => e.kind !== 'sfx' && e.scene).map((e) => ({
-      id: `library/${e.id}`, context: e.scene!, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
-    }));
-    const covered = new Set(own.map((t) => `${t.layer}/${t.context}`));
-    return { ...m, tracks: [...own, ...m.tracks.filter((t) => !covered.has(`${t.layer}/${t.context}`))] };
+    // Weather loops without a scene of their own (rain, a blizzard) play under the open sky when that weather is on.
+    const sceneOf = (e: Stored) => e.scene ?? (e.kind === 'ambient' && e.tags.some((x) => WEATHER_LOOP_TAGS.has(x)) ? 'overworld' as const : e.kind === 'music' && moodOfTags(e.tags) ? 'overworld' as const : undefined);
+    const stings: Partial<Record<Sting, string[]>> = {};
+    const own: MusicTrack[] = [];
+    for (const e of this.playable()) {
+      if (e.kind !== 'music' && e.kind !== 'ambient') continue;
+      const sting = e.kind === 'music' ? stingOfTags(e.tags) : null;
+      if (sting) { (stings[sting] ??= []).push(`/library/${e.file}`); continue; }
+      const context = sceneOf(e);
+      if (!context) continue;
+      const mood = e.kind === 'music' ? moodOfTags(e.tags) : null;
+      own.push({
+        id: `library/${e.id}`, context, layer: e.kind === 'ambient' ? 'ambient' : 'music', title: e.title, artist: '', license: '', src: `/library/${e.file}`,
+        ...(e.kind === 'ambient' && e.tags.length ? { tags: e.tags } : {}), ...(mood ? { mood } : {}),
+      });
+    }
+    // Mood music is extra: it does not stand in for a scene's own music, so older tracks keep playing there.
+    const covered = new Set(own.filter((t) => !t.mood).map((t) => `${t.layer}/${t.context}`));
+    return { ...m, tracks: [...own, ...m.tracks.filter((t) => !covered.has(`${t.layer}/${t.context}`))], ...(Object.keys(stings).length ? { stings } : {}) };
   }
 
   /** The effects players hear: per game moment, the library's takes. Moments without one keep the older sounds. */
@@ -383,7 +478,7 @@ export class SoundLibrary {
    */
   archive(kind: LibraryKind | null, res: ServerResponse) {
     const pick = this.s.entries.filter((e) => e.file && (!kind || e.kind === kind) && existsSync(join(this.dir, 'files', e.file)));
-    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const day = dayOf(this.now());
     res.writeHead(200, {
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="hearthforge-library-${kind ?? 'all'}-${day}.zip"`,

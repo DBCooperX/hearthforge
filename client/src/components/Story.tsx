@@ -1,10 +1,16 @@
+import { castNames, paragraphSpeaker, type CastMember } from '../../../shared/npcVoices';
 import { EventCard } from './EventCard';
+import { CampfireScreen } from './Campfire';
 import { itemArtUrl } from '../game/itemArt';
 import { GOOD_REASONS } from '../../../shared/odds';
 import { reasonText } from './Odds';
 import { npcBustUrl } from '../game/faces';
 import { skillBonus } from '../../../shared/skillTag';
-import { SkillGlyph } from '../ui/Glyph';
+import { Glyph, PlaceGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
+import { glyphKeys } from '../../../shared/glyphs';
+import { loreIndex, loreName, loreSubtitle, loreText, type LoreCard } from '../../../shared/lore';
+import type { Lang } from '../../../shared/i18n';
+import { ItemIcon } from '../ui/ItemIcon';
 import { signed as plusMinus } from './Guide';
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLASS_INFO, ITEMS } from '../../../shared/content';
@@ -12,12 +18,13 @@ import { HEX_MILES, direction, formatHours, hexDistance } from '../../../shared/
 import type { CombatState, GameState, LogEntry, RollInfo, SceneMeta } from '../../../shared/types';
 import { monsterUrl, monsterVariant } from '../game/monsterArt';
 import { artOfCharacter, heroPortraitUrl, onPortraitLoaded, paintedPortraitUrl } from '../game/heroArt';
-import { usePrefs } from '../ui/prefs';
+import { getPrefs, usePrefs } from '../ui/prefs';
+import { DICE_MS } from '../dice/geometry';
+import { reducedMotion } from '../ui/motion';
 import type { CreatureType, Size } from '../../../shared/monsterLook';
 import { playerId, useTypingSignal, type Connection } from '../net';
-import { KIND_ICON } from './HexMap';
 import { useT, type Translate } from '../i18n';
-import { tr } from '../../../shared/i18n';
+import { loadGerman, tr } from '../../../shared/i18n';
 import { parseOoc } from '../../../shared/ooc';
 import { classLabel } from '../game/util';
 import { Icon } from '../ui/icons';
@@ -26,14 +33,15 @@ import { MicButton } from '../dictation';
 import { useLang } from '../i18n';
 import { CharcoalReveal, REVEAL_MS } from '../ui/charcoal';
 import { SFX_DOM_EVENT } from '../../../shared/sfx';
+import { WEATHER_TEXT } from '../../../shared/weather';
 
 // ------------------------------------------------------------- entities
 
 /** Something the story can mention by name: hovering it shows what the party knows. */
 export interface Entity {
   name: string;
-  kind: 'npc' | 'place' | 'item' | 'hero' | 'monster';
-  icon: string;
+  kind: 'npc' | 'place' | 'item' | 'hero' | 'monster' | 'rule' | 'condition' | 'spell';
+  icon: ReactNode;
   image?: string;
   /** The painted portrait (/pictures/<id>) of a person; shown in the brass frame once it has loaded. */
   portraitId?: string | null;
@@ -42,7 +50,7 @@ export interface Entity {
   facts: string[];
 }
 
-export function buildEntities(state: GameState, t: Translate): Entity[] {
+function buildEntities(state: GameState, t: Translate): Entity[] {
   // Names must match the text of the story, which is written in the table's language.
   const story = (text: string) => tr(state.language, text);
   const out: Entity[] = [];
@@ -53,18 +61,18 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
     const at = placeName(n.locationId);
     if (at) facts.push(`${t('Last seen')}: ${at}`);
     paintedPortraitUrl(n.portraitId, 104); // starts loading it now, so the card has it when hovered
-    out.push({ name: n.name, kind: 'npc', icon: '🧑', portraitId: n.portraitId, subtitle: n.role || t('Someone you have met'), description: n.description, facts: [...facts, ...n.notes] });
+    out.push({ name: n.name, kind: 'npc', icon: <UiGlyph id="npc" />, portraitId: n.portraitId, subtitle: n.role || t('Someone you have met'), description: n.description, facts: [...facts, ...n.notes] });
   }
   for (const l of w?.locations ?? []) {
     const d = hexDistance(w!.party, l);
     const facts = [d === 0 ? t('You are here') : t('{miles} miles to the {direction}', { miles: d * HEX_MILES, direction: t(direction(w!.party, l)) }), l.visited ? t('Visited') : t('Not yet visited')];
     if (l.dungeon) facts.push(l.dungeon.cleared >= l.dungeon.total ? t('Cleared') : t('{n} of {total} sections cleared', { n: l.dungeon.cleared, total: l.dungeon.total }));
     const parent = placeName(l.parentId);
-    out.push({ name: l.name, kind: 'place', icon: KIND_ICON[l.kind], subtitle: parent ? t('{kind} in {place}', { kind: t(l.kind), place: parent }) : t(l.kind), description: l.description, facts });
+    out.push({ name: l.name, kind: 'place', icon: <PlaceGlyph kind={l.kind} />, subtitle: parent ? t('{kind} in {place}', { kind: t(l.kind), place: parent }) : t(l.kind), description: l.description, facts });
   }
   for (const c of state.characters) {
     out.push({
-      name: c.name, kind: 'hero', icon: '🛡️', image: heroPortraitUrl(artOfCharacter(c, state.items)), subtitle: t('Level {level} {class}', { level: c.level, class: classLabel(c, t) }), description: t(CLASS_INFO[c.classId].blurb),
+      name: c.name, kind: 'hero', icon: <UiGlyph id="hero" />, image: heroPortraitUrl(artOfCharacter(c, state.items)), subtitle: t('Level {level} {class}', { level: c.level, class: classLabel(c, t) }), description: t(CLASS_INFO[c.classId].blurb),
       facts: [`${t('HP')} ${c.hp}/${c.maxHp} · ${t('AC')} ${c.ac}`, state.players.find((p) => p.id === c.ownerId)?.name ? t('Played by {name}', { name: state.players.find((p) => p.id === c.ownerId)!.name }) : ''].filter(Boolean),
     });
   }
@@ -84,7 +92,7 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
       if (m.senses?.darkvision) facts.push(t('Darkvision {n} ft', { n: m.senses.darkvision }));
       if (m.senses?.blindsight) facts.push(t('Blindsight {n} ft', { n: m.senses.blindsight }));
       if (m.light) facts.push(t('Carries a light'));
-      out.push({ name: m.name, kind: 'monster', icon: '👹', image: monsterUrl(m.look, monsterVariant(m.id)), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
+      out.push({ name: m.name, kind: 'monster', icon: <UiGlyph id="monster" />, image: monsterUrl(m.look, monsterVariant(m.id)), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
     }
   }
   // Story items first: where a name is shared, the DM's own creation is the one the story means.
@@ -97,12 +105,21 @@ export function buildEntities(state: GameState, t: Translate): Entity[] {
       st.foundAt ? t('Found on day {day} at {place}', { day: st.foundDay, place: st.foundAt }) : t('Found on day {day}', { day: st.foundDay }),
       ...st.notes.map((n) => n.text),
     ];
-    out.push({ name: i.name, kind: 'item', icon: i.icon, image: itemArtUrl(i), subtitle: `${t(st.category)}${st.quest ? ` · ${t('Quest item')}` : ''}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: i.description, facts });
+    out.push({ name: i.name, kind: 'item', icon: <ItemIcon def={i} />, image: itemArtUrl(i), subtitle: `${t(st.category)}${st.quest ? ` · ${t('Quest item')}` : ''}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: i.description, facts });
   }
   for (const i of Object.values(ITEMS)) {
-    out.push({ name: story(i.name), kind: 'item', icon: i.icon, image: itemArtUrl(i), subtitle: `${t(i.kind)}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: t(i.description), facts: [t('Worth {n} gp', { n: i.value })] });
+    out.push({ name: story(i.name), kind: 'item', icon: <ItemIcon def={i} />, image: itemArtUrl(i), subtitle: `${t(i.kind)}${i.rarity ? ` · ${t(i.rarity)}` : ''}`, description: t(i.description), facts: [t('Worth {n} gp', { n: i.value })] });
   }
   return out;
+}
+
+/** Rules cards (spells, conditions, rules words) as hover cards, with the text in the player's language. */
+function loreEntity(card: LoreCard, lang: Lang): Entity {
+  return {
+    name: loreName(card, lang), kind: card.kind,
+    icon: card.kind === 'spell' ? <Glyph keys={glyphKeys('spell', card.id.slice(6))} /> : <UiGlyph id={card.kind === 'condition' ? `condition:${card.id.slice(10)}` : 'book'} />,
+    subtitle: loreSubtitle(card, lang), description: loreText(card, lang), facts: [],
+  };
 }
 
 interface Hover {
@@ -110,6 +127,8 @@ interface Hover {
   show: (e: Entity, el: HTMLElement, extra?: ReactNode) => void;
   hide: () => void;
 }
+/** The language the story is written in, which is what the rules words in it are matched against. */
+const StoryLangContext = createContext<Lang>('en');
 const HoverContext = createContext<{ entities: Entity[]; pattern: RegExp | null; hover: Hover }>({ entities: [], pattern: null, hover: { show: () => {}, hide: () => {} } });
 
 /** The known entities and the shared hover card, for things outside the story feed such as the battle map. */
@@ -118,6 +137,8 @@ export const useEntityHover = () => useContext(HoverContext);
 /** Provides entity highlighting and one shared hover card to everything inside it. */
 export function EntityProvider({ state, children }: { state: GameState; children: ReactNode }) {
   const t = useT();
+  // A German table's story needs the German dictionaries even when this player's screen is in English.
+  useEffect(() => { if (state.language === 'de') void loadGerman().catch(() => {}); }, [state.language]);
   const [card, setCard] = useState<{ entity: Entity; x: number; y: number; below: boolean; extra?: ReactNode } | null>(null);
   const entities = useMemo(() => buildEntities(state, t), [state.memory, state.items, state.world?.locations, state.world?.party, state.characters, state.monsters, state.phase, state.players, state.language, t]);
   const pattern = useMemo(() => {
@@ -125,6 +146,13 @@ export function EntityProvider({ state, children }: { state: GameState; children
     if (!names.length) return null;
     return new RegExp(`(?<![\\p{L}\\p{N}])(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
   }, [entities]);
+  // On a touch screen a tap shows the card and a tap anywhere else puts it away.
+  useEffect(() => {
+    if (!card) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.entity')) setCard(null); };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [!!card]);
   const hover = useMemo<Hover>(() => ({
     show: (entity, el, extra) => {
       const r = el.getBoundingClientRect();
@@ -137,6 +165,7 @@ export function EntityProvider({ state, children }: { state: GameState; children
   const image = card ? card.entity.image ?? paintedPortraitUrl(card.entity.portraitId, 104) ?? undefined : undefined;
   return (
     <HoverContext.Provider value={value}>
+      <StoryLangContext.Provider value={state.language}>
       {children}
       {card && (
         <div className={`hovercard ${card.entity.kind}`} style={{ left: card.x, top: card.y, transform: card.below ? undefined : 'translateY(-100%)' }}>
@@ -152,6 +181,7 @@ export function EntityProvider({ state, children }: { state: GameState; children
           {card.extra}
         </div>
       )}
+      </StoryLangContext.Provider>
     </HoverContext.Provider>
   );
 }
@@ -160,7 +190,7 @@ export function EntityProvider({ state, children }: { state: GameState; children
 export function EntityName({ entity, children }: { entity: Entity; children?: ReactNode }) {
   const { hover } = useContext(HoverContext);
   return (
-    <span className={`entity ${entity.kind}`} tabIndex={0} onMouseEnter={(e) => hover.show(entity, e.currentTarget)} onMouseLeave={hover.hide} onFocus={(e) => hover.show(entity, e.currentTarget)} onBlur={hover.hide}>
+    <span className={`entity ${entity.kind}`} tabIndex={0} onMouseEnter={(e) => hover.show(entity, e.currentTarget)} onMouseLeave={hover.hide} onFocus={(e) => hover.show(entity, e.currentTarget)} onBlur={hover.hide} onClick={(e) => hover.show(entity, e.currentTarget)}>
       {children ?? entity.name}
     </span>
   );
@@ -174,21 +204,37 @@ export function useEntity(name: string): Entity | undefined {
 /** Plain narration with every known name turned into a hoverable highlight. */
 export function RichText({ text }: { text: string }) {
   const { entities, pattern } = useContext(HoverContext);
+  const { lang } = useLang();
+  const table = useContext(StoryLangContext);
   const parts = useMemo(() => {
-    if (!pattern) return [text];
     const out: (string | Entity)[] = [];
+    const push = (chunk: string) => {
+      // What is left between the known names: spells, conditions and rules words, written in the story's language.
+      const lore = loreIndex(table);
+      let from = 0;
+      for (const m of chunk.matchAll(lore.all)) {
+        const card = lore.find(m[0]);
+        if (!card) continue;
+        if (m.index > from) out.push(chunk.slice(from, m.index));
+        out.push({ ...loreEntity(card, lang), shown: m[0] } as Entity);
+        from = m.index + m[0].length;
+      }
+      if (from < chunk.length) out.push(chunk.slice(from));
+    };
     let last = 0;
-    for (const m of text.matchAll(pattern)) {
-      const entity = entities.find((e) => e.name === m[0]);
-      if (!entity) continue;
-      if (m.index > last) out.push(text.slice(last, m.index));
-      out.push(entity);
-      last = m.index + m[0].length;
+    if (pattern) {
+      for (const m of text.matchAll(pattern)) {
+        const entity = entities.find((e) => e.name === m[0]);
+        if (!entity) continue;
+        if (m.index > last) push(text.slice(last, m.index));
+        out.push(entity);
+        last = m.index + m[0].length;
+      }
     }
-    if (last < text.length) out.push(text.slice(last));
+    if (last < text.length) push(text.slice(last));
     return out;
-  }, [text, pattern, entities]);
-  return <>{parts.map((p, i) => (typeof p === 'string' ? p : <EntityName key={i} entity={p} />))}</>;
+  }, [text, pattern, entities, lang, table]);
+  return <>{parts.map((p, i) => (typeof p === 'string' ? p : <EntityName key={i} entity={p}>{(p as Entity & { shown?: string }).shown}</EntityName>))}</>;
 }
 
 // ----------------------------------------------------------------- dice
@@ -199,13 +245,15 @@ const signed = (n: number) => (n >= 0 ? `+ ${n}` : `− ${-n}`);
 /** A d20 roll with its breakdown. New rolls tumble for a moment before the result lands. */
 function DiceRoll({ roll, animate }: { roll: RollInfo; animate: boolean }) {
   const t = useT();
+  // With 3D dice the number waits for them to land.
+  const settle = getPrefs().dice3d && !reducedMotion() ? Math.ceil(DICE_MS / 70) : 9;
   const [face, setFace] = useState<number | null>(animate ? 1 + Math.floor(Math.random() * 20) : null);
   useEffect(() => {
     if (!animate) return;
     let ticks = 0;
     const timer = setInterval(() => {
       ticks++;
-      if (ticks >= 9) { clearInterval(timer); setFace(null); }
+      if (ticks >= settle) { clearInterval(timer); setFace(null); }
       else setFace(1 + Math.floor(Math.random() * 20));
     }, 70);
     return () => clearInterval(timer);
@@ -261,28 +309,35 @@ function Face({ name, image, portraitId, kind, role, about }: { name: string; im
   );
 }
 
-const OPEN_QUOTE = /["„“”«»‹›]/u;
 
-/** Who speaks in a paragraph of narration: the first named person before the first quotation mark (after it, when the quote opens the paragraph). */
-export function speakerOf(text: string, entities: Entity[], pattern: RegExp | null): Entity | null {
-  if (!pattern) return null;
-  const q = text.search(OPEN_QUOTE);
-  if (q < 0) return null;
-  const people = (from: number, to: number) => {
-    for (const m of text.slice(from, to).matchAll(pattern)) {
-      const e = entities.find((x) => x.name === m[0] && (x.kind === 'npc' || x.kind === 'hero'));
-      if (e) return e;
-    }
-    return null;
-  };
-  return people(0, q) ?? (q <= 2 ? people(q, text.length) : null);
+const castOf = new WeakMap<Entity[], CastMember[]>();
+/** The people of the story among the entities, with the names they are known by (the whole name, and the first name when it is theirs alone). */
+function castFrom(entities: Entity[]): CastMember[] {
+  let cast = castOf.get(entities);
+  if (!cast) {
+    const people = entities.filter((e) => e.kind === 'npc' || e.kind === 'hero');
+    const names = castNames(people.map((e) => ({ id: e.name, name: e.name })));
+    cast = people.map((e) => ({ id: e.name, names: names.get(e.name) ?? [e.name], voiced: e.kind === 'npc' }));
+    castOf.set(entities, cast);
+  }
+  return cast;
+}
+
+/**
+ * Who speaks in a paragraph of narration, the same way the narrator decides it (shared/npcVoices.ts): the first person named
+ * before the quotation who is not only spoken to or about, after it when the quote opens the paragraph, or the one person of
+ * the scene when only "er" or "she" follows. A name inside the words never counts.
+ */
+export function speakerOf(text: string, entities: Entity[], _pattern: RegExp | null, present: string[] = []): Entity | null {
+  const who = paragraphSpeaker(text, castFrom(entities), undefined, present);
+  return who ? entities.find((e) => e.name === who.id && (e.kind === 'npc' || e.kind === 'hero')) ?? null : null;
 }
 
 /** One paragraph of narration; when a named person speaks in it and portraits are on, the person's face sits beside it. */
-function Paragraph({ text }: { text: string }) {
+function Paragraph({ text, present }: { text: string; present?: string[] }) {
   const { entities, pattern } = useContext(HoverContext);
   const { storyPortraits } = usePrefs();
-  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern);
+  const who = storyPortraits === 'off' ? null : speakerOf(text, entities, pattern, present);
   if (!who) return <p><RichText text={text} /></p>;
   return (
     <div className={`speech ${storyPortraits}`}>
@@ -294,7 +349,7 @@ function Paragraph({ text }: { text: string }) {
 
 // ----------------------------------------------------------------- feed
 
-function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: GameState['items']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
+function Entry({ entry, animate, takeBack, table, lang, hero, items, handouts, onCamp }: { onCamp?: (id: number) => void; items: GameState['items']; handouts?: GameState['memory']['handouts']; entry: LogEntry; animate: boolean; takeBack?: () => void; table: string; lang: string; hero?: { name: string; image: string } }) {
   const t = useT();
   const { storyPortraits } = usePrefs();
   switch (entry.kind) {
@@ -302,12 +357,21 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: 
       return (
         <article className={`scene mood-${entry.scene?.mood ?? 'plain'} ${animate ? 'enter' : ''}`}>
           {entry.scene && (
-            <header><span className="mood-dot" />{entry.scene.title}<small>{t(entry.scene.mood)}</small></header>
+            <header><span className="mood-dot" />{entry.scene.title}</header>
           )}
           <ReadAloud table={table} entry={entry.id} lang={lang} />
           {entry.scene?.where && <SceneStage scene={entry.scene} />}
           {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
-          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} />)}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
+        </article>
+      );
+    case 'recap':
+      return (
+        <article className={`recap ${animate ? 'enter' : ''}`}>
+          <header>{entry.scene?.title ?? t('Previously on…')}</header>
+          <ReadAloud table={table} entry={entry.id} lang={lang} />
+          {entry.scene && (entry.scene.imageId || entry.scene.painting) && <ScenePicture scene={entry.scene} />}
+          {entry.text.split(/\n{2,}/).map((p, i) => <Paragraph key={i} text={p} present={entry.scene?.present} />)}
         </article>
       );
     case 'chat':
@@ -334,19 +398,18 @@ function Entry({ entry, animate, takeBack, table, lang, hero, items }: { items: 
     case 'levelup':
       return (
         <article className={`levelup ${animate ? 'enter' : ''}`}>
-          <header>⭐ {t('{name} reaches level {level}', { name: entry.levelUp?.name ?? '', level: entry.levelUp?.level ?? 0 })}</header>
+          <header><UiGlyph id="star" /> {t('{name} reaches level {level}', { name: entry.levelUp?.name ?? '', level: entry.levelUp?.level ?? 0 })}</header>
           <ul>{entry.levelUp?.gains.map((g, i) => <li key={i}>{g}</li>)}</ul>
         </article>
       );
     default:
-      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} />;
+      if (entry.event) return <EventCard entry={entry} items={items} animate={animate} handouts={handouts} onCamp={onCamp} />;
       return <p className="line system"><RichText text={entry.text} /></p>;
   }
 }
 
 /** Pictures already drawn in this page, so a picture is not drawn a second time when the feed re-renders. */
 const drawnPictures = new Set<string>();
-const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The hand-drawn picture of a big moment, or a note while it is being painted. It is drawn stroke by stroke on aged paper
@@ -361,7 +424,7 @@ function ScenePicture({ scene }: { scene: SceneMeta }) {
   const [drawing, setDrawing] = useState(false);
   // Which picture has been drawn already; keyed by id because the card first shows "drawing this moment" and gets its picture later.
   const [doneFor, setDoneFor] = useState<string | null>(null);
-  const [reduced] = useState(prefersReducedMotion);
+  const [reduced] = useState(reducedMotion);
   const settled = !id || reduced || drawnPictures.has(id) || doneFor === id;
   const box = useRef<HTMLButtonElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -432,7 +495,7 @@ function ScenePicture({ scene }: { scene: SceneMeta }) {
 /** Where a scene plays, when, and who is there besides the heroes: the line under a scene card's title. */
 function SceneStage({ scene }: { scene: SceneMeta }) {
   const t = useT();
-  const parts = [scene.where!, ...(scene.time ? [t(scene.time)] : [])];
+  const parts = [scene.where!, ...(scene.time ? [t(scene.time)] : []), ...(scene.weather && scene.weather !== 'clear' ? [t(WEATHER_TEXT[scene.weather])] : [])];
   return (
     <div className="scene-where">
       <Icon name="pin" size={14} />
@@ -483,11 +546,15 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
   // Entries already on screen when the feed mounts appear instantly; later ones animate in.
   const seen = useRef(state.log[state.log.length - 1]?.id ?? 0);
   const last = state.log[state.log.length - 1];
+  // A camp that is made while the feed is open sits the party down by the fire, unless the player switched that off.
+  const prefs = usePrefs();
+  const [camp, setCamp] = useState<number | null>(null);
+  useEffect(() => { if (last?.event?.camp && last.id > seen.current && prefs.campfire && !reducedMotion()) setCamp(last.id); }, [last?.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [last?.id, state.dmBusy]);
 
   const signal = useTypingSignal(conn, 'story');
   const [ooc, setOoc] = useState(false);
-  const say = useCallback((line: string, question = false) => { if (line.trim()) conn.send({ t: 'say', text: line.trim(), ...(question ? { ooc: true } : {}) }); }, [conn]);
+  const say = useCallback((line: string, question = false, skill?: string | null) => { if (line.trim()) conn.send({ t: 'say', text: line.trim(), ...(question ? { ooc: true } : {}), ...(skill ? { skill } : {}) }); }, [conn]);
   const asking = ooc || parseOoc(text) !== null;
   const exploring = state.phase === 'explore';
   // Suggestions belong to the newest scene. Each player keeps them until they have answered it themselves.
@@ -543,7 +610,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
           <Fragment key={l.id}>
             {roundAt.has(l.id) && <div className="round-divider" role="separator"><span>{t('Round {n}', { n: roundAt.get(l.id)! })}</span></div>}
             {l.id === dividerAt && <div className="after-battle" role="separator"><span>{t('After the battle')}</span></div>}
-            <Entry items={state.items} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
+            <Entry onCamp={setCamp} items={state.items} handouts={state.memory.handouts} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} takeBack={l.id === takeBackId ? () => conn.send({ t: 'unsay' }) : undefined} />
           </Fragment>
         ))}
         {state.dmBusy && <p className="line typing">{state.phase === 'combat' ? t('The Dungeon Master is thinking…') : t('The Dungeon Master is writing…')}</p>}
@@ -560,7 +627,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
             const bonus = skill && myHero ? skillBonus(myHero, skill) : null;
             const tip = skill ? (bonus !== null && myHero ? t('{skill} check: {name} adds {bonus}. The Dungeon Master decides whether to roll, and how hard it is.', { skill: t(skill), name: myHero.name, bonus: plusMinus(bonus) }) : t('{skill} check', { skill: t(skill) })) : undefined;
             return (
-              <button key={i} className={skill ? 'chip-action tagged' : 'chip-action'} data-pick={i + 1} title={tip} onClick={() => say(a)}>
+              <button key={i} className={skill ? 'chip-action tagged' : 'chip-action'} data-pick={i + 1} title={tip} onClick={() => say(a, false, skill)}>
                 {i < 9 && <kbd className="kbd">{i + 1}</kbd>}
                 {skill && <span className="chip-skill"><SkillGlyph skill={skill} /><span className="cap">{t(skill)}</span>{bonus !== null && <b>{plusMinus(bonus)}</b>}</span>}
                 {a}
@@ -573,12 +640,13 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
         className={asking ? 'composer ooc' : 'composer'}
         onSubmit={(e) => { e.preventDefault(); say(text, ooc); setText(''); setOoc(false); signal(''); }}
       >
-        <span className="quill" aria-hidden>✒</span>
+        <span className="quill" aria-hidden><UiGlyph id="quill" /></span>
         <input value={text} onChange={(e) => { setText(e.target.value); signal(e.target.value); }} maxLength={500} placeholder={asking ? t('Ask the Dungeon Master out of character…') : exploring ? t('What do you do? Say or try anything…') : t('Speak to the Dungeon Master…')} />
         <MicButton lang={lang} text={text} setText={(v) => { setText(v); signal(v); }} />
         <button type="button" className="ooc-toggle" aria-pressed={asking} disabled={!ooc && parseOoc(text) !== null} title={t('Out-of-character question: answered as a note, the story does not move on')} onClick={() => setOoc(!ooc)}>{t('Ask the DM')}</button>
         <button className="primary" disabled={!text.trim()} title={t('Enter')}>{t('Send')}</button>
       </form>
+      {camp !== null && <CampfireScreen state={state} entryId={camp} conn={conn} onClose={() => setCamp(null)} />}
     </section>
   );
 }

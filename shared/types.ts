@@ -10,6 +10,9 @@ import type { StartOptions } from './start';
 import type { ShopView } from './trade';
 import type { DmStyle } from './style';
 import type { LightKindId, LightLevel, LightSource, Senses } from './light';
+import type { Weather } from './weather';
+import type { Handout } from './handouts';
+import type { CampScene } from './camp';
 import type { CombatOdds, OddsReason } from './odds';
 import type { FactionView, RumourView } from './reputation';
 import type { ZoneView } from './zone';
@@ -24,7 +27,7 @@ export type SlotId = (typeof SLOT_IDS)[number];
 
 export const BAG_SIZE = 20;
 
-export type ItemKind = 'weapon' | 'armor' | 'shield' | 'consumable' | 'wondrous' | 'misc';
+type ItemKind = 'weapon' | 'armor' | 'shield' | 'consumable' | 'wondrous' | 'misc';
 
 export const ITEM_CATEGORIES = ['quest', 'clue', 'key', 'document', 'trinket', 'material', 'consumable', 'weapon', 'armor', 'tool'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
@@ -32,7 +35,7 @@ export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export const RARITIES = ['common', 'uncommon', 'rare'] as const;
 
 /** What sets an item the Dungeon Master invented apart from a catalogue item. */
-export interface StoryItemInfo {
+interface StoryItemInfo {
   category: ItemCategory;
   /** Quest items stay with the party until the story itself uses them up. */
   quest: boolean;
@@ -178,6 +181,16 @@ export type PendingChoice =
   /** Picks from a group of class options: a fighting style, metamagic, invocations, skills for expertise. */
   | { id: string; kind: 'option'; level: number; group: string; count: number; from?: string[] };
 
+/** What one level brought that the shared class tables cannot tell afterwards. Everything else
+ * (features, proficiency bonus, spell slots, the subclass) the guide reads from the tables. */
+export interface LevelNews {
+  level: number;
+  /** Maximum hit points gained. */
+  hp: number;
+  /** Abilities and spells learned without a choice. */
+  learned: string[];
+}
+
 export type ChoicePick = { feat: FeatPick } | { spell: string } | { options: string[] };
 
 export interface ItemInstance {
@@ -256,6 +269,8 @@ export interface Character {
   refId?: string;
   /** Level-up choices the player has not made yet. */
   pending: PendingChoice[];
+  /** Levels gained that the player has not looked through yet in the level-up guide. Missing: none. */
+  levelNews?: LevelNews[];
   /** How much of each class resource is spent: rages, focus points, the Lay on Hands pool. Missing in old saves: nothing. */
   uses?: Record<string, number>;
   /** Class options chosen: an order, metamagic, invocations. Fighting styles are feats, expertise is in `expertise`. */
@@ -276,6 +291,8 @@ export interface Character {
   conc?: { spell: string; level: number } | null;
   /** An area this hero's spell holds on the battle map, struck again at the start of each of the hero's turns. */
   zone?: { spell: string; level: number; x: number; y: number; radius: number; follow?: boolean } | null;
+  /** A cloud or pool of darkness this hero's spell holds on the battle map (Fog Cloud, Darkness): drawn while the spell lasts, no damage. */
+  haze?: { spell: string; x: number; y: number; radius: number } | null;
   /** A spell this hero may use again each turn for free while it lasts (Spiritual Weapon, Call Lightning). */
   sustain?: { spell: string; level: number } | null;
   /** The enemy marked by Hunter's Mark or Hex. */
@@ -296,7 +313,7 @@ export interface Character {
  * hero, built from a simple SRD stat block, but no player: the server plays their turns in a fight, as their stance
  * says. They earn no experience and never level up.
  */
-export interface CompanionInfo {
+interface CompanionInfo {
   /** The person in the party's memory, or null for someone nameless ("a hired guard"). */
   npcId: string | null;
   /** What they do for the party, a few words in the table's language: "Guide, no fighter". */
@@ -315,7 +332,7 @@ export interface CompanionInfo {
 }
 
 /** How a companion fights: in the thick of it, by the heroes' side, or out of harm's way. */
-export const COMPANION_STANCES = ['fight', 'guard', 'back'] as const;
+const COMPANION_STANCES = ['fight', 'guard', 'back'] as const;
 export type CompanionStance = (typeof COMPANION_STANCES)[number];
 /** At most this many companions travel with the party. */
 export const MAX_COMPANIONS = 3;
@@ -362,7 +379,7 @@ export interface MonsterView {
 }
 
 /** `feature` is a class feature with rules of its own; the engine runs it by its id. */
-export type AbilityKind = 'attack' | 'save' | 'auto' | 'heal' | 'self_heal' | 'dodge' | 'surge' | 'dash' | 'ward' | 'feature'
+type AbilityKind = 'attack' | 'save' | 'auto' | 'heal' | 'self_heal' | 'dodge' | 'surge' | 'dash' | 'ward' | 'feature'
   // Spells beyond damage and healing: effects on allies, cures, raising the dead, reactions, smites, a weapon strike, a jump, and those the Dungeon Master narrates.
   | 'buff' | 'cure' | 'revive' | 'react' | 'smite' | 'weapon' | 'step' | 'story';
 
@@ -440,7 +457,7 @@ export interface AbilityDef {
 }
 
 /** One condition on a monster, as players see it: what it is and how it ends. */
-export interface MonsterEffectView {
+interface MonsterEffectView {
   condition: string;
   /** Its own turns it still lasts. */
   turns?: number;
@@ -551,7 +568,7 @@ export interface ReactionPrompt {
 }
 
 /** 'ask' is an out-of-character question to the DM, 'note' the DM's plain answer to it. */
-export type LogKind = 'dm' | 'system' | 'roll' | 'chat' | 'levelup' | 'ask' | 'note';
+export type LogKind = 'dm' | 'system' | 'roll' | 'chat' | 'levelup' | 'ask' | 'note' | 'recap';
 
 export const MOODS = ['calm', 'warm', 'tense', 'danger', 'mystery', 'wonder', 'somber', 'triumph'] as const;
 export type Mood = (typeof MOODS)[number];
@@ -572,6 +589,8 @@ export interface SceneMeta {
   where?: string;
   /** Time of day when it played: dawn, morning, afternoon, evening or night. */
   time?: string;
+  /** The weather when it played. */
+  weather?: Weather;
   /** The people in the scene besides the heroes. */
   present?: string[];
 }
@@ -624,14 +643,18 @@ export interface LevelUpInfo {
 }
 
 /** What a story event is about. The story log shows these as framed cards with an icon instead of a small grey line. */
-export const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush'] as const;
+const STORY_EVENTS = ['item', 'gold', 'travel', 'place', 'quest', 'quest-done', 'quest-failed', 'clue', 'rest', 'xp', 'shop', 'companion', 'trophy', 'standing', 'victory', 'defeat', 'ambush', 'handout'] as const;
 export type StoryEventType = (typeof STORY_EVENTS)[number];
-export interface StoryEvent {
+interface StoryEvent {
   type: StoryEventType;
   /** For 'item': the item whose own icon the card shows. */
   itemId?: string;
   /** For 'gold': positive when the party gains gold, negative when it pays. */
   amount?: number;
+  /** For 'handout': the handout the card opens. */
+  handoutId?: string;
+  /** For 'rest': the campfire scene of a long rest in the open (who keeps watch, what the companions say). */
+  camp?: CampScene;
 }
 
 export interface LogEntry {
@@ -646,6 +669,27 @@ export interface LogEntry {
   levelUp?: LevelUpInfo;
   /** Set on the Dungeon Master's words during a fight: a big moment, or a passing comment. See battleNarration.ts. */
   battle?: 'key' | 'note';
+  /** Set on the first line of a spell or a breath that covers ground, so the map can flash the shape. */
+  area?: AreaFx;
+  /** Set on a recap ("Previously on…"): the player it was written for. Only their narrator reads it aloud. */
+  forPlayer?: string;
+}
+
+/** The ground a spell or a breath covers, in battle-map squares (centres) and feet. */
+export interface AreaFx {
+  shape: 'cone' | 'line' | 'sphere';
+  /** Where it starts (a cone or line) or is centred (a sphere). */
+  x: number;
+  y: number;
+  /** Where it points; for a sphere the same as x, y. */
+  ax: number;
+  ay: number;
+  /** Length of a cone or line, radius of a sphere, in feet. */
+  size: number;
+  /** Width of a line, in feet. */
+  width?: number;
+  /** Damage type, for the colour. */
+  type?: string;
 }
 
 export type Phase = 'lobby' | 'explore' | 'combat' | 'defeat';
@@ -687,8 +731,8 @@ export interface TableSummary {
   hostId: string | null;
   /** When the table was last played, in milliseconds since the epoch. */
   lastPlayed: number;
-  /** The heroes here that were copied from a saved hero (My heroes), and the level each has reached, so the Heroes tab can say where a hero plays. */
-  kept?: { templateId: string; level: number }[];
+  /** The heroes here that were copied from a saved hero (My heroes), the level each has reached and their painted portrait, so the Heroes tab can say where a hero plays and show the face they have in play. */
+  kept?: { templateId: string; level: number; portraitId?: string | null }[];
 }
 
 /** One signed-in account that is here right now, as the lobby lists it. */
@@ -727,7 +771,7 @@ export type LocationKind = (typeof LOCATION_KINDS)[number];
  * The saved look of a character or place. Phase 3 generates one reference image
  * from the description and reuses it, so later pictures stay consistent.
  */
-export interface VisualBible {
+interface VisualBible {
   description: string;
   imageId: string | null;
 }
@@ -764,6 +808,8 @@ export interface Npc {
   disposition: Disposition;
   /** Where the party last saw them. */
   locationId: string | null;
+  /** Missing: alive and around. "gone": left the story for now. "dead": dead, and stays dead unless the story says why not. */
+  status?: 'gone' | 'dead';
   notes: string[];
   origin: 'seed' | 'dm';
   visual: VisualBible;
@@ -771,6 +817,10 @@ export interface Npc {
   portraitId?: string | null;
   /** What the portrait was painted from, so a changed appearance gets a new one. */
   portraitKey?: string;
+  /** The voice their lines are read in, per narrator setup (piper-en, piper-de, elevenlabs). Kept for good once given. */
+  voices?: Record<string, { key: string; name?: string }>;
+  /** What they have told the party about questions of the story, oldest first. Only in the players' view. */
+  told?: { about: string; text: string; day: number }[];
 }
 
 /** Someone in the current scene. Only people the party has met by name have an id, a role and a disposition. */
@@ -807,6 +857,8 @@ export interface WorldView {
   party: { q: number; r: number };
   /** Minutes since midnight of day 1. */
   minutes: number;
+  /** The weather where the party is. Missing from older servers. */
+  weather?: Weather;
   /** Locations the party knows about. */
   locations: Location[];
   /** The place the party is in right now, or null in the wilderness. */
@@ -816,7 +868,7 @@ export interface WorldView {
 }
 
 /** Something the party found out, filed under the question it helps to answer. */
-export interface Clue {
+interface Clue {
   day: number;
   text: string;
   /** Who or what it came from: "Griet Möllner", "the wet coin". */
@@ -833,20 +885,22 @@ export interface Mystery {
   clues: Clue[];
 }
 
-export interface MemoryView {
+interface MemoryView {
   /** People the party has met. */
   npcs: Npc[];
   quests: Quest[];
   deeds: Deed[];
   /** The open questions of the story, with the clues the party has found. */
   mysteries: Mystery[];
+  /** Letters, maps and posters the party holds, oldest first. Missing from older servers. */
+  handouts?: Handout[];
 }
 
 export interface GameState {
   room: string;
   phase: Phase;
   /** The tactical battle map. Only meaningful while phase is 'combat'. */
-  map: { width: number; height: number; rows: string[]; biome: Biome };
+  map: { width: number; height: number; rows: string[]; biome: Biome; /** The weather over this battle map: clear indoors and underground. Missing from older servers. */ weather?: Weather };
   /** Light on the battle map: the ambient level and every source, carried ones at their holder. */
   light: { ambient: LightLevel; sources: LightSource[] };
   characters: Character[];
@@ -917,6 +971,10 @@ export interface Soundtrack {
   ambient?: SoundPick | null;
   /** A one-off effect; `n` grows with each, so every browser plays it once. */
   effect?: { src: string; n: number } | null;
+  /** The mood the Dungeon Master (or a long rest) put on; it holds for one kind of scene at one place. */
+  mood?: { mood: 'night' | 'tension' | 'mystery' | 'camp' | 'grief'; context: string; place?: string | null; until?: number | null } | null;
+  /** A short piece for a big reveal; `n` grows with each, so every browser plays it once. */
+  sting?: { name: string; n: number } | null;
   /** Sounds the Dungeon Master ordered, which take over as soon as they are made (library ids). */
   waiting?: { music?: { id: string; context: string; place?: string | null }; ambient?: { id: string; context: string; place?: string | null } };
 }
@@ -946,6 +1004,12 @@ export type TestAction =
   /** Put every place of the region on the map. */
   | { op: 'reveal' }
   | { op: 'time'; minutes?: number; hour?: number }
+  /** Set the weather for some hours, or "natural" to let it go its own way again. */
+  | { op: 'weather'; kind: string; hours?: number }
+  /** Hand the party a sample letter, map, poster or note. */
+  | { op: 'handout'; kind: string }
+  /** Show the "Previously on…" recap now, as a player returning after hours away would get it. */
+  | { op: 'recap' }
   | { op: 'rest'; kind: 'short' | 'long' }
   /** Tell the Dungeon Master what happens next. The hint never appears in the story. */
   | { op: 'scene'; text: string }
@@ -978,6 +1042,8 @@ export type ClientMessage =
   | { t: 'add_template'; templateId: string }
   | { t: 'roll_abilities' }
   | { t: 'choose'; characterId: string; choiceId: string; pick: ChoicePick }
+  /** The player has looked through the level-up guide up to this level. */
+  | { t: 'level_seen'; characterId: string; level: number }
   | { t: 'remove_character'; characterId: string }
   | { t: 'start' }
   | { t: 'move'; characterId: string; x: number; y: number }
@@ -1002,14 +1068,15 @@ export type ClientMessage =
   | { t: 'sell'; characterId: string; shopId: string; from: InvLoc; qty: number }
   | { t: 'haggle'; characterId: string; shopId: string }
   | { t: 'short_rest' }
-  | { t: 'long_rest' }
+  /** `watch` is the order in which heroes keep watch; left out, every hero takes a turn in party order. */
+  | { t: 'long_rest'; watch?: string[] }
   | { t: 'travel'; q: number; r: number }
   | { t: 'go'; locationId: string }
   | { t: 'delve' }
   | { t: 'set_language'; lang: Lang }
   | { t: 'set_start'; start: Partial<StartOptions> }
   | { t: 'set_style'; style: Partial<DmStyle> }
-  | { t: 'say'; text: string; /** An out-of-character question to the Dungeon Master. */ ooc?: boolean }
+  | { t: 'say'; text: string; /** An out-of-character question to the Dungeon Master. */ ooc?: boolean; /** The skill tag of the suggested action that was picked. */ skill?: string }
   | { t: 'unsay' }
   | { t: 'reset' };
 
@@ -1027,7 +1094,7 @@ export type ServerMessage =
   /** A message from the owner of the server to everyone, such as an announced restart. */
   | { t: 'notice'; text: string }
   /** The owner changed something in the Innkeeper that every browser loads from the server. Tiles can only be swapped by loading the page again. */
-  | { t: 'assets'; icons?: boolean; tiles?: boolean; music?: boolean; sfx?: boolean; voice?: boolean }
+  | { t: 'assets'; icons?: boolean; ground?: boolean; tiles?: boolean; music?: boolean; sfx?: boolean; voice?: boolean }
   /** `join` marks a refused attempt to sit down, so the lobby can show it next to the form. */
   | { t: 'error'; message: string; join?: boolean }
   /** The monsters the test toolbox can start a fight with. */

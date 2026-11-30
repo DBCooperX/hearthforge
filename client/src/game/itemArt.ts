@@ -1,21 +1,13 @@
-// Item icons from an art pack. Items keep their emoji until a pack supplies a picture, and
-// get it back the moment the pack is switched off.
+// Item icons: the server's own painted icons. Items show a neutral mark until an icon is painted.
 import { useSyncExternalStore } from 'react';
 import { iconSlotsOf, type ArtRef } from '../../../shared/art';
-import { keyOut } from './chromaKey';
+import { keyOut, MAGENTA } from './chromaKey';
 import type { ItemDef } from '../../../shared/types';
+import { loadImage } from '../ui/image';
 
 let urls = new Map<string, string>();
 const listeners = new Set<() => void>();
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`failed to load ${src}`));
-    img.src = src;
-  });
-}
 
 /** A picture as something an <img> can show: the file itself, or its rectangle cut out of a sheet. */
 export async function artUrl(ref: ArtRef): Promise<string> {
@@ -31,7 +23,8 @@ export async function artUrl(ref: ArtRef): Promise<string> {
   g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
   if (ref.key) {
     const data = g.getImageData(0, 0, c.width, c.height);
-    keyOut(data.data, c.width, c.height);
+    // Icon sheets are always asked for on magenta, so a tile the model framed anyway is cleaned inside the frame too.
+    keyOut(data.data, c.width, c.height, MAGENTA);
     g.putImageData(data, 0, 0);
   }
   return c.toDataURL();

@@ -6,14 +6,14 @@ import { castingAbility } from './build';
 import { cantripScale, hasFeature } from './classes';
 import { diceAtLevel } from './spells';
 
-export type OddsMode = 'normal' | 'advantage' | 'disadvantage';
+type OddsMode = 'normal' | 'advantage' | 'disadvantage';
 
 /** Why the odds are what they are. `good` reasons help the hero, the rest hinder them. */
 export type OddsReason =
   | 'cover' | 'cant_see' | 'unseen' | 'prone_near' | 'prone_far' | 'long_range' | 'foe_adjacent'
   | 'hampered' | 'exposed' | 'guided' | 'studied' | 'aimed' | 'reckless' | 'invisible' | 'buff_adv'
   | 'hunted' | 'bless' | 'bane' | 'slowed' | 'crit_range' | 'magic_resistance' | 'helpless'
-  | 'heightened' | 'resists' | 'immune' | 'vulnerable' | 'sneak' | 'mark' | 'out_of_range' | 'no_sight';
+  | 'heightened' | 'resists' | 'immune' | 'vulnerable' | 'sneak' | 'mark' | 'out_of_range' | 'no_sight' | 'wind';
 
 export const GOOD_REASONS: ReadonlySet<OddsReason> = new Set<OddsReason>(['unseen', 'prone_near', 'exposed', 'guided', 'studied', 'aimed', 'reckless', 'invisible', 'buff_adv', 'hunted', 'bless', 'bane', 'slowed', 'crit_range', 'helpless', 'heightened', 'vulnerable', 'sneak', 'mark']);
 

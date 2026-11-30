@@ -12,7 +12,7 @@ const KEYS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUDGET = 27;
 export const POINT_COST: Record<number, number> = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
-export const MAX_SCORE = 20;
+const MAX_SCORE = 20;
 
 export const pointsSpent = (a: Abilities) => KEYS.reduce((sum, k) => sum + (POINT_COST[a[k]] ?? Infinity), 0);
 const sameSet = (a: number[], b: number[]) => a.length === b.length && [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();

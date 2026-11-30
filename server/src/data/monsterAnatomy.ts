@@ -5,7 +5,7 @@
 
 import type { Body, MonsterLook } from '../../../shared/monsterLook';
 
-export interface Anatomy {
+interface Anatomy {
   /** The creature as a painter should see it, without size and colour, which come from the look. */
   form: string;
   /** Whether it can hold a weapon and wear armour. The look's weapon and armour are dropped when it can't. */

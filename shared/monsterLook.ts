@@ -4,7 +4,7 @@
 // "three-headed ogre" shows three heads. Looks never change the rules: the
 // statistics always come from the catalogue entry the monster is built on.
 
-export const BODIES = ['humanoid', 'giant', 'beast', 'rodent', 'insect', 'serpent', 'dragon', 'bird', 'ooze', 'elemental', 'plant', 'aberration', 'construct', 'ghost', 'bear', 'spider', 'owlbear'] as const;
+const BODIES = ['humanoid', 'giant', 'beast', 'rodent', 'insect', 'serpent', 'dragon', 'bird', 'ooze', 'elemental', 'plant', 'aberration', 'construct', 'ghost', 'bear', 'spider', 'owlbear'] as const;
 export type Body = (typeof BODIES)[number];
 
 export const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'] as const;
@@ -19,11 +19,11 @@ export type CreatureType = (typeof CREATURE_TYPES)[number];
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'tan', 'grey', 'black', 'white', 'bone'] as const;
 export type Color = (typeof COLORS)[number];
-export const WINGS = ['bat', 'feather'] as const;
-export const ARMORS = ['leather', 'plate'] as const;
-export const WEAPONS = ['club', 'sword', 'axe', 'spear', 'bow', 'staff'] as const;
-export const AURAS = ['fire', 'frost', 'poison', 'shadow', 'holy', 'lightning'] as const;
-export const MUTATIONS = ['rotting', 'spectral', 'skeletal', 'crystal', 'shadowy'] as const;
+const WINGS = ['bat', 'feather'] as const;
+const ARMORS = ['leather', 'plate'] as const;
+const WEAPONS = ['club', 'sword', 'axe', 'spear', 'bow', 'staff'] as const;
+const AURAS = ['fire', 'frost', 'poison', 'shadow', 'holy', 'lightning'] as const;
+const MUTATIONS = ['rotting', 'spectral', 'skeletal', 'crystal', 'shadowy'] as const;
 
 export interface MonsterLook {
   body: Body;

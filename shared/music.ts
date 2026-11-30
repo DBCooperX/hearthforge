@@ -1,10 +1,52 @@
 // Background music: which kind of track fits what the party is doing right now.
 import type { GameState } from './types';
+import type { Weather } from './weather';
 
 export const MUSIC_CONTEXTS = ['tavern', 'town', 'overworld', 'dungeon', 'combat', 'boss'] as const;
 export type MusicContext = (typeof MUSIC_CONTEXTS)[number];
 
-export type MusicLayer = 'music' | 'ambient';
+type MusicLayer = 'music' | 'ambient';
+
+/**
+ * Moods: music that follows how the story feels instead of where the party stands. Night and camp come from the
+ * world (the clock, a long rest outdoors); tension, mystery and grief are put on by the Dungeon Master with a word.
+ * A library track belongs to a mood with the tag `mood:night` and so on.
+ */
+export const MUSIC_MOODS = ['night', 'tension', 'mystery', 'camp', 'grief'] as const;
+export type MusicMood = (typeof MUSIC_MOODS)[number];
+/** Short pieces for big moments, played over the music (tag `sting:crit` and so on). Victory is a fanfare. */
+export const STINGS = ['crit', 'down', 'level', 'reveal', 'victory'] as const;
+export type Sting = (typeof STINGS)[number];
+
+export const moodOfTags = (tags: readonly string[] | undefined): MusicMood | null =>
+  MUSIC_MOODS.find((m) => tags?.includes(`mood:${m}`)) ?? null;
+export const stingOfTags = (tags: readonly string[] | undefined): Sting | null =>
+  STINGS.find((m) => tags?.includes(`sting:${m}`)) ?? null;
+
+/** What the Dungeon Master's word means. The words are free; the server only maps them. "clear" ends a mood. */
+export function moodWord(raw: unknown): MusicMood | 'reveal' | 'clear' | null {
+  const w = String(raw ?? '').toLowerCase().replace(/[^a-z ]+/g, ' ').trim();
+  if (/^(clear|calm|none|off|normal|end|stop|neutral|back)$/.test(w)) return 'clear';
+  if (/^(tension|tense|suspense|danger|dread|threat|menace|unease|foreboding)$/.test(w)) return 'tension';
+  if (/^(mystery|mysterious|eerie|uncanny|strange|wonder|curious|enigma|haunting)$/.test(w)) return 'mystery';
+  if (/^(grief|sad|sorrow|mourning|loss|somber|sombre|melancholy|farewell|elegy)$/.test(w)) return 'grief';
+  if (/^(camp|campfire|rest|night|peace|peaceful)$/.test(w)) return w === 'night' ? 'night' : 'camp';
+  if (/^(reveal|revelation|twist|surprise|discovery|shock)$/.test(w)) return 'reveal';
+  return null;
+}
+
+/** A mood the story has put on: held for one kind of scene at one place, and for a few hours of game time. */
+interface MoodPick { mood: MusicMood; context: string; place?: string | null; /** World minutes at which it ends. */ until?: number | null }
+
+/**
+ * The mood the music should have now. A fight has its own music. The story's mood (Dungeon Master, camp) beats
+ * the hour; night only colours the open air (road and town), not a tavern or a dungeon.
+ */
+export function moodNow(context: MusicContext, night: boolean, story: Pick<MoodPick, 'mood' | 'context'> | null | undefined): MusicMood | null {
+  if (context === 'combat' || context === 'boss') return null;
+  if (story && story.context === context) return story.mood;
+  return night && (context === 'overworld' || context === 'town') ? 'night' : null;
+}
 
 export interface MusicTrack {
   id: string;
@@ -16,13 +58,51 @@ export interface MusicTrack {
   artist: string;
   license: string;
   src: string;
+  /** Library sounds: their tags, so the ambient loop can follow the weather and the hour ("rain", "night"). */
+  tags?: string[];
+  /** Mood music plays only while the story has that mood; it is never picked as a scene's everyday music. */
+  mood?: MusicMood;
 }
 
 export interface MusicManifest {
+  /** Short pieces per big moment. */
+  stings?: Partial<Record<Sting, string[]>>;
   enabled: boolean;
   /** The server is still fetching tracks, so more may appear. */
   pending: boolean;
   tracks: MusicTrack[];
+}
+
+/** Tags that mark a loop as weather: it only plays while that weather is on. */
+export const WEATHER_TAGS: Record<Weather, string[]> = {
+  clear: [], clouds: [],
+  rain: ['rain'], storm: ['thunder', 'storm', 'rain'], fog: ['fog', 'mist'], snow: ['snow', 'blizzard'], wind: ['wind'],
+};
+/** Weather words a loop may not play without: rain on the windows in clear weather would be wrong. Wind is everyday. */
+const WEATHER_ONLY = new Set(['rain', 'storm', 'thunder', 'snow', 'blizzard', 'fog', 'mist']);
+
+/**
+ * The ambient loops that fit the sky: in the open, a loop of the weather when the library has one; under a
+ * roof (the tavern) a loop of the scene that hears the weather ("tavern in the rain"). Loops tagged for
+ * weather that is not on are left out, and at night the night loops win over the day ones.
+ */
+export function ambientFor(tracks: MusicTrack[], context: MusicContext, sky: { weather?: Weather | null; night: boolean }): MusicTrack[] {
+  const weather = sky.weather ?? 'clear';
+  const want = WEATHER_TAGS[weather];
+  const has = (t: MusicTrack, words: string[]) => !!t.tags?.some((x) => words.includes(x));
+  const open = context === 'overworld' || context === 'town';
+  // The closest word first: a storm wants thunder before it settles for rain.
+  for (const word of want) {
+    const inScene = tracks.filter((t) => t.context === context && has(t, [word]));
+    if (inScene.length) return inScene;
+    // Weather loops that belong to no scene go with every scene under the open sky.
+    const any = open ? tracks.filter((t) => has(t, [word]) && (t.context === 'overworld' || t.context === 'town')) : [];
+    if (any.length) return any;
+  }
+  const mine = tracks.filter((t) => t.context === context && !t.tags?.some((x) => WEATHER_ONLY.has(x) && !want.includes(x)));
+  const hour = mine.filter((t) => (sky.night ? !has(t, ['day', 'market']) : !has(t, ['night'])));
+  const night = sky.night ? hour.filter((t) => has(t, ['night'])) : [];
+  return night.length ? night : hour.length ? hour : mine;
 }
 
 /** What to play when a context has no track of its own. An empty list means silence. */
@@ -48,67 +128,3 @@ export function musicContext(state: Pick<GameState, 'phase' | 'world' | 'bossFig
     default: return 'overworld';
   }
 }
-
-/**
- * How a source of free audio or art gets onto the server, from least to most work for the owner.
- * auto: free licence with a direct link, so the server fetches it by itself.
- * click: the owner presses a button (or pastes a link) and the server fetches the file from the source.
- * manual: the source wants a login or forbids automatic downloads, so the owner gets a link and drops the file in.
- * Hearthforge never hosts or mirrors third-party files: every download goes from the source to the server.
- */
-export type AssetAccess = 'auto' | 'click' | 'manual';
-
-/** A place to find music or ambient loops. */
-export interface SoundSource {
-  id: string;
-  layer: MusicLayer | 'both';
-  name: string;
-  author: string;
-  license: string;
-  url: string;
-  access: AssetAccess;
-}
-
-export const SOUND_SOURCES: SoundSource[] = [
-  { id: 'incompetech', layer: 'music', name: 'Kevin MacLeod: royalty-free music', author: 'Kevin MacLeod', license: 'CC BY 4.0', url: 'https://incompetech.com/music/royalty-free/', access: 'auto' },
-  { id: 'opengameart', layer: 'both', name: 'OpenGameArt audio', author: 'Many artists', license: 'CC0 or CC BY, per file', url: 'https://opengameart.org/art-search-advanced?field_art_type_tid%5B%5D=12', access: 'click' },
-  { id: 'freesound', layer: 'ambient', name: 'Freesound', author: 'Many artists', license: 'CC0 or CC BY, per sound', url: 'https://freesound.org', access: 'manual' },
-  { id: 'sonniss', layer: 'ambient', name: 'Sonniss GDC Game Audio Bundle', author: 'Sonniss', license: 'Royalty-free, no credit needed', url: 'https://sonniss.com/gameaudiogdc', access: 'manual' },
-  { id: 'pixabay', layer: 'both', name: 'Pixabay music and sound effects', author: 'Many artists', license: 'Pixabay Content License', url: 'https://pixabay.com/music/', access: 'manual' },
-];
-
-/** One file in the owner's music library. A built-in track that is not on the server yet has `ready: false`. */
-export interface MusicItem {
-  id: string;
-  context: MusicContext;
-  layer: MusicLayer;
-  title: string;
-  artist: string;
-  license: string;
-  /** Where the file came from, when it was fetched. */
-  url: string;
-  /** Empty while the file is not on the server. */
-  src: string;
-  ready: boolean;
-  /** Players hear it. */
-  enabled: boolean;
-  builtIn: boolean;
-}
-
-export interface MusicLibrary {
-  enabled: boolean;
-  pending: boolean;
-  items: MusicItem[];
-}
-
-export const MUSIC_ERRORS = {
-  failed: 'That did not work. The server log says more.',
-  no_key: 'Add your free Freesound API key first (Sound and voice → Switches and keys).',
-  forbidden: 'Music is managed in the Innkeeper, by the owner of this server.',
-  not_audio: 'This is not an audio file (mp3, ogg, m4a, wav or flac).',
-  too_big: 'This file is too large (96 MB at most).',
-  bad_link: 'This is not a link to a file on the internet.',
-  download_failed: 'The download failed. The server may not reach that site, or the link does not lead to an audio file.',
-  unknown_track: 'The server does not know this track.',
-  bad_request: 'That did not work. The server log says more.',
-} as const;

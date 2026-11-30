@@ -6,12 +6,13 @@ import { isLightWeapon, weaponAttack } from '../../../shared/build';
 import { INV_FILTERS, INV_SORTS, arrangeBag, carriedWeight, carryCapacity, equipPreview, itemGroup, itemWeight, slotForItem, type InvFilter, type InvSort } from '../../../shared/inventory';
 import { itemDef } from '../../../shared/items';
 import { BAG_SIZE, type Character, type GameState, type InvLoc, type ItemDef, type ItemInstance, type SlotId } from '../../../shared/types';
-import { artOfCharacter, companionFace, heroUrl } from '../game/heroArt';
+import { artOfCharacter, companionFace, heroUrl, onPortraitLoaded, paintedPortraitUrl } from '../game/heroArt';
+import { onFigureLoaded, paintedFigure } from '../game/paintedFigures';
 import { heroTitle } from '../game/util';
 import { playerId, type Connection } from '../net';
 import { useLang, useT, type Translate } from '../i18n';
 import { feetToMetres, type Lang } from '../../../shared/i18n';
-import { dice, signed } from './Guide';
+import { Rich, dice, signed } from './Guide';
 import { Float, Hint } from '../ui/Hint';
 import { Icon, SlotIcon } from '../ui/icons';
 import { FILTER_LABELS, ITEM_KIND_LABELS as KIND, SORT_LABELS, STAT_LABELS } from '../ui/labels';
@@ -111,7 +112,7 @@ export function ItemDetails({ def, item, c, state, equipped, mine, pinned, onSpl
           {!preview.usable && <p className="item-warn">{t('{name} is not trained to use this.', { name: c.name })}</p>}
         </div>
       )}
-      {def.description && <p className="item-flavor">{t(def.description)}</p>}
+      {def.description && <p className="item-flavor"><Rich text={t(def.description)} /></p>}
       {story && story.notes.length > 0 && (
         <ul className="item-notes">
           {story.notes.map((n, i) => <li key={i}><small>{t('Day')} {n.day}</small>{n.text}</li>)}
@@ -273,6 +274,7 @@ export function Inventory({ state, character: c, conn, onSelect, onClose }: Prop
   const shownDef = defOf(shownItem);
   const attack = weaponAttack(c, defOf(c.equipment.mainHand));
   const weight = carriedWeight(c, state.items), capacity = carryCapacity(c);
+  const invHelp = c.companion ? (mine ? t('{name} travels with the party and carries what you hand them. Double-click to have them wield something.', { name: c.name }) : t('{name} acts on their own in a fight. Sort out their gear afterwards.', { name: c.name })) : mine ? t('Double-click to equip or use. Drag onto a hero to hand over (hold Shift to hand over part of a stack). Click to pin the details.') : t('{name} belongs to another player, so you can look but not touch.', { name: c.name });
 
   return (
     <Window
@@ -292,7 +294,10 @@ export function Inventory({ state, character: c, conn, onSelect, onClose }: Prop
               <span><b>{num(weight, lang)}</b> / {t('{n} lb', { n: capacity })}</span>
             </div>
           </Hint>
-          <span className="inv-hint">{c.companion ? (mine ? t('{name} travels with the party and carries what you hand them. Double-click to have them wield something.', { name: c.name }) : t('{name} acts on their own in a fight. Sort out their gear afterwards.', { name: c.name })) : mine ? t('Double-click to equip or use. Drag onto a hero to hand over (hold Shift to hand over part of a stack). Click to pin the details.') : t('{name} belongs to another player, so you can look but not touch.', { name: c.name })}</span>
+          <Hint title={t('How it works')} text={invHelp}>
+            <span className="inv-help" tabIndex={0}>{t('How it works')}</span>
+          </Hint>
+          <span className="inv-hint">{invHelp}</span>
           <Hint title={t('Party gold')} text={t('Shared by the whole party.')}>
             <div className="purse" tabIndex={0}><Icon name="coin" size={17} /> <b>{state.gold.toLocaleString(lang)}</b> {t('gp')}</div>
           </Hint>
@@ -308,7 +313,7 @@ export function Inventory({ state, character: c, conn, onSelect, onClose }: Prop
           <div className="doll-stage">
             <div className="col">{LEFT.map((s) => cell(c.equipment[s], { type: 'slot', slot: s }, s))}</div>
             <div className="figure">
-              {c.companion?.portraitId ? <img className="hero-art companion-face" src={companionFace(c, state.items)} alt="" /> : <img className="hero-art" src={heroUrl(artOfCharacter(c, state.items))} alt="" />}
+              <DollFigure c={c} state={state} />
             </div>
             <div className="col">{RIGHT.map((s) => cell(c.equipment[s], { type: 'slot', slot: s }, s))}</div>
           </div>
@@ -367,6 +372,19 @@ export function Inventory({ state, character: c, conn, onSelect, onClose }: Prop
 interface SplitProps { state: GameState; from: Character; item: ItemInstance; index: number; to?: string; conn: Connection; onClose: () => void }
 
 /** Divides a stack: some stay, some go to another hero, or into a stack of their own in the same backpack. */
+/** The hero in the paper doll: the painted battle figure when there is one, else the painted portrait, else the drawn figure. */
+function DollFigure({ c, state }: { c: Character; state: GameState }) {
+  const [, bump] = useState(0);
+  useEffect(() => { const a = onFigureLoaded(() => bump((n) => n + 1)); const b = onPortraitLoaded(() => bump((n) => n + 1)); return () => { a(); b(); }; }, []);
+  const figure = paintedFigure(c.figureId);
+  const figureUrl = useMemo(() => figure?.toDataURL() ?? null, [figure]);
+  if (c.companion?.portraitId) return <img className="hero-art companion-face" src={companionFace(c, state.items)} alt="" />;
+  if (figureUrl) return <img className="doll-art painted-figure" src={figureUrl} alt="" />;
+  const portrait = paintedPortraitUrl(c.portraitId, 240);
+  if (portrait) return <img className="doll-art painted-portrait" src={portrait} alt="" />;
+  return <img className="hero-art" src={heroUrl(artOfCharacter(c, state.items))} alt="" />;
+}
+
 function SplitDialog({ state, from, item, index, to, conn, onClose }: SplitProps) {
   const t = useT();
   const def = itemDef(state.items, item.defId);

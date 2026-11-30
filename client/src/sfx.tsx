@@ -2,7 +2,7 @@
 // and mute (separate from the music and the ambient loops). Recordings the server downloaded are used where there is
 // one; everything else is made by sfxSynth.ts.
 import { useEffect, useRef } from 'react';
-import { SFX_DOM_EVENT, SFX_EVENTS, pickSample, sfxForLog, type SfxEvent, type SfxManifest } from '../../shared/sfx';
+import { STING_DOM_EVENT, SFX_DOM_EVENT, SFX_EVENTS, sfxForLog, type SfxEvent, type SfxManifest } from '../../shared/sfx';
 import type { GameState } from '../../shared/types';
 import { synth } from './sfxSynth';
 import { masterLevel, onMasterChange } from './ui/prefs';
@@ -14,7 +14,7 @@ const MIN_GAP_MS = 45;
 const LONG_GAP: SfxEvent[] = ['victory', 'defeat', 'combat_start', 'level_up'];
 
 interface Settings { muted: boolean; volume: number }
-export interface SfxSnapshot extends Settings { enabled: boolean }
+interface SfxSnapshot extends Settings { enabled: boolean }
 
 function storedSettings(): Settings {
   try {
@@ -24,9 +24,9 @@ function storedSettings(): Settings {
   return { muted: false, volume: 0.6 };
 }
 
-export class SfxPlayer {
+class SfxPlayer {
   private settings = storedSettings();
-  private manifest: SfxManifest = { enabled: true, pending: false, files: [] };
+  private manifest: SfxManifest = { enabled: true, pending: false };
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private buffers = new Map<string, AudioBuffer | null>();
@@ -89,20 +89,24 @@ export class SfxPlayer {
     this.emit();
   }
 
+  private tap: ((event: SfxEvent) => void) | null = null;
+  /** Hear every game moment as it is played (the music adds its stings to a few of them). */
+  onMoment(fn: (event: SfxEvent) => void) { this.tap = fn; }
+
   /** Play a sound by name; unknown names are ignored. A short delay in milliseconds lines a sound up behind another. */
   play(name: string, delayMs = 0) {
     if (!(SFX_EVENTS as readonly string[]).includes(name)) return;
     const event = name as SfxEvent;
     if (delayMs > 0) { setTimeout(() => this.play(event), delayMs); return; }
+    this.tap?.(event);
     const ctx = this.ctx;
     if (!ctx || !this.master || ctx.state !== 'running' || !this.manifest.enabled || this.level(this.settings) <= 0) return;
     const now = performance.now();
     if (now - (this.last.get(event) ?? -1e9) < (LONG_GAP.includes(event) ? 2500 : MIN_GAP_MS)) return;
     this.last.set(event, now);
-    // The server's own library first, then the older recordings, then the browser's own sound.
+    // The server's own library first, then the browser's own sound.
     const own = this.manifest.events?.[event];
-    const file = own?.length ? null : pickSample(event, this.manifest.files.map((f) => f.name));
-    const src = own?.length ? own[Math.floor(Math.random() * own.length)] : file ? this.manifest.files.find((f) => f.name === file)?.src : undefined;
+    const src = own?.length ? own[Math.floor(Math.random() * own.length)] : undefined;
     if (!src) { synth(ctx, this.master, event); return; }
     void this.buffer(src).then((buf) => {
       if (!buf) { synth(ctx, this.master!, event); return; }
@@ -145,20 +149,21 @@ interface Seen {
   room: string; phase: string; gold: number; logId: number;
   /** How many effects the Dungeon Master has put on at this table. */
   effect: number;
+  sting: number;
   heroes: Map<string, { hp: number; maxHp: number; x: number; y: number; dead: boolean }>;
   monsters: Map<string, { alive: boolean; x: number; y: number }>;
 }
 
 function take(state: GameState): Seen {
   return {
-    room: state.room, phase: state.phase, gold: state.gold, effect: state.soundtrack?.effect?.n ?? 0, logId: state.log.length ? state.log[state.log.length - 1].id : 0,
+    room: state.room, phase: state.phase, gold: state.gold, effect: state.soundtrack?.effect?.n ?? 0, sting: state.soundtrack?.sting?.n ?? 0, logId: state.log.length ? state.log[state.log.length - 1].id : 0,
     heroes: new Map(state.characters.map((c) => [c.id, { hp: c.hp, maxHp: c.maxHp, x: c.x, y: c.y, dead: c.dead }])),
     monsters: new Map(state.monsters.map((m) => [m.id, { alive: m.alive, x: m.x, y: m.y }])),
   };
 }
 
 /** What changed between two looks at the game, as sounds with a delay in milliseconds, in the order they happened. */
-export function sfxForChange(prev: Seen, state: GameState): { event: SfxEvent; at: number }[] {
+function sfxForChange(prev: Seen, state: GameState): { event: SfxEvent; at: number }[] {
   const out: { event: SfxEvent; at: number }[] = [];
   let at = 0;
   const add = (event: SfxEvent, gap = 170) => { out.push({ event, at }); at += gap; };
@@ -200,5 +205,7 @@ export function useSfx(state: GameState | null) {
     for (const s of sfxForChange(prev, state)) sfx.play(s.event, s.at);
     const effect = state.soundtrack?.effect;
     if (effect && effect.n > prev.effect) sfx.playSrc(effect.src);
+    const sting = state.soundtrack?.sting;
+    if (sting && sting.n > prev.sting) window.dispatchEvent(new CustomEvent(STING_DOM_EVENT, { detail: sting.name }));
   }, [state]);
 }

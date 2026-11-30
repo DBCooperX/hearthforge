@@ -1,3 +1,4 @@
+import type { CampTalk } from '../../../shared/camp';
 import type { Mood } from '../../../shared/types';
 import type { Beat, Game, Monster, MonsterActResult, MonsterIntent } from '../game/engine';
 
@@ -22,6 +23,8 @@ export interface PlayerLine {
   text: string;
   /** A hint from the host in test mode, not something a player said: never shown in the story. */
   director?: boolean;
+  /** The skill tag of the suggested action the player picked, so the roll the server makes matches the bonus the chip showed. */
+  skill?: string;
 }
 
 export interface DungeonMaster {
@@ -44,6 +47,8 @@ export interface DungeonMaster {
    * words to a rolled region. Must leave names, places and rules untouched. Never throws.
    */
   prepare?(game: Game): Promise<void>;
+  /** Write the opening quests of a freshly rolled region as this table's own. Part of prepare; the playtest calls it alone. */
+  writeQuests?(game: Game): Promise<void>;
   /**
    * Give heroes who joined after the start, or whose backstory changed, a personal story thread.
    * Touches only the Dungeon Master's notes. Never throws.
@@ -60,6 +65,18 @@ export interface DungeonMaster {
    * Resolves to null when there is nothing to say. Never throws.
    */
   answerQuestion?(game: Game, asked: PlayerLine, onUpdate: () => Promise<void>): Promise<string | null>;
+  /**
+   * A short "Previously on…" recap of the story so far for a player who sits down again after hours away, as plain
+   * words in the table language. Resolves to null when there is nothing to say; the server then writes a plain one.
+   * Never throws.
+   */
+  recap?(game: Game, forPlayer: string): Promise<string | null>;
+  /**
+   * The small talk at a campfire after a long rest: a line or two from the companions at the fire, one of them perhaps a
+   * question for a hero. `plain` is what the server wrote itself, the shape to keep. Resolves to null when there is
+   * nothing better; the server then keeps its own lines. Never speaks for a hero. Never throws.
+   */
+  campTalk?(game: Game, plain: CampTalk[]): Promise<CampTalk[] | null>;
   /** Background housekeeping, such as condensing old memory. Never throws. */
   maintain(game: Game): Promise<void>;
 }

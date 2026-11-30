@@ -9,8 +9,9 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebStream } from 'node:stream/web';
 import { isLang, type Lang } from '../../shared/i18n';
+import { elevenOption, elevenTraits, parseVoiceKey, piperPeopleVoices, type NpcVoiceOption } from '../../shared/npcVoices';
 import {
-  DEFAULT_VOICE, ELEVENLABS_MODELS, VOICE_QUALITIES, type VoiceQuality, PIPER_BASE, PIPER_VOICES, VOICE_PROVIDERS,
+  type ElevenVoice, DEFAULT_VOICE, ELEVENLABS_MODELS, VOICE_QUALITIES, type VoiceQuality, PIPER_BASE, PIPER_VOICES, VOICE_PROVIDERS,
   piperCard, piperPath, speakable, type VoiceChoice, type VoiceLibrary, type VoiceManifest, type VoiceProvider,
 } from '../../shared/voice';
 
@@ -39,7 +40,7 @@ const runPiper: PiperRun = (bin, args, text) => new Promise((done, fail) => {
   child.stdin.end(`${text.replace(/\s+/g, ' ')}\n`);
 });
 
-export function narratorEnabled(env: NodeJS.ProcessEnv): boolean {
+function narratorEnabled(env: NodeJS.ProcessEnv): boolean {
   return !/^(off|none|false|0|no)$/i.test((env.HEARTHFORGE_NARRATOR ?? 'on').trim());
 }
 
@@ -51,7 +52,9 @@ export class Narrator {
   private readonly bin: string;
   private downloading = new Set<string>();
   private inflight = new Map<string, Promise<Audio>>();
-  private elevenVoices: { id: string; name: string }[] = [];
+  private elevenVoices: ElevenVoice[] = [];
+  /** The speakers inside each downloaded Piper voice with several, by name. */
+  private speakerMaps = new Map<string, Record<string, number>>();
   private lastError = '';
   /** Piper is run one at a time: two at once on a small server only makes both slow. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -105,6 +108,7 @@ export class Narrator {
       elevenlabsVoices: this.elevenVoices,
       cacheMb: Math.round(this.cacheBytes() / 1024 / 1024),
       error: this.lastError,
+      npcPool: { en: this.npcPool('en').length, de: this.npcPool('de').length },
     };
   }
 
@@ -130,8 +134,44 @@ export class Narrator {
   async loadElevenVoices(): Promise<void> {
     const res = await this.fetchFn('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': this.key() }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`ElevenLabs voices: HTTP ${res.status}`);
-    const body = await res.json() as { voices?: { voice_id?: string; name?: string }[] };
-    this.elevenVoices = (body.voices ?? []).filter((v) => v.voice_id && v.name).map((v) => ({ id: String(v.voice_id), name: String(v.name).slice(0, 80) })).slice(0, 200);
+    const body = await res.json() as { voices?: { voice_id?: string; name?: string; labels?: Record<string, unknown>; description?: string }[] };
+    this.elevenVoices = (body.voices ?? []).filter((v) => v.voice_id && v.name)
+      .map((v) => ({ id: String(v.voice_id), name: String(v.name).slice(0, 80), ...elevenTraits(v.labels, typeof v.description === 'string' ? v.description : undefined) })).slice(0, 200);
+  }
+
+  /** The speakers of a downloaded Piper voice with several, from its own description file. */
+  private speakers(model: string): Record<string, number> {
+    const known = this.speakerMaps.get(model);
+    if (known) return known;
+    let map: Record<string, number> = {};
+    try {
+      const raw = JSON.parse(readFileSync(join(this.voices, `${model}.onnx.json`), 'utf8')) as { speaker_id_map?: Record<string, unknown> };
+      for (const [k, v] of Object.entries(raw.speaker_id_map ?? {})) if (Number.isInteger(v)) map[k] = v as number;
+    } catch { map = {}; }
+    this.speakerMaps.set(model, map);
+    return map;
+  }
+
+  /**
+   * The voices people of the story can be given right now, in one language: the Piper voices on the server, or the
+   * voices of the ElevenLabs account. The narrator's own voice is left out, so a person never sounds like the narrator.
+   */
+  npcPool(lang: Lang): NpcVoiceOption[] {
+    const c = this.choice;
+    if (!this.enabled || !c.npcVoices) return [];
+    if (c.provider === 'elevenlabs') return this.key() ? this.elevenVoices.filter((v) => v.id !== c.elevenlabs).map(elevenOption) : [];
+    if (c.provider !== 'piper' || !this.piperReady) return [];
+    return piperPeopleVoices(lang).filter((v) => {
+      const k = parseVoiceKey(v.key);
+      if (!k || k.provider !== 'piper' || !this.installed(k.model)) return false;
+      if (!k.speaker) return k.model !== c.piper[lang];
+      return k.speaker in this.speakers(k.model);
+    });
+  }
+
+  /** Download every Piper voice for people of the story in one language. */
+  private downloadPeople(lang: Lang) {
+    for (const v of PIPER_VOICES) if (v.lang === lang && (v.people || v.id !== this.choice.piper[lang])) void this.download(v.id).catch(() => {});
   }
 
   /** Download a Piper voice from its source, unless it is already here. */
@@ -183,7 +223,13 @@ export class Narrator {
       const id = String(m.voice ?? '');
       if (!PIPER_VOICES.some((v) => v.id === id)) throw new VoiceError('bad_request');
       for (const ext of ['.onnx', '.onnx.json']) rmSync(join(this.voices, `${id}${ext}`), { force: true });
+      this.speakerMaps.delete(id);
       this.onChange();
+      return;
+    }
+    if (m.do === 'download_people') {
+      if (!this.piperReady) throw new VoiceError('no_piper');
+      this.downloadPeople(langOf(m.lang));
       return;
     }
     if (m.do === 'refresh') { await this.loadElevenVoices().catch((err) => { this.lastError = err instanceof Error ? err.message : String(err); }); return; }
@@ -195,16 +241,23 @@ export class Narrator {
    * Speech for a piece of story, from the cache or freshly made. `paid` hears when the paid voice
    * (ElevenLabs) had to read it: speech from the cache, and Piper, cost nothing.
    */
-  async speak(raw: string, lang: Lang, override?: Partial<VoiceChoice>, paid?: (chars: number, quality: VoiceQuality) => void): Promise<Audio> {
+  async speak(raw: string, lang: Lang, override?: Partial<VoiceChoice>, paid?: (chars: number, quality: VoiceQuality) => void, person?: string): Promise<Audio> {
     if (!this.enabled) throw new VoiceError('bad_request');
     const choice = override ? cleanChoice({ ...this.choice, ...override }) : this.choice;
     const text = speakable(raw).slice(0, MAX_TEXT);
     if (!text) throw new VoiceError('bad_request');
     const { provider } = choice;
     if (provider === 'off') throw new VoiceError('bad_request');
-    const voice = provider === 'piper' ? choice.piper[lang] : choice.elevenlabs;
+    let voice = provider === 'piper' ? choice.piper[lang] : choice.elevenlabs;
+    // A person of the story speaks in their own voice, when it belongs to the narrator in use and is still there.
+    let speaker: number | undefined;
+    const own = person ? parseVoiceKey(person) : null;
+    if (own?.provider === 'piper' && provider === 'piper' && this.installed(own.model) && PIPER_VOICES.some((v) => v.id === own.model && v.lang === lang)) {
+      const idx = own.speaker ? this.speakers(own.model)[own.speaker] : undefined;
+      if (!own.speaker || idx !== undefined) { voice = own.model; speaker = idx; }
+    } else if (own?.provider === 'elevenlabs' && provider === 'elevenlabs') voice = own.id;
     const ext = provider === 'piper' ? 'wav' : 'mp3';
-    const hash = createHash('sha256').update(`${provider}\n${voice}\n${provider === 'elevenlabs' ? ELEVENLABS_MODELS[choice.quality] : ''}\n${provider === 'elevenlabs' ? '' : choice.speed}\n${lang}\n${text}`).digest('hex').slice(0, 40);
+    const hash = createHash('sha256').update(`${provider}\n${voice}${speaker !== undefined ? `#${speaker}` : ''}\n${provider === 'elevenlabs' ? ELEVENLABS_MODELS[choice.quality] : ''}\n${provider === 'elevenlabs' ? '' : choice.speed}\n${lang}\n${text}`).digest('hex').slice(0, 40);
     const file = join(this.cache, `${hash}.${ext}`);
     const type = ext === 'wav' ? 'audio/wav' : 'audio/mpeg';
     if (existsSync(file)) {
@@ -217,7 +270,7 @@ export class Narrator {
       mkdirSync(this.cache, { recursive: true });
       const tmp = `${file}.${process.pid}.tmp`;
       try {
-        if (provider === 'piper') await this.viaPiper(voice, choice.speed, text, tmp);
+        if (provider === 'piper') await this.viaPiper(voice, choice.speed, text, tmp, speaker);
         else await this.viaElevenLabs(voice, choice.quality, text, tmp);
         renameSync(tmp, file);
         // Booking the cost must never lose speech that is already made and paid for.
@@ -234,7 +287,7 @@ export class Narrator {
     try { return await job; } finally { this.inflight.delete(hash); }
   }
 
-  private async viaPiper(voice: string, speed: number, text: string, out: string) {
+  private async viaPiper(voice: string, speed: number, text: string, out: string, speaker?: number) {
     if (!this.piperReady) throw new VoiceError('no_piper');
     if (!this.installed(voice)) {
       void this.download(voice).catch(() => {});
@@ -242,6 +295,7 @@ export class Narrator {
     }
     // Piper's length scale is the inverse of speed: 1.1 reads a little slower than the voice's own pace.
     const args = ['--model', join(this.voices, `${voice}.onnx`), '--output_file', out, '--length_scale', (1.08 / speed).toFixed(2), '--sentence_silence', '0.35'];
+    if (speaker !== undefined) args.push('--speaker', String(speaker));
     const run = this.queue.then(() => this.piper(this.bin, args, text));
     this.queue = run.catch(() => {});
     await run;
@@ -302,6 +356,7 @@ export function cleanChoice(raw: unknown): VoiceChoice {
   const eleven = typeof r.elevenlabs === 'string' && /^[A-Za-z0-9]{8,40}$/.test(r.elevenlabs) ? r.elevenlabs : DEFAULT_VOICE.elevenlabs;
   const speed = Number(r.speed);
   return {
+    npcVoices: typeof r.npcVoices === 'boolean' ? r.npcVoices : DEFAULT_VOICE.npcVoices,
     provider,
     piper: { en: piperFor('en'), de: piperFor('de') },
     elevenlabs: eleven,

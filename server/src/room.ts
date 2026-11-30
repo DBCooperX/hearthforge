@@ -4,6 +4,7 @@ import type { Character, CharacterSpec, ChatMessage, ClientMessage, ServerMessag
 import type { Store } from './db';
 import { storyLedger } from './story/ledger';
 import type { DungeonMaster, MonsterActor, PlayerLine } from './dm/types';
+import { SKILLS } from '../../shared/content';
 import { battleLineFor, highlightOf } from '../../shared/battleNarration';
 import type { NpcState } from './game/world';
 import { Game, GameError, type Beat, type MonsterActResult, type InternalState } from './game/engine';
@@ -17,6 +18,8 @@ import { hashToken } from './http';
 import type { LibraryKind } from '../../shared/library';
 import type { SoundHit } from './game/sounds';
 import { npcPortraitKey, portraitKey, type PictureAsk, type PictureHooks } from './game/pictures';
+import { setCampTalks } from './game/camp';
+import { RECAP_GAP_MS, addRecap, plainRecap, wantsRecap } from './game/recap';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -45,9 +48,11 @@ export interface RoomTiming {
   readyWaitMs: number;
   /** How long a player may take back what they just said, before the Dungeon Master starts to answer. 0 answers at once. */
   undoGraceMs: number;
+  /** How long a player must have been away before the table recaps the story for them. 0 never recaps. */
+  recapGapMs: number;
 }
 
-export const DEFAULT_TIMING: RoomTiming = { actionDelayMs: 500, travelDelayMs: 320, turnWaitMs: 8000, turnWaitMaxMs: 30000, hostGraceMs: 20000, reactionWaitMs: 20000, checkWaitMs: 45000, readyWaitMs: 60000, undoGraceMs: 0 };
+export const DEFAULT_TIMING: RoomTiming = { actionDelayMs: 500, travelDelayMs: 320, turnWaitMs: 8000, turnWaitMaxMs: 30000, hostGraceMs: 20000, reactionWaitMs: 20000, checkWaitMs: 45000, readyWaitMs: 60000, undoGraceMs: 0, recapGapMs: RECAP_GAP_MS };
 
 export interface RoomHooks {
   /** What the lobby lists about this table changed. */
@@ -118,6 +123,7 @@ export class Room {
   /** The fight in progress: monster rounds so far and how many monsters were alive after the last one. */
   private battle: { round: number; alive: number } | null = null;
   private dmBusy = 0;
+  private queuedJobs = 0;
   private epoch = 0;
   private saveTimer: NodeJS.Timeout | null = null;
   private timing: RoomTiming;
@@ -160,6 +166,7 @@ export class Room {
     this.game = new Game(name, Math.random, saved);
     const savedAt = Date.parse(store.info?.().find((i) => i.room === name)?.savedAt ?? '');
     this.lastPlayed = Number.isFinite(savedAt) ? savedAt : Date.now();
+    this.lastSeen = this.lastPlayed;
     this.game.interactiveReactions = this.timing.reactionWaitMs > 0;
     this.game.reactionWaitMs = this.timing.reactionWaitMs;
     this.game.checkWaitMs = this.timing.checkWaitMs;
@@ -261,6 +268,8 @@ export class Room {
 
   /** When this table last changed (saved), in milliseconds since the epoch. The lobby sorts by it. */
   lastPlayed = 0;
+  /** When the table was last played before this server started, for players who have no record of when they left. */
+  private lastSeen = 0;
 
   /** What the lobby shows about this table. */
   summary(): TableSummary {
@@ -276,12 +285,15 @@ export class Room {
       heroes: s.characters.length,
       hostId: s.hostId,
       lastPlayed: this.lastPlayed,
-      kept: s.characters.filter((c) => c.templateId).map((c) => ({ templateId: c.templateId!, level: c.level })),
+      kept: s.characters.filter((c) => c.templateId).map((c) => ({ templateId: c.templateId!, level: c.level, portraitId: c.portraitId ?? null })),
     };
   }
 
   /** Sit a player down. Throws a JoinError when the seat is refused. */
   join(ws: WebSocket, playerId: string, token: string, name: string, code?: string) {
+    const sat = !!this.game.player(playerId);
+    // A player who is not at the table yet and has no connection is "back" after however long the table has been quiet.
+    const wasHere = [...this.sockets.values()].includes(playerId);
     this.game.seat(playerId, hashToken(token), name, code);
     this.sockets.set(ws, playerId);
     this.presence(playerId, true);
@@ -289,11 +301,33 @@ export class Room {
     for (const [id, t] of this.typing) if (id !== playerId && Date.now() - t.at < TYPING_MS) this.send(ws, { t: 'typing', playerId: id, where: t.where });
     this.watchHost();
     this.flush();
+    if (sat && !wasHere) this.recapFor(playerId);
     if (!this.woken) {
       // A restart may have interrupted the monsters' turn. Nothing runs until somebody is here to see it.
       this.woken = true;
       this.enqueue(() => this.pump());
     }
+  }
+
+  /**
+   * A player sits down again after hours away: the Dungeon Master's cheap model, or the server, writes a short "Previously
+   * on…" recap of the story so far and the table gets it as a card, narrated for that player and illustrated if it may be.
+   */
+  private recapFor(playerId: string) {
+    const g = this.game;
+    const left = g.s.away?.[playerId];
+    if (g.s.away) delete g.s.away[playerId];
+    // Seats from before the recap, or after a restart: the table counts from when it was last played.
+    const awayMs = Date.now() - (left ?? this.lastSeen);
+    if (!wantsRecap(g, awayMs, this.timing.recapGapMs)) return;
+    const name = g.player(playerId)?.name ?? 'Adventurer';
+    const epoch = this.epoch;
+    this.background(async () => {
+      const wrote = await this.dm.recap?.(g, name);
+      if (epoch !== this.epoch || this.closed) return;
+      const text = wrote?.trim() || plainRecap(g);
+      if (text && g.s.phase !== 'lobby') addRecap(g, playerId, text);
+    });
   }
 
   /** A connection went away. The seat and the heroes stay. */
@@ -304,6 +338,7 @@ export class Room {
     if (![...this.sockets.values()].includes(id)) {
       this.presence(id, false);
       this.game.setConnected(id, false);
+      (this.game.s.away ??= {})[id] = Date.now();
       this.setTyping(id, null);
       // Nobody waits for a player who has gone: their hero strikes.
       const prompt = this.game.reactionPrompt();
@@ -444,6 +479,7 @@ export class Room {
     this.hooks.pictures?.figures?.(this);
     this.game.checkTrophies();
     this.creditGold();
+    this.askCampTalk();
     const state: ServerMessage = {
       t: 'state',
       state: this.game.publicState({ busy: this.dmBusy > 0, mode: this.dm.mode, model: this.dm.model, gathering: this.gathering, unanswered: this.pending.filter((l) => !l.director).map((l) => ({ logId: l.logId, playerId: l.playerId })) }),
@@ -481,7 +517,13 @@ export class Room {
   }
 
   private enqueue(fn: () => Promise<void> | void) {
-    this.queue = this.queue.then(fn).catch((err) => console.error('[room] action failed:', err));
+    this.queuedJobs++;
+    this.queue = this.queue.then(fn).catch((err) => console.error('[room] action failed:', err)).finally(() => { this.queuedJobs--; });
+  }
+
+  /** True when no action is queued and the Dungeon Master has nothing to write or answer. The Innkeeper's playtest waits for it. */
+  get idle(): boolean {
+    return this.queuedJobs === 0 && this.dmBusy === 0 && this.answering === 0 && this.pending.length === 0;
   }
 
   /** Run something that may be refused, and tell only the player who asked. */
@@ -509,7 +551,7 @@ export class Room {
       if (refused) return this.send(ws, { t: 'error', message: refused });
     }
     switch (msg.t) {
-      case 'say': return this.say(ws, playerId, String(msg.text ?? ''), !!msg.ooc);
+      case 'say': return this.say(ws, playerId, String(msg.text ?? ''), !!msg.ooc, typeof msg.skill === 'string' && SKILLS[msg.skill] ? msg.skill : undefined);
       case 'unsay': return this.unsay(ws, playerId);
       case 'test': return this.testAction(ws, playerId, msg.do);
       case 'trip': return this.trip(ws, playerId, !!msg.go);
@@ -580,6 +622,7 @@ export class Room {
       }
       case 'roll_abilities': return void g.rollAbilities(playerId);
       case 'choose': return g.choose(playerId, String(msg.characterId), String(msg.choiceId), msg.pick);
+      case 'level_seen': return void g.levelSeen(playerId, String(msg.characterId), Number(msg.level));
       case 'remove_character': return g.removeCharacter(playerId, String(msg.characterId));
       case 'start': return g.start(playerId);
       case 'move': return g.move(playerId, String(msg.characterId), Math.round(Number(msg.x)), Math.round(Number(msg.y)));
@@ -597,7 +640,7 @@ export class Room {
       case 'sell': return void g.sell(playerId, String(msg.characterId), String(msg.shopId), msg.from, Number(msg.qty));
       case 'haggle': return void g.haggle(playerId, String(msg.characterId), String(msg.shopId));
       case 'short_rest': return g.shortRest();
-      case 'long_rest': return g.longRest();
+      case 'long_rest': return g.longRest(msg.watch);
       case 'go': return g.goTo(String(msg.locationId));
       case 'delve': return g.delve();
       case 'set_language': return g.setLanguage(playerId, msg.lang);
@@ -784,6 +827,23 @@ export class Room {
     });
   }
 
+  /** A camp scene with companions at the fire: the cheap model may write better small talk than the server's plain lines. */
+  private askCampTalk() {
+    const g = this.game;
+    const id = g.campAsk;
+    if (id == null) return;
+    g.campAsk = null;
+    if (!this.dm.campTalk || g.s.testMode) return;
+    const plain = g.s.log.find((l) => l.id === id)?.event?.camp?.talks;
+    if (!plain?.length) return;
+    const epoch = this.epoch;
+    this.background(async () => {
+      const wrote = await this.dm.campTalk?.(g, plain);
+      if (epoch !== this.epoch || this.closed || !wrote) return;
+      setCampTalks(g, id, wrote);
+    });
+  }
+
   private background(fn: () => Promise<void>) {
     const epoch = this.epoch;
     this.narration = this.narration
@@ -818,7 +878,7 @@ export class Room {
   // ------------------------------------------------------- talking to the DM
 
   /** Something said in character or tried in the story. It is shown at once and answered by the Dungeon Master. */
-  private say(ws: WebSocket, playerId: string, raw: string, ooc: boolean) {
+  private say(ws: WebSocket, playerId: string, raw: string, ooc: boolean, skill?: string) {
     const text = raw.trim().slice(0, 500);
     if (!text) return;
     const question = ooc ? parseOoc(text) ?? text : parseOoc(text);
@@ -826,7 +886,7 @@ export class Room {
     const name = this.game.player(playerId)?.name ?? 'Adventurer';
     this.game.log('chat', text, { speaker: name });
     this.setTyping(playerId, null);
-    if (this.game.s.phase !== 'lobby') this.pending.push({ playerId, player: name, text, logId: this.game.s.logSeq });
+    if (this.game.s.phase !== 'lobby') this.pending.push({ playerId, player: name, text, logId: this.game.s.logSeq, ...(skill ? { skill } : {}) });
     this.considerAnswer();
     this.flush();
   }
@@ -918,7 +978,7 @@ export class Room {
     const epoch = this.epoch;
     this.background(async () => {
       // Taken only now, so anything said while an earlier scene was being written is included.
-      const said = this.pending.splice(0).map(({ player, text, director }) => ({ player, text, ...(director ? { director } : {}) }));
+      const said = this.pending.splice(0).map(({ player, text, director, skill }) => ({ player, text, ...(director ? { director } : {}), ...(skill ? { skill } : {}) }));
       try {
         if (!said.length) return;
         const scene = await this.dm.respond(this.game, said, async () => this.flush());
@@ -949,7 +1009,7 @@ export class Room {
     this.enqueue(async () => {
       if (this.closed) return;
       let hint: string | undefined;
-      if (!this.attempt(ws, () => { hint = playtest(g, action)?.hint; })) return;
+      if (!this.attempt(ws, () => { hint = playtest(g, action, playerId)?.hint; })) return;
       // The hint reaches the Dungeon Master at once, whoever else is at the table, and never shows in the story.
       if (hint) this.pending.push({ playerId, player: 'Test mode', text: hint, director: true, logId: g.s.logSeq });
       this.flush();

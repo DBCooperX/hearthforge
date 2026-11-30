@@ -13,14 +13,28 @@ export const PROVIDER_LABELS: Record<VoiceProvider, string> = {
 };
 
 /** A Piper voice. Voices are downloaded from Piper's own collection on Hugging Face, never mirrored. */
-export interface PiperVoice {
+interface PiperVoice {
   /** The file name without .onnx, as Piper names it, for example de_DE-thorsten-high. */
   id: string;
   lang: Lang;
   label: string;
   /** Approximate download size in MB. */
   mb: number;
+  /** Who the voice sounds like, so people of the story get a voice that fits them. */
+  gender?: 'm' | 'f';
+  /** How it sounds: deep, soft, bright, old, scottish, gruff, drunk, whisper. Used to match people to voices. */
+  tags?: string[];
+  /** Only offered as a voice for people of the story, not as the narrator. */
+  people?: boolean;
+  /** A voice with several speakers in one download: each one can be a different person. */
+  speakers?: PiperSpeaker[];
 }
+
+/** One speaker inside a Piper voice with several. `name` is the key in the voice's speaker_id_map. */
+interface PiperSpeaker { name: string; gender: 'm' | 'f'; label: string; tags?: string[] }
+
+const vctk = (names: string, gender: 'm' | 'f', label: string, tags?: string[]): PiperSpeaker[] =>
+  names.split(' ').map((name) => ({ name, gender, label, ...(tags ? { tags } : {}) }));
 
 export const PIPER_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0';
 
@@ -34,19 +48,42 @@ export function piperPath(id: string): string {
 export const piperCard = (id: string) => `https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/${piperPath(id).replace(/\/[^/]+$/, '')}/MODEL_CARD`;
 
 export const PIPER_VOICES: PiperVoice[] = [
-  { id: 'en_GB-northern_english_male-medium', lang: 'en', label: 'Northern English man, calm storyteller', mb: 63 },
-  { id: 'en_GB-alan-medium', lang: 'en', label: 'British man, clear', mb: 63 },
-  { id: 'en_GB-cori-high', lang: 'en', label: 'British woman, warm', mb: 114 },
-  { id: 'en_US-ryan-high', lang: 'en', label: 'American man, deep', mb: 121 },
-  { id: 'en_US-lessac-high', lang: 'en', label: 'American woman, bright', mb: 114 },
-  { id: 'de_DE-thorsten-high', lang: 'de', label: 'Thorsten, German man, clear', mb: 114 },
-  { id: 'de_DE-kerstin-low', lang: 'de', label: 'Kerstin, German woman', mb: 63 },
-  { id: 'de_DE-karlsson-low', lang: 'de', label: 'Karlsson, German man, deep', mb: 63 },
-  { id: 'de_DE-ramona-low', lang: 'de', label: 'Ramona, German woman, soft', mb: 63 },
+  { id: 'en_GB-northern_english_male-medium', lang: 'en', label: 'Northern English man, calm storyteller', mb: 63, gender: 'm' },
+  { id: 'en_GB-alan-medium', lang: 'en', label: 'British man, clear', mb: 63, gender: 'm' },
+  { id: 'en_GB-cori-high', lang: 'en', label: 'British woman, warm', mb: 114, gender: 'f', tags: ['soft'] },
+  { id: 'en_US-ryan-high', lang: 'en', label: 'American man, deep', mb: 121, gender: 'm', tags: ['deep'] },
+  { id: 'en_US-lessac-high', lang: 'en', label: 'American woman, bright', mb: 114, gender: 'f', tags: ['bright'] },
+  // Voices for the people of the story. One download of the VCTK voice holds many British, Scottish and Irish speakers.
+  { id: 'en_GB-vctk-medium', lang: 'en', label: 'Many British, Scottish and Irish speakers', mb: 77, people: true, speakers: [
+    ...vctk('p226 p232 p243 p254 p256 p258 p270 p278', 'm', 'English man'),
+    ...vctk('p237 p241 p246 p252 p255 p263 p271 p275', 'm', 'Scottish man', ['scottish', 'gruff']),
+    ...vctk('p245', 'm', 'Irish man', ['bright']),
+    ...vctk('p225 p228 p229 p233 p236 p240 p250 p257 p268', 'f', 'English woman'),
+    ...vctk('p234 p249 p262 p264 p265', 'f', 'Scottish woman', ['scottish']),
+    ...vctk('p238 p261 p266', 'f', 'Irish woman', ['bright']),
+  ] },
+  { id: 'en_GB-alba-medium', lang: 'en', label: 'Scottish woman', mb: 63, gender: 'f', people: true, tags: ['scottish'] },
+  { id: 'en_GB-jenny_dioco-medium', lang: 'en', label: 'British woman, young', mb: 63, gender: 'f', people: true, tags: ['young', 'bright'] },
+  { id: 'en_US-joe-medium', lang: 'en', label: 'American man, plain', mb: 63, gender: 'm', people: true },
+  { id: 'en_US-kathleen-low', lang: 'en', label: 'American woman, soft', mb: 63, gender: 'f', people: true, tags: ['soft'] },
+  { id: 'de_DE-thorsten-high', lang: 'de', label: 'Thorsten, German man, clear', mb: 114, gender: 'm' },
+  { id: 'de_DE-kerstin-low', lang: 'de', label: 'Kerstin, German woman', mb: 63, gender: 'f' },
+  { id: 'de_DE-karlsson-low', lang: 'de', label: 'Karlsson, German man, deep', mb: 63, gender: 'm', tags: ['deep', 'gruff'] },
+  { id: 'de_DE-ramona-low', lang: 'de', label: 'Ramona, German woman, soft', mb: 63, gender: 'f', tags: ['soft'] },
+  { id: 'de_DE-eva_k-x_low', lang: 'de', label: 'Eva, German woman, bright', mb: 20, gender: 'f', people: true, tags: ['bright'] },
+  { id: 'de_DE-pavoque-low', lang: 'de', label: 'Pavoque, German man, lively', mb: 63, gender: 'm', people: true, tags: ['bright'] },
+  // Thorsten again, in several moods: each one plays a different person.
+  { id: 'de_DE-thorsten_emotional-medium', lang: 'de', label: 'Thorsten in several moods', mb: 77, people: true, speakers: [
+    { name: 'angry', gender: 'm', label: 'German man, gruff', tags: ['gruff', 'deep'] },
+    { name: 'drunk', gender: 'm', label: 'German man, tipsy', tags: ['drunk'] },
+    { name: 'whisper', gender: 'm', label: 'German man, whispering', tags: ['whisper', 'soft'] },
+    { name: 'sleepy', gender: 'm', label: 'German man, weary', tags: ['old'] },
+    { name: 'amused', gender: 'm', label: 'German man, amused', tags: ['bright'] },
+  ] },
 ];
 
 /** George, one of ElevenLabs' own voices: a warm British storyteller. */
-export const ELEVENLABS_DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
+const ELEVENLABS_DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
 /** Quality is Eleven v4 ($0.08 per 1000 characters); Cheaper is Eleven v4 Turbo, which costs half as much. Both speak German. */
 export const VOICE_QUALITIES = ['quality', 'cheaper'] as const;
 export type VoiceQuality = (typeof VOICE_QUALITIES)[number];
@@ -64,6 +101,8 @@ export interface VoiceChoice {
   quality: VoiceQuality;
   /** 0.8 is slower, 1.2 faster. */
   speed: number;
+  /** Important people of the story speak their quoted lines in a voice of their own. */
+  npcVoices: boolean;
 }
 
 export const DEFAULT_VOICE: VoiceChoice = {
@@ -72,6 +111,7 @@ export const DEFAULT_VOICE: VoiceChoice = {
   elevenlabs: ELEVENLABS_DEFAULT_VOICE,
   quality: 'quality',
   speed: 1,
+  npcVoices: true,
 };
 
 /** What every browser learns about the narrator. */
@@ -83,7 +123,10 @@ export interface VoiceManifest {
   langs: Lang[];
 }
 
-export interface PiperVoiceState extends PiperVoice { installed: boolean; downloading: boolean; card: string }
+interface PiperVoiceState extends PiperVoice { installed: boolean; downloading: boolean; card: string }
+
+/** A voice of the ElevenLabs account, with what ElevenLabs says about it. */
+export interface ElevenVoice { id: string; name: string; gender?: 'm' | 'f'; age?: 'young' | 'adult' | 'old'; tags?: string[] }
 
 /** What the Innkeeper sees. */
 export interface VoiceLibrary {
@@ -93,11 +136,13 @@ export interface VoiceLibrary {
   piper: PiperVoiceState[];
   keys: { elevenlabs: boolean };
   /** The voices of the ElevenLabs account, when its key is set and the list could be read. */
-  elevenlabsVoices: { id: string; name: string }[];
+  elevenlabsVoices: ElevenVoice[];
   /** Megabytes of speech kept on disk, so a story read once is not paid for twice. */
   cacheMb: number;
   /** The last thing that went wrong, for the Innkeeper. */
   error: string;
+  /** How many voices people of the story can speak in right now, per language. */
+  npcPool: Record<Lang, number>;
 }
 
 export const VOICE_ERRORS = {

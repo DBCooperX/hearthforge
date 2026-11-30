@@ -111,10 +111,10 @@ export interface SpotQuery {
   cover(from: Pt, to: Pt): boolean;
 }
 
-export interface Scored { spot: Spot; score: number; shot: 0 | 1 | 2 }
+interface Scored { spot: Spot; score: number; shot: 0 | 1 | 2 }
 
 /** How good a square is to end the move on, for a creature that shoots or one that backs off. */
-export function scoreSpot(q: SpotQuery, spot: Spot): Scored {
+function scoreSpot(q: SpotQuery, spot: Spot): Scored {
   const { size, foes, target, shot, stance } = q;
   const p = spot.p;
   const live = foes.filter((f) => f.threatens);

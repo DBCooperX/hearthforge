@@ -1,6 +1,7 @@
 // The Innkeeper: who gets in, what the settings file does to the environment, what the AI costs,
 // and the admin API end to end over a real HTTP server.
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { unzipSync } from 'fflate';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { AdminConnection, AdminOverview, AdminTable, SettingValue } from '../../shared/admin';
 import type { ServerMessage } from '../../shared/types';
+import { LivePlay } from '../src/admin/liveplay';
 import { AdminApi, NOTICES, type AdminContext } from '../src/admin/api';
 import { Auth } from '../src/admin/auth';
 import { Accounts } from '../src/accounts';
@@ -139,7 +141,7 @@ function socket() {
   return { ws, sent };
 }
 
-interface Rig { url: string; ctx: AdminContext; rooms: Map<string, Room>; store: MemoryStore; notices: string[]; restarts: number; closed: unknown[]; session: string; server: Server; dataDir: string }
+interface Rig { url: string; ctx: AdminContext; rooms: Map<string, Room>; store: MemoryStore; notices: string[]; restarts: number; closed: unknown[]; session: string; server: Server; dataDir: string; live: string }
 const servers: Server[] = [];
 afterEach(() => { for (const s of servers.splice(0)) s.close(); });
 
@@ -158,10 +160,23 @@ async function rig(env: NodeJS.ProcessEnv = { HEARTHFORGE_ADMIN_PASSWORD: 'open 
     return out;
   };
   const out = { notices: [] as string[], restarts: 0, closed: [] as unknown[] };
+  // Stand-ins for the folders of the sound library, the icons and the pictures.
+  const live = join(dataDir, 'live');
+  for (const k of ['library', 'icons', 'pictures']) mkdirSync(join(live, k), { recursive: true });
+  const usage = new Usage(dataDir), logs = new Logs();
+  const playtest = new LivePlay({
+    dataDir, version: '0.1.0', env: () => config.env, usage, logs, library: { find: () => [], get: () => null, size: () => 0 },
+    models: () => ({ background: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', key: 'claude-opus-5-5', forced: null }), makeDm: () => null,
+  });
   const ctx: AdminContext = {
     dataDir, version: '0.1.0', startedAt: Date.now() - 5000, env: config.env, config, auth, accounts,
-    usage: new Usage(dataDir), credits: new Credits(dataDir), logs: new Logs(), updater: new Updater(dataDir),
-    store, rooms, openRoom, bin, restoreTable, tablesChanged: () => {},
+    usage, credits: new Credits(dataDir), logs, playtest, updater: new Updater(dataDir),
+    store, rooms, openRoom, bin, sounds: { exportable: () => ({ library: { entries: [] }, icons: { sheets: [], use: {}, off: [], errors: {} }, pictures: { index: [] } }), restoreList: () => 0 },
+    pictures: { restoreList: () => 0 },
+    media: {
+      list: () => ['library', 'icons', 'pictures'].flatMap((k) => readdirSync(join(live, k)).map((f) => ({ rel: `${k}/${f}`, abs: join(live, k, f) }))),
+      target: (rel) => { const [k, f] = rel.split('/'); return ['library', 'icons', 'pictures'].includes(k) && /^[0-9a-f]{18,20}\.[a-z0-9]{3,4}$/.test(f ?? '') ? join(live, k, f) : null; },
+    }, restoreTable, tablesChanged: () => {},
     connections: (): AdminConnection[] => [{ id: 7, ip: '192.168.1.20', since: Date.now() - 60000, agent: 'Firefox/130', table: '', tableTitle: '', name: '', playerId: '', host: false }],
     disconnect: (target) => void out.closed.push(target),
     notice: (text) => void out.notices.push(text),
@@ -171,11 +186,15 @@ async function rig(env: NodeJS.ProcessEnv = { HEARTHFORGE_ADMIN_PASSWORD: 'open 
     testKey: async (key, models) => (key === 'sk-ant-good' ? { ok: true, missing: models.filter((m) => m.includes('opus')) } : { ok: false, reason: 'invalid' }),
   };
   const api = new AdminApi(ctx);
-  const server = createServer((req, res) => void api.handle(req, res, new URL(req.url ?? '/', 'http://localhost')));
+  const server = createServer((req, res) => {
+    const u = new URL(req.url ?? '/', 'http://localhost');
+    if (u.pathname === '/zip') return api.archiveBackup(u.searchParams.get('name'), res);
+    void api.handle(req, res, u);
+  });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   servers.push(server);
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/admin`;
-  const r: Rig = { url, ctx, rooms, store, session: '', server, dataDir, ...out, get notices() { return out.notices; }, get restarts() { return out.restarts; }, get closed() { return out.closed; } };
+  const r: Rig = { url, ctx, rooms, store, session: '', server, dataDir, live, ...out, get notices() { return out.notices; }, get restarts() { return out.restarts; }, get closed() { return out.closed; } };
   if (api.enabled) r.session = accounts.login('innkeeper', 'open sesame', false, '127.0.0.1').session;
   return r;
 }
@@ -415,6 +434,49 @@ describe('innkeeper API', () => {
     expect((await call(r, '/backup?name=../../settings.json')).status).toBe(404);
   });
 
+  it('keeps every audio, icon and picture file with the backups, once, and brings them back', async () => {
+    const r = await rig();
+    seatTable(r, 'friday', ['Chris']);
+    const song = join(r.live, 'library', 'aaaaaaaaaaaaaaaaaaaa.mp3'), pic = join(r.live, 'pictures', 'bbbbbbbbbbbbbbbbbb.png'), sheet = join(r.live, 'icons', 'cccccccccccccccccccc.png');
+    writeFileSync(song, 'SONG'); writeFileSync(pic, 'PICTURE'); writeFileSync(sheet, 'SHEET');
+    const mirror = (rel: string) => join(r.dataDir, 'backups', 'media', rel);
+
+    const made = (await call(r, '/backup', {})).body.backups;
+    expect(made[0]).toMatchObject({ files: 3 });
+    expect(readFileSync(mirror('pictures/bbbbbbbbbbbbbbbbbb.png'), 'utf8')).toBe('PICTURE');
+    const named = (await call(r, `/backup?name=${made[0].name}`)).body;
+    expect(named.media.sort()).toEqual(['icons/cccccccccccccccccccc.png', 'library/aaaaaaaaaaaaaaaaaaaa.mp3', 'pictures/bbbbbbbbbbbbbbbbbb.png']);
+
+    // A second backup shares the copies instead of making new ones.
+    await new Promise((res) => setTimeout(res, 1100));
+    const second = (await call(r, '/backup', {})).body.backups;
+    expect(second).toHaveLength(2);
+    expect(readdirSync(join(r.dataDir, 'backups', 'media', 'pictures'))).toHaveLength(1);
+
+    // The live file is lost; restoring a backup of the server brings it back.
+    rmSync(pic); rmSync(song);
+    expect((await call(r, `/restore?name=${made[0].name}`, {})).body.restored).toBe(1);
+    expect(readFileSync(pic, 'utf8')).toBe('PICTURE');
+    expect(readFileSync(song, 'utf8')).toBe('SONG');
+
+    // The download is a zip with backup.json and the files; uploading it restores them on a bare server.
+    const zip = new Uint8Array(await (await fetch(`${r.url.replace('/api/admin', '')}/zip?name=${made[0].name}`)).arrayBuffer());
+    const files = unzipSync(zip);
+    expect(Object.keys(files).sort()).toEqual(['backup.json', 'media/icons/cccccccccccccccccccc.png', 'media/library/aaaaaaaaaaaaaaaaaaaa.mp3', 'media/pictures/bbbbbbbbbbbbbbbbbb.png']);
+    rmSync(pic); rmSync(sheet);
+    const up = await fetch(`${r.url}/restore`, { method: 'POST', headers: { 'x-hearthforge-session': r.session }, body: zip });
+    expect(((await up.json()) as { restored: number }).restored).toBe(1);
+    expect(readFileSync(pic, 'utf8')).toBe('PICTURE');
+    expect(readFileSync(sheet, 'utf8')).toBe('SHEET');
+
+    // Files that no kept backup names any more are cleared out of the backup folder.
+    for (const b of (await call(r, '/backups')).body.backups) await call(r, '/backup/delete', { name: b.name });
+    rmSync(song);
+    await call(r, '/backup', {});
+    expect(existsSync(mirror('library/aaaaaaaaaaaaaaaaaaaa.mp3'))).toBe(false);
+    expect(existsSync(mirror('pictures/bbbbbbbbbbbbbbbbbb.png'))).toBe(true);
+  });
+
   it('changes the password and signs the other browsers out', async () => {
     const r = await rig();
     const other = r.ctx.accounts.login('innkeeper', 'open sesame', true, '127.0.0.1').session;
@@ -423,5 +485,21 @@ describe('innkeeper API', () => {
     expect((await call(r, '/overview')).status).toBe(200);
     expect((await call(r, '/overview', undefined, other)).status).toBe(401);
     expect((await call(r, '/status')).body.firstPassword).toBe(false);
+  });
+});
+
+describe('innkeeper playtest page', () => {
+  it('shows the plan with its prices, refuses to run without a key and without a session', async () => {
+    const r = await rig();
+    const plan = (await call(r, '/playtest')).body;
+    expect(plan.dm).toBe('scripted');
+    expect(plan.capDefault).toBe(2);
+    expect(Object.keys(plan.estimates).length).toBeGreaterThan(8);
+    expect(plan.reports).toEqual([]);
+    // The rig has no API key, so there is no Dungeon Master to test and nothing is bought.
+    expect(await call(r, '/playtest', { do: 'start', language: 'en', cap: 2 })).toMatchObject({ status: 400, body: { error: 'no_dm' } });
+    expect((await call(r, '/playtest', { do: 'nonsense' })).status).toBe(400);
+    expect((await call(r, '/playtest/report?name=../../etc/passwd')).status).toBe(404);
+    expect((await call(r, '/playtest', undefined, 'wrong')).status).toBe(401);
   });
 });

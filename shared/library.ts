@@ -8,7 +8,7 @@ export const LIBRARY_KINDS = ['music', 'ambient', 'sfx'] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 export const isLibraryKind = (x: unknown): x is LibraryKind => LIBRARY_KINDS.includes(x as LibraryKind);
 
-export type LibraryStatus = 'making' | 'ready' | 'failed';
+type LibraryStatus = 'making' | 'ready' | 'failed';
 /** Who asked for an entry: the starter set, the Innkeeper by hand, or the Dungeon Master during play. */
 export type LibraryOrigin = 'starter' | 'innkeeper' | 'dm';
 
@@ -53,6 +53,9 @@ export interface StarterProgress {
   /** Lines still to make, and what they cost at the list price. Lines the owner deleted are not made again. */
   missing: number;
   missingUsd: number;
+  /** Lines the owner deleted one by one; "Delete everything" or "make them again" brings these back into play. */
+  deleted: number;
+  deletedUsd: number;
 }
 
 export interface LibraryView {
@@ -86,13 +89,14 @@ export const LIBRARY_ERRORS = {
   bad_request: 'That did not work. The server log says more.',
   not_found: 'The server does not know this sound.',
   busy: 'This sound is still being made.',
+  too_big: 'This file is too large (600 MB at most).',
 } as const;
 export type LibraryErrorCode = keyof typeof LIBRARY_ERRORS;
 
 const WORD = /[a-z0-9äöüéèà]+/g;
 const STOP = new Set(['a', 'an', 'the', 'of', 'and', 'or', 'in', 'on', 'at', 'with', 'to', 'for', 'by', 'is', 'some', 'very', 'sound', 'music', 'loop']);
 /** The words of a text that count for a search: lower case, without little words. */
-export function searchWords(text: string): string[] {
+function searchWords(text: string): string[] {
   return [...new Set((text.toLowerCase().match(WORD) ?? []).filter((w) => w.length > 1 && !STOP.has(w)))];
 }
 
@@ -105,7 +109,7 @@ export function tagsFrom(text: string, max = 12): string[] {
  * How well an entry fits some words: tags count three, the title two, the description one, and a word that only
  * starts a tag ("mist" for "misty") counts half. Scene and event names count as tags.
  */
-export function matchScore(e: Pick<LibraryEntry, 'title' | 'description' | 'tags' | 'scene' | 'event'>, words: string[]): number {
+function matchScore(e: Pick<LibraryEntry, 'title' | 'description' | 'tags' | 'scene' | 'event'>, words: string[]): number {
   if (!words.length) return 0;
   const tags = [...e.tags.map((t) => t.toLowerCase()), ...(e.scene ? [e.scene] : []), ...(e.event ? e.event.split('_') : [])];
   const title = searchWords(e.title);

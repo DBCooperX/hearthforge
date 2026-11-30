@@ -7,6 +7,7 @@ import { sfx } from './sfx';
 import { narrator } from './narrator';
 import { CLOSED_REASONS } from './ui/labels';
 import { accountSession, signedOut } from './account';
+import { refreshGroundArt } from './game/groundArt';
 import { JOIN_ERRORS, type ChatMessage, type ClientMessage, type GameState, type ServerMessage, type OnlineEntry, type TableSummary, type TestMonster, type TypingWhere } from '../../shared/types';
 import type { CreditView } from '../../shared/credits';
 
@@ -40,7 +41,7 @@ export function legacyIdentity(): { playerId: string; token: string } | null {
 }
 
 const NAME_KEY = 'hearthforge.name';
-export function savedName(): string {
+function savedName(): string {
   try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; }
 }
 function saveName(name: string) {
@@ -77,7 +78,7 @@ function hasDraft(): boolean {
 }
 
 export type MoveListener = (id: string, path: { x: number; y: number }[]) => void;
-export interface NewTable { title: string; language: Lang; maxPlayers: number; locked?: boolean }
+interface NewTable { title: string; language: Lang; maxPlayers: number; locked?: boolean }
 
 export interface Connection {
   state: GameState | null;
@@ -188,6 +189,7 @@ export function useConnection(): Connection {
           case 'assets':
             // The owner picks art, music and effects for the whole server; every open tab follows without asking the player.
             if (msg.icons) void reloadItemIcons();
+            if (msg.ground) refreshGroundArt();
             if (msg.music) void music.refresh();
             if (msg.sfx) void sfx.refresh();
             if (msg.voice) void narrator.refresh();

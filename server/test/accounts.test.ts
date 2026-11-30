@@ -111,6 +111,19 @@ describe('signing in', () => {
     now += 6 * 60 * 1000;
     expect(code(() => a.login('innkeeper', 'right one', false, '1.1.1.1'))).toBe('ok');
   });
+
+  it('slows down guessing one account from many addresses, without locking out the others', () => {
+    let now = 0;
+    const a = new Accounts(dir(), { HEARTHFORGE_ADMIN_PASSWORD: 'right one' }, () => now);
+    const mira = a.create('Mira', 'player');
+    for (let i = 0; i < 20; i++) expect(code(() => a.login('innkeeper', 'wrong', false, `10.0.0.${i}`))).toBe('wrong_login');
+    expect(code(() => a.login('innkeeper', 'right one', false, '10.0.1.1'))).toBe('too_many');
+    // A flood of wrong tries at random names locks nobody else out.
+    for (let i = 0; i < 60; i++) code(() => a.login(`ghost${i}`, 'wrong', false, `10.1.${i}.1`));
+    expect(code(() => a.login('Mira', mira.password, false, '10.2.0.1'))).toBe('ok');
+    now += 6 * 60 * 1000;
+    expect(code(() => a.login('innkeeper', 'right one', false, '10.0.1.1'))).toBe('ok');
+  });
 });
 
 describe('the innkeeper manages accounts', () => {

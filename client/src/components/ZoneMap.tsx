@@ -1,6 +1,9 @@
+import { SvgGlyph } from '../ui/Glyph';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
-import { SPOT_ICON, ZONE_H, ZONE_W, zonePaths, zoneRng, type ZoneSpot, type ZoneView } from '../../../shared/zone';
+import { ZONE_H, ZONE_W, zonePaths, zoneRng, type ZoneSpot, type ZoneView } from '../../../shared/zone';
+import type { Weather } from '../../../shared/weather';
+import { Sky } from './Sky';
 
 interface Props {
   zone: ZoneView;
@@ -9,6 +12,9 @@ interface Props {
   /** The place the party is in right now, to tell which spot stands for it. */
   placeId: string | null;
   big?: boolean;
+  /** The sky over the place: rain, fog, the light of the hour. Not drawn underground. */
+  weather?: Weather;
+  minutes?: number;
 }
 
 type Decor = { kind: 'pool' | 'reeds' | 'tree' | 'hill' | 'peak' | 'field' | 'house' | 'rock' | 'rubble'; x: number; y: number; s: number; r: number };
@@ -116,7 +122,7 @@ function placeLabels(spots: ZoneSpot[], at: string | null): Map<string, LabelSpo
  * The map of the place the party is in: the spots the story has named, the paths between them,
  * where the party stands, and fog over what nobody has explored yet.
  */
-export function ZoneMap({ zone, onGo, placeId, big }: Props) {
+export function ZoneMap({ zone, onGo, placeId, big, weather, minutes }: Props) {
   const t = useT();
   const [hover, setHover] = useState<ZoneSpot | null>(null);
   const decor = useMemo(() => decorFor(zone), [zone.seed, zone.style.ground, zone.style.terrain, zone.spots.length]);
@@ -142,6 +148,7 @@ export function ZoneMap({ zone, onGo, placeId, big }: Props) {
 
   return (
     <div className={`zonemap ${under ? 'under' : `t-${zone.style.terrain}`}${big ? ' big' : ''}`}>
+      <div className="sky-box">
       <svg viewBox={viewBox} onMouseLeave={() => setHover(null)} role="img" aria-label={t('Map of this place')}>
         <defs>
           <radialGradient id={`${fogId}-g`}>
@@ -170,14 +177,16 @@ export function ZoneMap({ zone, onGo, placeId, big }: Props) {
               <title>{`${s.name} · ${status(s)}`}</title>
               {here && <circle r={6.4} className="zspot-ring" />}
               <circle r={4.2} className="zspot-disc" />
-              <text y={1.55} className="zspot-icon">{s.visited || here ? SPOT_ICON[s.kind] : '?'}</text>
+              {s.visited || here ? <SvgGlyph keys={[`spot:${s.kind}`]} x={0} y={0} size={5.6} className="zspot-icon" /> : <text y={1.55} className="zspot-icon">?</text>}
               {s.cleared && <text x={3.4} y={-2.6} className="zspot-badge">✓</text>}
               {(() => { const l = labels.get(s.id); return l && <text x={l.x} y={l.y} style={{ textAnchor: l.anchor }} className={`zspot-name${l.hidden ? ' hidden' : ''}`}>{l.text}</text>; })()}
-              {here && <text x={4.2} y={-3.4} className="zspot-flag">🚩</text>}
+              {here && <SvgGlyph keys={['ui:flag']} x={4.2} y={-3.4} size={4.4} className="zspot-flag" />}
             </g>
           );
         })}
       </svg>
+      {!under && <Sky weather={weather} minutes={minutes} />}
+      </div>
       <div className="hexmap-hint">
         {hover ? <><b>{hover.name}</b> · {status(hover)}{canGo(hover) ? ` · ${t('click to go there')}` : ''}</> : t('{n} of {total} spots explored', { n: visited, total: zone.spots.length })}
       </div>

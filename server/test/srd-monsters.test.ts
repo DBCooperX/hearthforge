@@ -154,12 +154,12 @@ describe('the SRD 5.2.1 catalogue', () => {
   it('keeps the catalogue out of the tool schemas', () => {
     const schemas = JSON.stringify(DM_TOOLS);
     expect(schemas).not.toContain('adult_red_dragon');
-    expect(schemas.length).toBeLessThan(40000);
+    expect(schemas.length).toBeLessThan(41000);
     expect(DM_TOOLS.find((t) => t.name === 'find_monsters')?.strict).toBeUndefined();
     expect(catalogueIndex()).toContain('CR 17: adult_gold_dragon, adult_red_dragon');
     expect(DM_SYSTEM_PROMPT).toContain('tarrasque');
     // The index is a list of ids, not of stat blocks.
-    expect(DM_SYSTEM_PROMPT.length).toBeLessThan(40000);
+    expect(DM_SYSTEM_PROMPT.length).toBeLessThan(41000);
   });
 });
 

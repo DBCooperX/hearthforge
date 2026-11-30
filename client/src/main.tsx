@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { LangProvider } from './i18n';
+import { LangProvider, stored } from './i18n';
+import { loadGerman } from '../../shared/i18n';
 import { loadArtPack } from './game/sprites';
 import '@fontsource/alegreya/latin-400.css';
 import '@fontsource/alegreya/latin-400-italic.css';
@@ -28,11 +29,20 @@ import './menu.css';
 import './adventure.css';
 import './gamelook.css';
 import './pictures.css';
+import './handout.css';
+import './camp.css';
 import './home.css';
+import './explore.css';
+import './battle.css';
+import './windows.css';
+import './chrome.css';
 import './mobile.css';
+import './dice.css';
 import './ui/prefs';
 
-// Art packs are optional; never wait long for them.
-void Promise.race([loadArtPack(), new Promise((r) => setTimeout(r, 4000))]).then(() => {
+// The server's own icons are optional; never wait long for them.
+// A German player gets the German dictionaries before the first screen, so nothing shows in English first.
+const german = stored() === 'de' ? loadGerman().catch(() => {}) : Promise.resolve();
+void Promise.all([Promise.race([loadArtPack(), new Promise((r) => setTimeout(r, 4000))]), german]).then(() => {
   createRoot(document.getElementById('root')!).render(<LangProvider><App /></LangProvider>);
 });

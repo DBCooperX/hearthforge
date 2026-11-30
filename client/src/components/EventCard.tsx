@@ -1,6 +1,8 @@
 // A story event (loot, travel, a quest, a rest …) as a framed card with an icon, so it is not lost between the long paragraphs.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GameState, LogEntry, StoryEventType } from '../../../shared/types';
+import type { Handout } from '../../../shared/handouts';
+import { HandoutViewer } from './Handout';
 import { ItemIcon } from '../ui/ItemIcon';
 import { useT } from '../i18n';
 
@@ -28,27 +30,34 @@ const ICONS: Record<StoryEventType, ReactNode> = {
   victory: <><path d="m14.500 3.500 6 0 0 6-9.500 9.500-2.800-2.800Z" transform="translate(-1 0)" /><path d="m6.500 13.500 4 4M5 19l2.500-2.500M3.800 16.200l4 4" /></>,
   defeat: <><path d="M12 3.500c-4 0-6.500 2.700-6.500 6.200 0 2 .9 3.400 2 4.300V17h9v-3c1.100-.9 2-2.300 2-4.300 0-3.500-2.500-6.200-6.500-6.200Z" /><path d="M9.500 20.500v-3.500M14.500 20.500v-3.500M9.500 10.500h.1M14.500 10.500h.1" /></>,
   ambush: <><path d="M12 3.500 21 20H3Z" /><path d="M12 10v4.500M12 17.200v.1" /></>,
+  // A folded letter.
+  handout: <><path d="M4 6.500h16v11H4Z" /><path d="m4 7 8 6 8-6" /></>,
 };
 
 /** The colour family of each card: gains are warm, trouble is red, travel and places are cool. */
 const TONE: Record<StoryEventType, string> = {
   item: 'gain', gold: 'gold', travel: 'road', place: 'road', quest: 'quest', 'quest-done': 'win', 'quest-failed': 'bad', clue: 'quest',
-  rest: 'calm', xp: 'gold', shop: 'gold', companion: 'calm', trophy: 'gold', standing: 'quest', victory: 'win', defeat: 'bad', ambush: 'bad',
+  rest: 'calm', xp: 'gold', shop: 'gold', companion: 'calm', trophy: 'gold', standing: 'quest', victory: 'win', defeat: 'bad', ambush: 'bad', handout: 'quest',
 };
 
-export function EventCard({ entry, items, animate }: { entry: LogEntry; items: GameState['items']; animate: boolean }) {
+export function EventCard({ entry, items, animate, handouts, onCamp }: { entry: LogEntry; items: GameState['items']; animate: boolean; handouts?: Handout[]; onCamp?: (id: number) => void }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   const ev = entry.event!;
   const title: Record<StoryEventType, string> = {
     item: t('Item found'), gold: (ev.amount ?? 1) < 0 ? t('Gold spent') : t('Gold gained'), travel: t('Travel'), place: t('New place'), quest: t('New quest'),
     'quest-done': t('Quest completed'), 'quest-failed': t('Quest failed'), clue: t('New clue'), rest: t('Rest'), xp: t('Experience'), shop: t('Trade'),
-    companion: t('Companion'), trophy: t('Trophy'), standing: t('Standing'), victory: t('Victory'), defeat: t('Defeat'), ambush: t('Ambush!'),
+    companion: t('Companion'), trophy: t('Trophy'), standing: t('Standing'), victory: t('Victory'), defeat: t('Defeat'), ambush: t('Ambush!'), handout: t('Handout'),
   };
   const def = ev.itemId ? items[ev.itemId] : undefined;
+  const handout = ev.handoutId ? handouts?.find((h) => h.id === ev.handoutId) : undefined;
   return (
     <aside className={`event ev-${TONE[ev.type]} ev-${ev.type} ${animate ? 'enter' : ''}`}>
       <span className="ev-icon">{ev.type === 'item' && def ? <ItemIcon def={def} /> : ICONS[ev.type] ? <S>{ICONS[ev.type]}</S> : null}</span>
       <div className="ev-body"><b>{title[ev.type]}</b><span>{entry.text}</span></div>
+      {ev.camp && onCamp && <button type="button" className="ev-open" onClick={() => onCamp(entry.id)}>{t('Sit by the fire')}</button>}
+      {handout && <button type="button" className="ev-open" onClick={() => setOpen(true)}>{t('Read')}</button>}
+      {open && handout && <HandoutViewer handout={handout} onClose={() => setOpen(false)} />}
     </aside>
   );
 }

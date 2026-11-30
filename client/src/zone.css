@@ -1,5 +1,5 @@
 /* Zone maps: an inked sketch of the place the party is in. */
-.zonemap { border: 1px solid #4f4943; border-radius: 8px; overflow: hidden; background: #cdb98f; box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.5); }
+.zonemap { border: 1px solid var(--line-hi); border-radius: 8px; overflow: hidden; background: #cdb98f; box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.5); }
 .zonemap svg { display: block; width: 100%; height: auto; font-family: 'Alegreya', serif; }
 .zonemap.big svg { max-height: calc(100vh - 330px); }
 .zonemap .hexmap-hint { background: #14110e; }
@@ -49,6 +49,12 @@
 @media (prefers-reduced-motion: reduce) { .zspot-ring { animation: none; } }
 
 .maptabs { display: flex; gap: 4px; margin-bottom: 6px; }
-.maptabs button { flex: 1; padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+.maptabs button { flex: 1; padding: 3px 8px; font-size: var(--fs-xs); border-radius: 6px; }
 .maptabs button.on { border-color: var(--gold, #c9a227); color: var(--gold, #c9a227); }
 .win.bigmap .maptabs { max-width: 320px; }
+
+/* The sky over the maps (Sky.tsx): drawn over the map picture, never in the way of a click. */
+.sky-box { position: relative; }
+.sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map canvas.sky { z-index: 2; image-rendering: auto; }
+.clock .weather-now { display: block; white-space: nowrap; }

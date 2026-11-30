@@ -6,10 +6,11 @@ import { ABILITIES, ABILITY_NAMES, ITEMS, SKILLS } from '../../../shared/content
 import { applyFeat, initiateNeeds, type Build, type Sheet } from '../../../shared/build';
 import { metric, type Lang } from '../../../shared/i18n';
 import { fillFeat } from '../../../shared/recommend';
-import { ABILITY_KEYS, EFFECT_LINES, FEATS, GLOSSARY, SPELL_TIPS, loc, type Effect, type L, type Option, type Term } from '../../../shared/rules';
+import { ABILITY_KEYS, EFFECT_LINES, FEATS, SPELL_TIPS, loc, type Effect, type L, type Option } from '../../../shared/rules';
 import { abilityMod, type AbilityKey, type FeatId, type FeatPick } from '../../../shared/types';
+import { loreIndex, loreName, loreSubtitle, loreText, type LoreCard } from '../../../shared/lore';
 import { useLang, useT, type Translate } from '../i18n';
-import { AbilityGlyph, OptionGlyph, SkillGlyph } from '../ui/Glyph';
+import { AbilityGlyph, OptionGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
 
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 /** German dice notation uses W (Würfel) where English uses d. */
@@ -23,16 +24,8 @@ export function featureText(line: string, lang: Lang, t: Translate): string {
 
 // ------------------------------------------------------------ glossary text
 
-const matchers: Partial<Record<Lang, { all: RegExp; terms: { term: Term; re: RegExp }[] }>> = {};
-function matcher(lang: Lang) {
-  return (matchers[lang] ??= {
-    // Longer alternatives first, so "proficiency bonus" wins over "proficiency".
-    all: new RegExp(`(?<![\\p{L}\\d])(?:${GLOSSARY.map((g) => g.match[lang]).join('|')})(?![\\p{L}\\d])`, 'giu'),
-    terms: GLOSSARY.map((term) => ({ term, re: new RegExp(`^(?:${term.match[lang]})$`, 'iu') })),
-  });
-}
-
-function Tip({ term, children }: { term: Term; children: ReactNode }) {
+/** A word with its rules card: hover, keyboard focus or a tap shows it. */
+function Tip({ card, children }: { card: LoreCard; children: ReactNode }) {
   const { lang } = useLang();
   const [pos, setPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
   const show = (el: HTMLElement) => {
@@ -41,13 +34,14 @@ function Tip({ term, children }: { term: Term; children: ReactNode }) {
     setPos({ x: Math.max(8, Math.min(window.innerWidth - 328, r.left + r.width / 2 - 160)), y: below ? r.bottom + 6 : r.top - 6, below });
   };
   return (
-    <span className="term" tabIndex={0} onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setPos(null)} onFocus={(e) => show(e.currentTarget)} onBlur={() => setPos(null)}>
+    <span className="term" tabIndex={0} onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setPos(null)} onFocus={(e) => show(e.currentTarget)} onBlur={() => setPos(null)} onClick={(e) => show(e.currentTarget)}>
       {children}
       {/* In the page itself, so a tooltip that holds this word (pinned with T) does not shift it. */}
       {pos && createPortal(
         <span className={pos.below ? 'term-tip below' : 'term-tip'} role="tooltip" style={{ left: pos.x, top: pos.y }}>
-          <b>{loc(term.name, lang)}</b>
-          {loc(term.text, lang)}
+          <b>{loreName(card, lang)}</b>
+          <i className="term-kind">{loreSubtitle(card, lang)}</i>
+          {loreText(card, lang)}
         </span>,
         document.body,
       )}
@@ -55,17 +49,17 @@ function Tip({ term, children }: { term: Term; children: ReactNode }) {
   );
 }
 
-/** Rules text in which every glossary term (proficiency, saving throw, AC, …) explains itself on hover. */
+/** Rules text in which every rules word (proficiency, saving throw, poisoned, Fireball, …) explains itself on hover or tap. */
 export function Rich({ text }: { text: string }) {
   const { lang } = useLang();
   const parts = useMemo(() => {
-    const m = matcher(lang);
+    const m = loreIndex(lang);
     const out: ReactNode[] = [];
     let last = 0;
     for (const hit of text.matchAll(m.all)) {
-      const term = m.terms.find((x) => x.re.test(hit[0]))?.term;
-      if (!term) continue;
-      out.push(text.slice(last, hit.index), <Tip key={hit.index} term={term}>{hit[0]}</Tip>);
+      const card = m.find(hit[0]);
+      if (!card) continue;
+      out.push(text.slice(last, hit.index), <Tip key={hit.index} card={card}>{hit[0]}</Tip>);
       last = hit.index + hit[0].length;
     }
     out.push(text.slice(last));
@@ -137,7 +131,7 @@ export function Effects({ effects }: { effects: Effect[] }) {
       <ul className="effects">
         {effects.map((e) => (
           <li key={e.name} className={`by-${e.by}`}>
-            <span className="by" title={e.by === 'engine' ? t('Rules: the game applies this automatically.') : t('Story: the Dungeon Master plays this out in the narration.')}>{e.by === 'engine' ? '⚙' : '📖'}</span>
+            <span className="by" title={e.by === 'engine' ? t('Rules: the game applies this automatically.') : t('Story: the Dungeon Master plays this out in the narration.')}><UiGlyph id={e.by === 'engine' ? 'rules' : 'story'} /></span>
             <span><b>{t(e.name)}.</b> <Rich text={loc(e.text, lang)} /></span>
           </li>
         ))}
@@ -206,7 +200,7 @@ export function SpellDetail({ id, sheet }: { id: string; sheet: Pick<Sheet, 'spe
 /** What an item is, for equipment explanations. */
 export function itemLine(id: string, qty: number, t: Translate): string {
   const def = ITEMS[id];
-  return `${def.icon} ${qty > 1 ? `${qty}× ` : ''}${t(def.name)}`;
+  return `${qty > 1 ? `${qty}× ` : ''}${t(def.name)}`;
 }
 
 // ------------------------------------------------------------- stat preview
@@ -228,7 +222,7 @@ function Stat({ label, now, next, text }: { label: string; now: number | undefin
  * `next` is the sheet that option would produce, and every number that would change is
  * marked with its difference.
  */
-export function Preview({ now, next, title }: { now: Sheet | null; next: Sheet | null; title?: string }) {
+export function Preview({ now, next, title, tag }: { now: Sheet | null; next: Sheet | null; title?: string; /** The mark beside the title while the two differ. */ tag?: string }) {
   const t = useT();
   const { lang } = useLang();
   const s = next ?? now;
@@ -241,7 +235,7 @@ export function Preview({ now, next, title }: { now: Sheet | null; next: Sheet |
   const preview = next && now && next !== now;
   return (
     <aside className={preview ? 'preview previewing' : 'preview'}>
-      <h3>{title ?? t('Your hero')}{preview && <small>{t('preview')}</small>}</h3>
+      <h3>{title ?? t('Your hero')}{preview && <small>{tag ?? t('preview')}</small>}</h3>
       <div className="pv-stats">
         <Stat label={t('Hit points')} now={base.maxHp} next={s.maxHp} />
         <Stat label={t('Armor class')} now={base.ac} next={s.ac} />

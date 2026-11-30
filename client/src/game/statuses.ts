@@ -8,13 +8,12 @@ import { metric, type Lang } from '../../../shared/i18n';
 import type { Character, GameState, MonsterView } from '../../../shared/types';
 import { conditionHelp, partyOf } from './util';
 
-export type StatusTone = 'good' | 'bad' | 'mark' | 'focus';
+type StatusTone = 'good' | 'bad' | 'mark' | 'focus';
 
 export interface TokenStatus {
   key: string;
-  /** Icon keys, most specific first, and the emoji when no icon is installed. */
+  /** Icon keys, most specific first. */
   glyph: string[];
-  emoji: string;
   name: string;
   /** What it does. */
   text: string;
@@ -79,7 +78,7 @@ export function heroStatuses(c: Character, state: GameState, t: T, lang: Lang): 
     const ab = ABILITIES[b.spell] ?? ABILITIES[b.id];
     const by = b.by && b.by !== c.id ? name(b.by) : '';
     out.push({
-      key: `buff:${b.id}`, glyph: glyphKeys('spell', b.spell || b.id, ab?.school), emoji: ab?.icon ?? '✨',
+      key: `buff:${b.id}`, glyph: glyphKeys('spell', b.spell || b.id, ab?.school),
       name: lang === 'de' ? def.de : def.chip, text: lang === 'de' ? metric(def.text.de ?? def.text.en) : def.text.en,
       ends: [by ? t('Cast by {name}.', { name: by }) : '', t(BUFF_ENDS[def.lasts] ?? '')].filter(Boolean).join(' '),
       badge: def.lasts === 'turn' ? 1 : undefined, tone: 'good',
@@ -91,7 +90,7 @@ export function heroStatuses(c: Character, state: GameState, t: T, lang: Lang): 
     const e = c.effects?.find((f) => f.condition === x || f.also === x);
     const power = POWERS[x];
     out.push({
-      key: `cond:${x}`, glyph: power ? [power, `condition:${x}`] : [`condition:${x}`], emoji: power ? '✦' : '⚠️',
+      key: `cond:${x}`, glyph: power ? [power, `condition:${x}`] : [`condition:${x}`],
       name: cap(t(x)), text: conditionHelp(x, t) ?? '',
       ends: e ? heroEffectEnds(e, state, t) : x === 'dodging' || x === 'reckless' ? t('Until your next turn.') : power ? t('Until the fight ends.') : '',
       badge: e?.rounds, tone: power ? 'good' : x in CONDITION_HELP ? 'bad' : 'good',
@@ -99,14 +98,14 @@ export function heroStatuses(c: Character, state: GameState, t: T, lang: Lang): 
   }
   if (c.conc && ABILITIES[c.conc.spell]) {
     out.push({
-      key: 'conc', glyph: ['condition:concentration'], emoji: '🔮', name: t('Concentration'),
+      key: 'conc', glyph: ['condition:concentration'], name: t('Concentration'),
       text: t('Concentrating on {spell}. Taking damage can break it, and casting another concentration spell ends it.', { spell: t(ABILITIES[c.conc.spell].name) }),
       ends: '', tone: 'focus',
     });
   }
   if (c.inspired) {
     out.push({
-      key: 'inspired', glyph: ['feature:bardic_inspiration'], emoji: '🎵', name: t('Bardic Inspiration'),
+      key: 'inspired', glyph: ['feature:bardic_inspiration'], name: t('Bardic Inspiration'),
       text: t('A d{n} to add to one attack roll, check or save.', { n: c.inspired }), ends: t('Until it is used.'), tone: 'good',
     });
   }
@@ -121,7 +120,7 @@ export function monsterStatuses(m: MonsterView, state: GameState, t: T, lang: La
     if (c.mark?.monsterId !== m.id || c.dead) continue;
     const ab = ABILITIES[c.mark.spell];
     out.push({
-      key: `mark:${c.id}`, glyph: ['condition:marked', ...glyphKeys('spell', c.mark.spell, ab?.school)], emoji: '🎯',
+      key: `mark:${c.id}`, glyph: ['condition:marked', ...glyphKeys('spell', c.mark.spell, ab?.school)],
       name: ab ? t(ab.name) : t('Marked'),
       text: c.mark.spell === 'hex'
         ? t('Marked by {name}: their hits on it deal 1d6 extra necrotic damage.', { name: c.name })
@@ -151,7 +150,7 @@ function monsterCondition(x: string, t: T, lang: Lang, ends: string, turns: numb
   const sc = SPELL_CONDITIONS[x];
   const text = MONSTER_HELP[x] ? t(MONSTER_HELP[x]) : sc ? `${cap(sc.text[lang] ?? sc.text.en)}.` : conditionHelp(x, t) ?? '';
   return {
-    key: `cond:${x}`, glyph: [`condition:${x}`, ...extra], emoji: '⚠️', name: cap(lang === 'de' && sc ? sc.de : t(x)), text, ends, badge: turns,
+    key: `cond:${x}`, glyph: [`condition:${x}`, ...extra], name: cap(lang === 'de' && sc ? sc.de : t(x)), text, ends, badge: turns,
     tone: x === 'guided' || x === 'outlined' ? 'mark' : 'bad',
   };
 }

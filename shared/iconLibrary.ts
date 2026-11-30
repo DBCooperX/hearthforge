@@ -2,11 +2,11 @@
 // they share one look and cost a quarter as much. Every icon the game can show is one "subject": an item slot or a
 // skill, spell, feat or feature picture. Subjects that look the same share one icon, the way they shared one picture
 // in the older icon set, so the list is the distinct pictures of shared/art.ts and shared/glyphs.ts.
-import { GAME_ICON_PATHS } from './art';
-import { GLYPH_PATHS } from './glyphs';
+import { ITEM_ICON_NAMES } from './art';
+import { GLYPH_ICON_NAMES } from './glyphs';
 
 export interface IconSubject {
-  /** Stable id of the picture (for now the older set's file name, such as "lorc/fire-ray"). */
+  /** Stable id of the picture, such as "fire-ray". */
   id: string;
   /** What it shows, in English, from that name: "fire ray". */
   name: string;
@@ -18,12 +18,12 @@ const humanize = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').tr
 
 function subjects(): IconSubject[] {
   const by = new Map<string, string[]>();
-  for (const [slot, path] of [...Object.entries(GAME_ICON_PATHS), ...Object.entries(GLYPH_PATHS)]) {
-    const list = by.get(path) ?? [];
+  for (const [slot, name] of [...Object.entries(ITEM_ICON_NAMES), ...Object.entries(GLYPH_ICON_NAMES)]) {
+    const list = by.get(name) ?? [];
     list.push(slot);
-    by.set(path, list);
+    by.set(name, list);
   }
-  return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, slots]) => ({ id, name: humanize(id.split('/').pop() ?? id).replace(/ \d+$/, ''), slots }));
+  return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, slots]) => ({ id, name: humanize(id).replace(/ \d+$/, ''), slots }));
 }
 
 export const ICON_SUBJECTS: IconSubject[] = subjects();
@@ -32,15 +32,15 @@ export const ICON_SUBJECT_BY_ID = new Map(ICON_SUBJECTS.map((s) => [s.id, s]));
 /** A slot in words for the painter: "spell:fire_bolt" is "the spell fire bolt", "longsword" is "the item longsword". */
 export function slotWords(slot: string): string {
   const [kind, id] = slot.includes(':') ? slot.split(':') : ['item', slot];
-  const what: Record<string, string> = { spell: 'the spell', skill: 'the skill', feat: 'the feat', feature: 'the class feature', class: 'the class', ability: 'the ability', school: 'the school of magic', condition: 'the condition', action: 'the action', place: 'a place:', shop: 'a merchant:', ui: 'the button', item: 'the item' };
+  const what: Record<string, string> = { spell: 'the spell', skill: 'the skill', feat: 'the feat', feature: 'the class feature', class: 'the class', species: 'the species', background: 'the background', kit: 'the starting kit', ability: 'the ability', school: 'the school of magic', condition: 'the condition', action: 'the action', place: 'a place:', shop: 'a merchant:', ui: 'the button', trophy: 'the trophy', choice: 'the choice card', terrain: 'the terrain', weather: 'the weather', spot: 'a spot on a zone map:', item: 'the item' };
   return `${what[kind] ?? kind} ${humanize(id.replace(/^(style|trait)_/, ''))}`;
 }
 
 /** The one look every icon shares. It follows the hero portraits and battle figures, so the game looks of a piece. */
-export const ICON_STYLE = 'Painted fantasy game icons in the same look as Hearthforge\'s hero portraits: oil brushwork over a fine ink underdrawing, rich but muted colours, warm candlelit light from the upper left, a bold clean silhouette with a thin dark outline so it still reads when shown very small. Each icon is one simple object or symbol, centred, seen straight on, filling about three quarters of its square with a clear margin all round. No scenery, no ground, no cast shadow.';
+const ICON_STYLE = 'Painted fantasy game icons in the same look as Hearthforge\'s hero portraits: oil brushwork over a fine ink underdrawing, rich but muted colours, warm candlelit light from the upper left, a bold clean silhouette with a thin dark outline so it still reads when shown very small. Each icon is one simple object or symbol, centred, seen straight on, filling about three quarters of its square with a clear margin all round. No scenery, no ground, no cast shadow.';
 
 /** The flat colour icons are painted on, which the browser takes out again (image models cannot paint transparency). */
-export const ICON_BACKDROP = 'Background: one perfectly flat, uniform pure magenta (#FF00FF) colour filling the whole image edge to edge, no gradient, no texture, no vignette. Do not use that magenta anywhere on the icons. No text, no letters, no numbers, no labels, no frame, no border, no grid lines, no watermark, no signature.';
+const ICON_BACKDROP = 'Background: one perfectly flat, uniform pure magenta (#FF00FF) colour filling the whole image edge to edge, no gradient, no texture, no vignette. Do not use that magenta anywhere on the icons. No text, no letters, no numbers, no labels, no frame, no border, no grid lines, no watermark, no signature.';
 
 const describe = (s: IconSubject) => `${s.name} (shown for ${s.slots.slice(0, 3).map(slotWords).join(', ')})`;
 

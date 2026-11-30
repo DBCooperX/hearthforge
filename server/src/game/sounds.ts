@@ -2,10 +2,11 @@
 // nothing fits. Music and ambient loops the Dungeon Master puts on hold while the game stays in the same kind of
 // scene (the tavern, a fight); an ordered sound takes over as soon as it is made, and the closest match plays
 // until then. Effects play once, for everyone at the table.
-import { musicContext } from '../../../shared/music';
+import { musicContext, moodWord, type MusicMood } from '../../../shared/music';
 import type { LibraryKind } from '../../../shared/library';
 import type { SoundPick, Soundtrack } from '../../../shared/types';
 import type { Game } from './engine';
+import { oneLine as clean } from '../text';
 
 /** A sound as the Dungeon Master sees it. */
 export interface SoundHit {
@@ -29,7 +30,6 @@ export interface SoundHooks {
   order(kind: LibraryKind, description: string): SoundHit;
 }
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** The DM's words for a kind, which it writes as it likes: "effect", "sfx", "loop", "ambience". */
 export function kindOf(raw: unknown): LibraryKind | null {
@@ -128,13 +128,44 @@ export function soundReady(game: Game, h: SoundHit): boolean {
   return true;
 }
 
+/** How long a story mood holds, in game minutes, unless the party moves on or the Dungeon Master ends it. */
+const MOOD_MINUTES = 180;
+const CAMP_MINUTES = 90;
+
+function setMood(game: Game, mood: MusicMood, minutes: number) {
+  const st = (game.s.soundtrack ??= {});
+  st.mood = { mood, context: sceneNow(game), place: game.s.world?.placeId ?? null, until: (game.s.world?.minutes ?? 0) + minutes };
+}
+
+/** The sound tool, do "mood": tension, mystery or grief for the music; "reveal" for one big moment; "clear" to end it. */
+export function moodSound(game: Game, raw: { words?: unknown }): Record<string, unknown> {
+  const w = moodWord(raw.words);
+  if (!w) throw new Error('words: one of "tension", "mystery", "grief", "reveal" (a short sting for a big reveal) or "clear".');
+  const st = (game.s.soundtrack ??= {});
+  if (w === 'clear') { st.mood = null; return { mood: 'clear', note: 'The music goes back to the place it is in.' }; }
+  if (w === 'reveal') {
+    st.sting = { name: 'reveal', n: (st.sting?.n ?? 0) + 1 };
+    return { mood: 'reveal', note: 'A short sting plays once for everyone. Do not mention it in the narration.' };
+  }
+  setMood(game, w, MOOD_MINUTES);
+  return { mood: w, note: 'The music follows the mood for a few hours of game time or until the party moves on. Use do "mood" with "clear" when the mood passes. Do not mention the music in the narration.' };
+}
+
+/** A long rest at a camp, in the open or inside a place: the party sits at a fire, and the music follows. */
+export function campMood(game: Game) {
+  setMood(game, 'camp', CAMP_MINUTES);
+}
+
 /** The table's sound as players get it: a pick made at another place has ended. */
 export function soundtrackNow(game: Game): Soundtrack | null {
   const st = game.s.soundtrack;
   if (!st) return null;
   const here = game.s.world?.placeId ?? null;
   const keep = (p: SoundPick | null | undefined) => (p && (p.place ?? null) === here ? p : null);
-  return { music: keep(st.music), ambient: keep(st.ambient), effect: st.effect ?? null };
+  const m = st.mood;
+  const now = game.s.world?.minutes ?? 0;
+  const mood = m && (m.place ?? null) === here && (m.until == null || now < m.until) ? m : null;
+  return { music: keep(st.music), ambient: keep(st.ambient), effect: st.effect ?? null, ...(mood ? { mood } : {}), ...(st.sting ? { sting: st.sting } : {}) };
 }
 
 /** A line for the Dungeon Master's state: what plays now and what it can do about it. Null without a library. */
@@ -145,7 +176,8 @@ export function soundState(game: Game): string | null {
   const waitingNow = game.s.soundtrack?.waiting;
   const now = sceneNow(game);
   const playing = [st?.music && st.music.context === now ? `music "${st.music.title}"` : '', st?.ambient && st.ambient.context === now ? `ambient "${st.ambient.title}"` : ''].filter(Boolean).join(', ');
+  const mood = st?.mood && st.mood.context === now ? ` The music has the mood "${st.mood.mood}"${st.mood.mood === 'camp' ? '' : ' (you put it on)'}.` : '';
   const waiting = waitingNow && (waitingNow.music || waitingNow.ambient) ? ' A sound you ordered is still being made.' : '';
   const gate = hooks.orderGate();
-  return `Sound: ${playing ? `you put on ${playing}` : `the server plays ${now} music by itself`}.${waiting}${gate ? ` New sounds cannot be ordered right now (${gate}).` : ''}`;
+  return `Sound: ${playing ? `you put on ${playing}` : `the server plays ${now} music by itself`}.${mood}${waiting}${gate ? ` New sounds cannot be ordered right now (${gate}).` : ''}`;
 }

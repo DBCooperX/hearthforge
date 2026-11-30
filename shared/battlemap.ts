@@ -10,7 +10,7 @@ export const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) =
 
 export const BIOMES = ['dungeon', 'cave', 'ruin', 'tavern', 'town', 'road', 'bridge', 'camp', 'plains', 'forest', 'hills', 'mountains', 'swamp'] as const;
 export type Biome = (typeof BIOMES)[number];
-export const isBiome = (v: unknown): v is Biome => typeof v === 'string' && (BIOMES as readonly string[]).includes(v);
+const isBiome = (v: unknown): v is Biome => typeof v === 'string' && (BIOMES as readonly string[]).includes(v);
 
 /**
  * Tile codes.

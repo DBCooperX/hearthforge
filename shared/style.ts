@@ -4,16 +4,16 @@ import type { Lang } from './i18n';
 
 type L = Record<Lang, string>;
 
-export const TONES = ['heroic', 'grim', 'comedic', 'cozy', 'mysterious'] as const;
+const TONES = ['heroic', 'grim', 'comedic', 'cozy', 'mysterious'] as const;
 export type Tone = (typeof TONES)[number];
-export const RATINGS = ['family', 'teen', 'mature'] as const;
-export type Rating = (typeof RATINGS)[number];
+const RATINGS = ['family', 'teen', 'mature'] as const;
+type Rating = (typeof RATINGS)[number];
 /** 1 is coaching, 3 balanced, 5 strict. */
-export const RULES_MIN = 1;
-export const RULES_MAX = 5;
+const RULES_MIN = 1;
+const RULES_MAX = 5;
 
-export const FLAVOURS = ['subtle', 'pronounced', 'bold'] as const;
-export type Flavour = (typeof FLAVOURS)[number];
+const FLAVOURS = ['subtle', 'pronounced', 'bold'] as const;
+type Flavour = (typeof FLAVOURS)[number];
 
 export interface DmStyle {
   tone: Tone;
@@ -25,7 +25,7 @@ export interface DmStyle {
 
 export const DEFAULT_STYLE: DmStyle = { tone: 'heroic', rules: 3, rating: 'teen', flavour: 'pronounced' };
 
-export interface StyleInfo<T extends string> {
+interface StyleInfo<T extends string> {
   id: T;
   icon: string;
   label: L;
@@ -108,7 +108,7 @@ export const FLAVOUR_INFO: StyleInfo<Flavour>[] = [
   {
     id: 'bold', icon: '🎪',
     label: { en: 'Over the top', de: 'Überzeichnet' },
-    blurb: { en: 'Big characters, dramatic reactions, plenty of humour and theatrical behaviour.', de: 'Große Charaktere, dramatische Reaktionen, viel Humor und bewusst theatralisches Verhalten.' },
+    blurb: { en: 'Big characters, dramatic reactions, plenty of humour and theatrical behaviour.', de: 'Grosse Charaktere, dramatische Reaktionen, viel Humor und bewusst theatralisches Verhalten.' },
     prompt: 'Character flavour: over the top. People of the story are larger than life: strong genre clichés played up with relish, dramatic reactions, theatrical gestures and plenty of comedy, which still comes from who they are and what the scene is. Danger and grief are still taken seriously when the scene is serious.',
   },
 ];
@@ -143,9 +143,9 @@ export const RULES_INFO: { value: number; label: L; blurb: L; prompt: string }[]
 ];
 
 const clampRules = (n: unknown) => Math.min(RULES_MAX, Math.max(RULES_MIN, Math.round(Number(n)) || DEFAULT_STYLE.rules));
-export const isTone = (v: unknown): v is Tone => TONES.includes(v as Tone);
-export const isRating = (v: unknown): v is Rating => RATINGS.includes(v as Rating);
-export const isFlavour = (v: unknown): v is Flavour => FLAVOURS.includes(v as Flavour);
+const isTone = (v: unknown): v is Tone => TONES.includes(v as Tone);
+const isRating = (v: unknown): v is Rating => RATINGS.includes(v as Rating);
+const isFlavour = (v: unknown): v is Flavour => FLAVOURS.includes(v as Flavour);
 
 /** A style from untrusted input (a saved game, an environment variable): anything unknown falls back to the default. */
 export function cleanStyle(raw: unknown, fallback: DmStyle = DEFAULT_STYLE): DmStyle {

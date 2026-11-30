@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { VitalRing } from './PartyPanel';
+import { artOfCharacter, heroPortraitUrl } from '../game/heroArt';
 import { partyOf } from '../game/util';
 import { combatantFace } from '../game/faces';
 import { onFigureLoaded } from '../game/paintedFigures';
@@ -15,7 +17,9 @@ import type { Connection } from '../net';
 import { useLang, useT } from '../i18n';
 import { Rich, dice, signed } from './Guide';
 import { Hint } from '../ui/Hint';
+import { ItemIcon } from '../ui/ItemIcon';
 import { usePrefs } from '../ui/prefs';
+import { usePhone } from '../ui/phone';
 import { AbilityGlyph, Glyph, UiGlyph } from '../ui/Glyph';
 import {
   HOTBAR_DRAG, HOTBAR_ROW, abilityRef, itemRef, loadHotbar, parseRef, placeOnHotbar, removeFromHotbar, saveHotbar, syncHotbar,
@@ -62,7 +66,7 @@ export function TurnBar({ state, unseen, onHover }: { state: GameState; unseen?:
               <span className="init-face">{face ? <img src={face} alt="" /> : <b aria-hidden>?</b>}</span>
               {!hidden && <span className={pct <= 25 ? 'init-hp low' : 'init-hp'}><i style={{ width: `${pct}%` }} /></span>}
               <span className="init-name">{name}</span>
-              {o.ambush && <span className="init-mark" aria-hidden><UiGlyph id="ambush" emoji="🗡" /></span>}
+              {o.ambush && <span className="init-mark" aria-hidden><UiGlyph id="ambush" /></span>}
               {o.surprised && <span className="init-mark surprised" aria-label={t('Caught unawares')}>!</span>}
             </li>
           );
@@ -108,12 +112,16 @@ interface ActionBarProps {
   setTargeting: (t: Targeting) => void;
   conn: Connection;
   hint: string;
+  /** The hint asks for something now (pick a target, tap again to go): on a phone it floats over the board. */
+  prompt?: boolean;
+  /** Drops the planned move or the target being picked. */
+  onCancel?: () => void;
 }
 
 /** Abilities every hero has, which sit with the common actions rather than on the hotbar. */
 const COMMON_IDS = ['dodge'];
 
-export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, hint }: ActionBarProps) {
+export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, hint, prompt, onCancel }: ActionBarProps) {
   const t = useT();
   const { lang } = useLang();
   const combat = state.phase === 'combat' ? state.combat : null;
@@ -125,6 +133,11 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
   const [castAt, setCastAt] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [layouts, setLayouts] = useState<Record<string, HotbarLayout>>({});
+  // On a phone the actions wait in a sheet behind one button, so the board keeps the screen.
+  const phone = usePhone();
+  const [sheet, setSheet] = useState(false);
+  const turnKey = combat ? `${combat.round}:${combat.turnIndex}` : '';
+  useEffect(() => { setSheet(false); setBook(false); }, [turnKey, phone]);
 
   const items = me ? [...Object.values(me.equipment), ...me.bag] : [];
   const potion = me?.bag.find((b) => b && itemDef(state.items, b.defId)?.consumable?.heal) ?? null;
@@ -234,7 +247,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     const used = ab.bonusAction ? combat!.bonusUsed : actionUsed;
     const facts = [t('Cast at level {n}', { n: cast.level }), ab.range > 5 ? t('Range {n} ft', { n: ab.range }) : '', figuresLine(c, ab, cast.level, true)].filter(Boolean).join(' · ');
     return {
-      ref: itemRef(uid), name: t(def.name), icon: def.icon, cost, uses: left,
+      ref: itemRef(uid), name: t(def.name), icon: <ItemIcon def={def} />, cost, uses: left,
       why: general || (left <= 0 ? t('No charges left until a long rest.') : used ? spentWhy(cost) : ''),
       on: targeting?.kind === 'ability' && targeting.item === uid,
       tip: <>{t(ab.name)}: <Rich text={t(ab.description)} /><em>{facts}</em></>,
@@ -274,14 +287,14 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
   const twoWeapons = isLightWeapon(itemDef(state.items, c.equipment.mainHand?.defId ?? '')) && isLightWeapon(itemDef(state.items, c.equipment.offHand?.defId ?? '')) && !c.form;
   const common: Entry[] = [
     {
-      ref: 'attack', name: t('Attack'), icon: <Glyph keys={['action:attack']} emoji="⚔️" />, cost: 'action',
+      ref: 'attack', name: t('Attack'), icon: <Glyph keys={['action:attack']} />, cost: 'action',
       why: general || (actionUsed && combat.attacksLeft <= 0 ? spentWhy('action') : ''),
       on: targeting?.kind === 'attack',
       tip: <>{t('Attack with your main-hand weapon. You can also just click an enemy.')}<em>{weaponLine}</em>{combat.attacksLeft > 0 && actionUsed && <em>{t('one more attack')}</em>}</>,
       run: () => toggle({ kind: 'attack' }),
     },
     ...(twoWeapons ? [{
-      ref: 'offhand', name: t('Off-hand attack'), icon: <Glyph keys={['action:attack']} emoji="🗡️" />, cost: 'bonus' as Cost,
+      ref: 'offhand', name: t('Off-hand attack'), icon: <Glyph keys={['action:attack']} />, cost: 'bonus' as Cost,
       why: general || (!combat.attacked ? t('Attack with your main hand first.') : combat.bonusUsed ? spentWhy('bonus') : ''),
       on: targeting?.kind === 'offhand',
       tip: <>{t('Two-weapon fighting: after attacking with a light weapon, a bonus action attacks with the light weapon in your other hand. Its damage adds no ability modifier.')}</>,
@@ -289,26 +302,26 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     }] : []),
     ...COMMON_IDS.filter((id) => c.abilityIds.includes(id)).map(abilityEntry),
     {
-      ref: 'disengage', name: t('Disengage'), icon: <Glyph keys={['action:disengage']} emoji="🏃" />, cost: cunning ? 'bonus' : 'action',
+      ref: 'disengage', name: t('Disengage'), icon: <Glyph keys={['action:disengage']} />, cost: cunning ? 'bonus' : 'action',
       why: general || (combat.disengaged ? t('Already active.') : (cunning ? combat.bonusUsed && actionUsed : actionUsed) ? spentWhy(cunning ? 'bonus' : 'action') : ''),
       on: !!combat.disengaged,
       tip: <>{t('Until the end of your turn, leaving an enemy\'s reach invites no opportunity attack.')}{cunning && <em>{t('Bonus action (Cunning Action)')}</em>}</>,
       run: () => conn.send({ t: 'disengage', characterId: c.id }),
     },
     ...(potion ? [{
-      ref: 'potion', name: t('Potion'), icon: <Glyph keys={['action:potion']} emoji="🧪" />, cost: 'action' as Cost, uses: potions,
+      ref: 'potion', name: t('Potion'), icon: <Glyph keys={['action:potion']} />, cost: 'action' as Cost, uses: potions,
       why: general || (actionUsed ? spentWhy('action') : ''), on: targeting?.kind === 'item',
       tip: t('Drink a healing potion, or feed it to an adjacent ally.'),
       run: () => toggle({ kind: 'item', uid: potion.uid }),
     }] : []),
     ...(held ? [{
-      ref: 'escape', name: t('Break free'), icon: <Glyph keys={['action:escape']} emoji="💪" />, cost: 'action' as Cost,
+      ref: 'escape', name: t('Break free'), icon: <Glyph keys={['action:escape']} />, cost: 'action' as Cost,
       why: general || (actionUsed ? spentWhy('action') : ''),
       tip: t('Wrestle out of the grip: a Strength (Athletics) or Dexterity (Acrobatics) check against DC {dc}. Until you are free you cannot move.', { dc: held.escapeDc ?? 0 }),
       run: () => conn.send({ t: 'escape', characterId: c.id }),
     }] : []),
     ...(state.light?.ambient !== 'bright' && (c.light || hasLight) ? [{
-      ref: 'light', name: c.light ? t('Put out the light') : t('Light a torch'), icon: <Glyph keys={['action:light']} emoji={c.light ? '🌑' : '🔥'} />,
+      ref: 'light', name: c.light ? t('Put out the light') : t('Light a torch'), icon: <Glyph keys={['action:light']} />,
       cost: (c.light ? 'free' : 'bonus') as Cost, on: !!c.light,
       why: general || (!c.light && combat.bonusUsed ? spentWhy('bonus') : ''),
       tip: c.light ? t('Darkness hides you from enemies without darkvision, but you cannot see them either. Free.') : t('Bright light for 20 ft and dim light 20 ft beyond (a lantern: 30 and 30). Enemies see you too. Bonus action.'),
@@ -321,6 +334,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     if (!raw || !layout) return;
     e.preventDefault();
     const d = JSON.parse(raw) as HotbarDrag;
+    setDragging(false);
     if (available.includes(d.ref)) setLayout(placeOnHotbar(layout, d.ref, to, d.from));
   };
   const dragStart = (ref: string, from?: number) => (e: DragEvent) => {
@@ -348,9 +362,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
     { label: t('Wands and staffs'), refs: wands.map((w) => itemRef(w.uid)) },
   ].filter((g) => g.refs.length > 0);
 
-  return (
-    <div className={['actionbar', 'hotbar', dragging && 'dragging'].filter(Boolean).join(' ')} onDragEnd={() => setDragging(false)}>
-      {book && (
+  const bookEl = (
         <div className="hb-book" onDragOver={(e) => e.preventDefault()}>
           <div className="hb-book-head">
             <b>{t('Spellbook')}</b>
@@ -372,26 +384,100 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
                 <div className="hb-book-slots">
                   {g.refs.map((r) => {
                     const en = entryOf(r);
-                    return en && <Slot key={r} entry={en} small marked={onBar.has(r)} draggable onDragStart={dragStart(r)} onPlace={touchUi ? () => toggleOnBar(r) : undefined} />;
+                    return en && <Slot key={r} entry={en} small={!phone} named={phone} marked={onBar.has(r)} draggable onDragStart={dragStart(r)} onPlace={touchUi ? () => toggleOnBar(r) : undefined} />;
                   })}
                 </div>
               </div>
             ))}
           </div>
         </div>
-      )}
+  );
+
+  const bookSlot: Entry = {
+    ref: 'book', name: t('Spellbook'), icon: <Glyph keys={['action:spellbook']} />, cost: 'free', why: '', on: book,
+    tip: t('All your spells and features, grouped by level. Drag them onto the hotbar, and pick a higher level to cast a spell more strongly.'),
+    run: () => setBook(!book),
+  };
+  const endTurn = (
+    <button className={nudge ? 'hb-endturn nudge' : 'hb-endturn'} aria-disabled={!canAct} onClick={() => canAct && conn.send({ t: 'end_turn', characterId: c.id })}>
+      <Glyph keys={['action:end_turn']} />
+      <span>{t('End turn')}</span>
+    </button>
+  );
+  const nudgeNote = nudge?.note && (
+    <div className="endturn-nudge" role="status" aria-live="polite">
+      <b>{nudge.kind === 'spent' ? t('That was everything for this turn') : t('Your move, {name}', { name: c.name })}</b>
+      <span>{nudge.kind === 'spent' ? t('End your turn when you are ready.') : t('Pick an action, or end your turn.')}</span>
+    </div>
+  );
+
+  if (phone) {
+    // Choosing something closes the sheet, so the finger can go straight to the board to aim.
+    const closing = (en: Entry): Entry => (en.run ? { ...en, run: () => { en.run!(); setSheet(false); } } : en);
+    const placed = slots.filter((r): r is string => !!r).map((r) => entryOf(r)).filter((en): en is Entry => !!en);
+    const close = () => { setSheet(false); setBook(false); };
+    return (
+      <div className={sheet ? 'actionbar hotbar phone sheet-open' : 'actionbar hotbar phone'}>
+        {sheet && <div className="hb-scrim" onClick={close} aria-hidden />}
+        {sheet && (
+          <div className="hb-sheet" role="dialog" aria-label={t('Actions')}>
+            <div className="hb-sheet-grip" onClick={close} aria-hidden />
+            {book ? bookEl : (
+              <>
+                <div className="hb-sheet-head">
+                  <b>{t('Actions')}</b>
+                  <span className="muted">{canAct ? t('Tap an action. If it needs a target, tap that on the board. Hold a button to read what it does.') : general}</span>
+                  <button className="chip close" onClick={close} aria-label={t('Close')}>✕</button>
+                </div>
+                <div className="hb-sheet-grid">
+                  {common.map((en) => <Slot key={en.ref} entry={closing(en)} named />)}
+                  <Slot entry={bookSlot} named />
+                  {placed.map((en) => <Slot key={en.ref} entry={closing(en)} named />)}
+                </div>
+                <div className="hb-sheet-foot">
+                  <span className="muted">{t('Opportunity attacks')}</span>
+                  <OpportunitySwitch actor={c} conn={conn} />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {!sheet && (prompt && hint ? (
+          <div className="hb-prompt" role="status" aria-live="polite">
+            <span>{hint}</span>
+            {onCancel && <button className="chip close" onClick={onCancel} aria-label={t('Cancel')}>✕</button>}
+          </div>
+        ) : nudgeNote)}
+        <div className="hb-phonebar">
+          <Economy state={state} hero={c} active={canAct} />
+          <button className={sheet ? 'hb-actions on' : 'hb-actions'} aria-expanded={sheet} onClick={() => (sheet ? close() : setSheet(true))}>
+            <Glyph keys={['action:attack']} />
+            <span>{t('Actions')}</span>
+          </button>
+          {endTurn}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={['actionbar', 'hotbar', dragging && 'dragging'].filter(Boolean).join(' ')} onDragEnd={() => setDragging(false)}
+      // A spell dragged in from the character sheet: open the empty slots while it is over the bar.
+      onDragEnter={(e) => { if (e.dataTransfer.types.includes(HOTBAR_DRAG)) setDragging(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}>
+      {book && bookEl}
       <div className="hb-top">
         <Economy state={state} hero={c} active={canAct} />
         {hint && <div className="hint">{hint}</div>}
       </div>
       <div className="hb-main">
+        <div className="hb-hero" aria-hidden="true">
+          <VitalRing c={c} />
+          <img className="hero-art" src={heroPortraitUrl(artOfCharacter(c, state.items))} alt="" />
+        </div>
         <div className="hb-common">
           {common.map((en) => <Slot key={en.ref} entry={en} />)}
-          <Slot entry={{
-            ref: 'book', name: t('Spellbook'), icon: <Glyph keys={['action:spellbook']} emoji="📖" />, cost: 'free', why: '', on: book,
-            tip: t('All your spells and features, grouped by level. Drag them onto the hotbar, and pick a higher level to cast a spell more strongly.'),
-            run: () => setBook(!book),
-          }} />
+          <Slot entry={bookSlot} />
         </div>
         <div className="hb-slots" onDragOver={(e) => e.preventDefault()}>
           {slots.map((ref, i) => {
@@ -410,18 +496,10 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
           })}
         </div>
         <div className="hb-end">
-          {nudge?.note && (
-            <div className="endturn-nudge" role="status" aria-live="polite">
-              <b>{nudge.kind === 'spent' ? t('That was everything for this turn') : t('Your move, {name}', { name: c.name })}</b>
-              <span>{nudge.kind === 'spent' ? t('End your turn when you are ready.') : t('Pick an action, or end your turn.')}</span>
-            </div>
-          )}
+          {nudgeNote}
           <OpportunitySwitch actor={c} conn={conn} />
           <Hint title={t('End turn')} text={<>{t('Hand the turn to the next in the initiative order.')}<em>{t('Space')}</em></>}>
-            <button className={nudge ? 'hb-endturn nudge' : 'hb-endturn'} aria-disabled={!canAct} onClick={() => canAct && conn.send({ t: 'end_turn', characterId: c.id })}>
-              <Glyph keys={['action:end_turn']} emoji="⏭️" />
-              <span>{t('End turn')}</span>
-            </button>
+            {endTurn}
           </Hint>
         </div>
       </div>
@@ -435,7 +513,7 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
  * of life (the mouse moving, a click, a key, a touch) puts it away at once and starts the wait
  * again, and the note fades by itself after a few seconds, leaving only the glow on End turn.
  */
-export function useTurnNudge(canAct: boolean, combat: GameState['combat'] | null, logLength: number): { kind: 'idle' | 'spent'; note: boolean } | null {
+function useTurnNudge(canAct: boolean, combat: GameState['combat'] | null, logLength: number): { kind: 'idle' | 'spent'; note: boolean } | null {
   const { turnReminder } = usePrefs();
   const [nudge, setNudge] = useState<'idle' | 'spent' | null>(null);
   const [note, setNote] = useState(false);
@@ -481,13 +559,15 @@ interface SlotProps {
   onContextMenu?: (e: MouseEvent) => void;
   /** In the spellbook on a touch screen: a tap places the entry on the hotbar instead of using it. */
   onPlace?: () => void;
+  /** Shows the name under the icon, for a phone where there is no pointing to read it. */
+  named?: boolean;
 }
 
 /** A square button with an icon, framed in the colour of what it spends. Its name and everything else is in the tooltip. */
-function Slot({ entry: en, hotkey, small, marked, draggable, onDragStart, onDragEnd, onDrop, onContextMenu, onPlace }: SlotProps) {
+function Slot({ entry: en, hotkey, small, marked, draggable, onDragStart, onDragEnd, onDrop, onContextMenu, onPlace, named }: SlotProps) {
   const t = useT();
   const blocked = !!en.why || !en.run;
-  const cls = ['hb-slot', `cost-${en.cost}`, en.on && 'on', blocked && 'off', en.auto && 'auto', small && 'small', marked && 'marked'].filter(Boolean).join(' ');
+  const cls = ['hb-slot', `cost-${en.cost}`, en.on && 'on', blocked && 'off', en.auto && 'auto', small && 'small', marked && 'marked', named && 'named'].filter(Boolean).join(' ');
   return (
     <Hint title={en.name} text={<>
       <span className={`hb-tip-cost cost-${en.cost}`}>{t(COST_LABEL[en.cost])}{en.mana ? ` · ${t('{n} mana', { n: en.mana })}` : ''}</span>
@@ -515,6 +595,7 @@ function Slot({ entry: en, hotkey, small, marked, draggable, onDragStart, onDrag
         {en.mana ? <span className="hb-mana">{en.mana}</span> : null}
         {en.uses !== undefined ? <span className="hb-uses">{en.uses}</span> : null}
         {en.auto && <span className="hb-auto">{t('auto')}</span>}
+        {named && <span className="hb-name">{en.name}</span>}
       </button>
     </Hint>
   );
@@ -564,7 +645,7 @@ function OpportunitySwitch({ actor, conn }: { actor: Character; conn: Connection
   return (
     <Hint title={t('Opportunity attacks')} text={t('When an enemy {name} can see leaves their reach, they may strike at it with their reaction, once per round. Ask me: you decide each time. Always strike or Never: the game decides for you. Click to switch.', { name: actor.name })}>
       <button className="act small oa-mode" onClick={() => conn.send({ t: 'set_opportunity', characterId: actor.id, mode: next })}>
-        <span className="icon"><UiGlyph id="action:opportunity" emoji="🛡️" /></span>{t(MODE_LABELS[mode])}
+        <span className="icon"><UiGlyph id="action:opportunity" /></span>{t(MODE_LABELS[mode])}
       </button>
     </Hint>
   );
@@ -606,7 +687,7 @@ export function ReactionPrompt({ state, playable, conn }: { state: GameState; pl
   return (
     <div className={mine ? 'reaction-prompt panel mine' : 'reaction-prompt panel'} role={mine ? 'alertdialog' : 'status'} aria-live="assertive">
       <div className="rp-head">
-        <span className="icon"><UiGlyph id="reaction" emoji="⚔️" /></span>
+        <span className="icon"><UiGlyph id="reaction" /></span>
         <b>{t('{monster} is leaving the reach of {hero}!', { monster: foe.name, hero: hero.name })}</b>
       </div>
       {mine ? (

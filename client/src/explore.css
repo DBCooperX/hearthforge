@@ -1,0 +1,130 @@
+/* ---------- the play screen outside a fight (look review, phase 3, style B) ----------
+   One focal point: the story is a lit parchment page in the middle of a dim room. The room is the
+   newest scene picture, blurred and darkened. The party is a slim strip of portrait rings, the place a
+   quiet card on the right. No panels, no boxes around the side columns: light and space separate them.
+   Desktop and tablet in landscape only; the phone layout is untouched. */
+
+.scene-backdrop { display: none; }
+.vital-ring { display: none; }
+
+@media (min-width: 1001px) {
+  .game.explore { position: relative; grid-template-columns: 104px minmax(0, 1fr) 272px; }
+  .game.explore > .topbar, :is(.game.explore, .game.battle) > .party, .game.explore > .stage, .game.explore > .worldpanel { position: relative; z-index: 1; }
+
+  /* ---- the room ---- */
+  .game.explore > .scene-backdrop { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0a08; }
+  .sb-picture {
+    position: absolute; inset: -48px; background-size: cover; background-position: center 38%;
+    filter: blur(7px) brightness(0.34) sepia(0.5) saturate(1.35) hue-rotate(-8deg);
+    animation: sb-in 1.6s ease both;
+  }
+  .sb-light {
+    position: absolute; inset: 0; background:
+      radial-gradient(ellipse 55% 60% at 50% 40%, rgba(255, 170, 80, 0.11), transparent 62%),
+      radial-gradient(ellipse 90% 85% at 50% 45%, transparent 38%, rgba(0, 0, 0, 0.8) 100%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.6), transparent 12%, transparent 72%, rgba(0, 0, 0, 0.75));
+  }
+  @keyframes sb-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+  /* ---- top bar: lettering over the room, no slab ---- */
+  .game.explore > .topbar { background: linear-gradient(rgba(8, 6, 4, 0.82), rgba(8, 6, 4, 0)); border-bottom: none; box-shadow: none; }
+
+  /* ---- party: a strip of portrait rings ---- */
+  :is(.game.explore, .game.battle) > .party { z-index: 3; background: none; border: none; box-shadow: none; padding: 22px 0 16px; align-items: center; gap: 16px; overflow: visible; }
+  :is(.game.explore, .game.battle) > .party > h2 { display: none; }
+  :is(.game.explore, .game.battle) .party .card { width: 72px; padding: 0; background: none; border: none; box-shadow: none; justify-content: center; }
+  :is(.game.explore, .game.battle) .party .card .portrait { width: 72px; height: 72px; border: none !important; background: none; box-shadow: none; }
+  :is(.game.explore, .game.battle) .party .card .portrait .hero-art { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7); }
+  :is(.game.explore, .game.battle) .party .card .portrait .ac { display: none; }
+  :is(.game.explore, .game.battle) .party .vital-ring { display: block; position: absolute; inset: 0; width: 72px; height: 72px; pointer-events: auto; }
+  .vital-ring circle { fill: none; stroke-width: 4; stroke-linecap: round; }
+  .vital-ring .vr-track { stroke: rgba(0, 0, 0, 0.55); }
+  .vital-ring .vr-hp { stroke: var(--blood-hi); transition: stroke-dasharray 0.5s ease; }
+  .vital-ring .vr-mana { stroke: var(--arcane-hi); transition: stroke-dasharray 0.5s ease; }
+  :is(.game.explore, .game.battle) .party .card.selected .portrait .hero-art { box-shadow: 0 0 0 2px var(--gold-hi), 0 0 18px rgba(243, 207, 136, 0.4); }
+  :is(.game.explore, .game.battle) .party .card.can-level .portrait::after,
+  :is(.game.explore, .game.battle) .party .card.has-conditions .portrait::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; z-index: 2; box-shadow: 0 0 0 2px #0d0a08; }
+  :is(.game.explore, .game.battle) .party .card.can-level .portrait::after { right: 4px; top: 4px; background: var(--gold-hi); animation: pulse 1.6s infinite; }
+  :is(.game.explore, .game.battle) .party .card.has-conditions .portrait::before { left: 4px; top: 4px; background: #e6a06e; }
+  /* Details float beside the ring on hover or keyboard focus. */
+  :is(.game.explore, .game.battle) .party .card .info {
+    display: none; position: absolute; left: 76px; top: -6px; width: 232px; z-index: 30; padding: 10px 12px;
+    background: rgba(16, 12, 9, 0.94); border-radius: 6px; box-shadow: 0 0 0 1px rgba(217, 168, 91, 0.28), 0 16px 34px rgba(0, 0, 0, 0.7);
+  }
+  :is(.game.explore, .game.battle) .party .card:hover .info, :is(.game.explore, .game.battle) .party .card:focus-within .info { display: block; }
+  :is(.game.explore, .game.battle) .party .companions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  :is(.game.explore, .game.battle) .party .companions h3 { display: none; }
+  :is(.game.explore, .game.battle) .party .card.companion { width: 56px; border-style: none; }
+  :is(.game.explore, .game.battle) .party .card.companion .portrait { width: 52px; height: 52px; }
+  :is(.game.explore, .game.battle) .party .card.companion .portrait.small img.face { width: 46px; height: 46px; border: 2px dashed rgba(201, 164, 106, 0.6); }
+  :is(.game.explore, .game.battle) .party .card.companion .info { left: 64px; }
+  :is(.game.explore, .game.battle) > .party .gold { margin-top: auto; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-story); font-size: var(--fs-sm); text-align: center; }
+
+  /* ---- the page ---- */
+  .game.explore .stage > .story { background: none; }
+  .game.explore .stage > .story > .feed {
+    width: min(820px, calc(100% - 48px)); margin: 18px auto 0; padding: 34px 56px 26px; gap: 14px;
+    color: var(--ink); border-radius: 3px 3px 0 0;
+    background:
+      radial-gradient(ellipse 120% 90% at 50% 35%, transparent 52%, rgba(120, 80, 30, 0.26) 100%),
+      radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.22), transparent 42%),
+      var(--paper-grain), linear-gradient(#efe2c4, #e2d1ac);
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(60, 40, 20, 0.4), inset 0 0 70px rgba(110, 70, 25, 0.32);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 26px);
+  }
+  .game.explore .stage > .story > :not(.feed) { width: min(820px, calc(100% - 48px)); margin-left: auto; margin-right: auto; }
+
+  /* Scenes are passages on the one page, not cards. */
+  .game.explore .story .scene { background: none; border: none; border-radius: 0; box-shadow: none; padding: 0; gap: 12px; }
+  .game.explore .story .scene + .scene, .game.explore .story .feed > * + .scene { margin-top: 18px; }
+  .game.explore .story .scene::before { content: ''; display: block; height: 1px; margin: 0 18% 8px; background: linear-gradient(90deg, transparent, rgba(90, 60, 25, 0.45), transparent); }
+  .game.explore .story .feed > .scene:first-child::before, .game.explore .story .feed > .earlier-story + .scene::before { display: none; }
+  .game.explore .story .scene header { font-size: var(--fs-2xl); letter-spacing: 0.06em; color: #5a2b1b; border-bottom: none; padding-bottom: 0; text-transform: none; font-variant: small-caps; }
+  .game.explore .story .scene header .mood-dot { display: none; }
+  .game.explore .story .scene .scene-where { margin-top: -6px; color: #7b6950; }
+  .game.explore .story .scene-picture { border: none; border-radius: 2px; box-shadow: 0 2px 10px rgba(60, 40, 20, 0.35); aspect-ratio: 16 / 7; max-height: 34vh; }
+  .game.explore .story .scene-picture img { object-position: center 40%; }
+  .game.explore .story .scene-picture img { mix-blend-mode: multiply; filter: sepia(0.2) contrast(1.04); }
+
+  .game.explore .story .speech-name { color: #8a5a24; }
+
+  /* What the heroes say: ink on the page, not dark bubbles. */
+  .game.explore .story .said { background: none; border: none; border-left: 2px solid rgba(90, 60, 25, 0.35); border-radius: 0; box-shadow: none; padding: 2px 0 2px 14px; color: #3a2a1b; }
+  .game.explore .story .said b { color: #8a5a24; }
+  .game.explore .story .said .said-hero, .game.explore .story .said b i { color: #7b6950; }
+  .game.explore .story .line { color: #6a5236; }
+  .game.explore .story .line.typing { color: #7b6950; }
+  .game.explore .story .dice { background: rgba(90, 60, 25, 0.08); border-color: rgba(90, 60, 25, 0.3); color: var(--ink); box-shadow: none; }
+  .game.explore .story .dice .muted { color: #7b6950; }
+  .game.explore .story article.recap { background: rgba(90, 60, 25, 0.07); border-color: rgba(90, 60, 25, 0.35); box-shadow: none; color: var(--ink); }
+  .game.explore .story article.recap header { color: #8a5a24; }
+  .game.explore .story article.recap header small { color: #7b6950; }
+  .game.explore .story .earlier-story { color: #7b6950; }
+
+  /* ---- what you can do next: numbered lines under the page ---- */
+  .game.explore .story > .chips { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 12px 0 6px; }
+  .game.explore .story .chip-action {
+    justify-content: flex-start; gap: 14px; padding: 6px 12px; background: none; border: none; border-radius: 4px; box-shadow: none;
+    font-family: var(--font-story); font-size: var(--fs-lg); color: var(--text); text-align: left;
+  }
+  .game.explore .story .chip-action .kbd { background: none; border: none; min-width: 16px; padding: 0; font-family: var(--font-head); font-size: var(--fs-sm); color: var(--gold); }
+  .game.explore .story .chip-action:hover, .game.explore .story .chip-action:focus-visible { background: linear-gradient(90deg, rgba(217, 168, 91, 0.16), transparent 80%); color: var(--gold-hi); }
+  .game.explore .story > .composer { margin-bottom: 18px; }
+
+  /* ---- the place: a quiet card, no panel ---- */
+  .game.explore > .worldpanel { background: none; border: none; box-shadow: none; }
+  .game.explore .worldpanel .where { display: grid; grid-template-columns: auto minmax(0, 1fr); background: none; border-bottom: none; padding: 16px 12px 8px; }
+  .game.explore .worldpanel .where h2 { color: var(--gold-hi); }
+  .game.explore .worldpanel .where .clock { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; text-align: left; }
+  .game.explore .worldpanel .where .clock small { display: inline; }
+  .game.explore .worldpanel .wp-scroll h3 { color: var(--gold-dim); }
+  .game.explore .worldpanel .here-list button {
+    justify-content: flex-start; background: none; border: none; box-shadow: none; padding: 5px 2px; border-radius: 0;
+    font-family: var(--font-story); font-size: var(--fs-md); color: var(--text);
+  }
+  .game.explore .worldpanel .here-list button:hover:not(:disabled) { color: var(--gold-hi); background: linear-gradient(90deg, rgba(217, 168, 91, 0.12), transparent); }
+  .game.explore .worldpanel .quests li { background: none; padding-left: 10px; }
+  .game.explore .worldpanel .wp-actions { background: none; border-top: none; }
+  .game.explore .worldpanel .wp-actions button { background: rgba(10, 8, 6, 0.55); border-color: rgba(217, 168, 91, 0.25); box-shadow: none; }
+}

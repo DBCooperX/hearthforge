@@ -18,7 +18,7 @@
 //   alias:cloak_protection   the catalogue item that already stands for it
 //   no                  left out of the game (the healing potions and variants have catalogue items of their own)
 
-export type MagicItemRow = [id: string, icon: string, de: string, spec: string, en: string, deText: string];
+type MagicItemRow = [id: string, icon: string, de: string, spec: string, en: string, deText: string];
 
 export const MAGIC_ITEM_ROWS: MagicItemRow[] = [
   // ------------------------------------------------------------- armor and shields

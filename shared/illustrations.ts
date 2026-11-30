@@ -22,7 +22,7 @@ export const PICTURE_KEYS: Record<PictureProvider, string> = {
   openai: 'OPENAI_API_KEY',
 };
 
-export interface PictureModel {
+interface PictureModel {
   id: string;
   label: string;
   /** List price in US dollars for one picture of about 1 megapixel, as far as we know it (November 2026). */
@@ -58,8 +58,10 @@ export const PICTURE_MODELS: Record<PictureProvider, PictureModel[]> = {
 };
 
 /** The moments the Dungeon Master may mark for a picture. */
-export const PICTURE_MOMENTS = ['boss', 'victory', 'reveal', 'opening', 'place', 'farewell'] as const;
+export const PICTURE_MOMENTS = ['boss', 'victory', 'reveal', 'opening', 'place', 'farewell', 'recap'] as const;
 export type PictureMoment = (typeof PICTURE_MOMENTS)[number];
+/** The moments the Dungeon Master may ask for itself. The recap picture is made by the server when a player returns. */
+export const DM_PICTURE_MOMENTS: readonly PictureMoment[] = PICTURE_MOMENTS.filter((m) => m !== 'recap');
 
 export const PICTURE_MOMENT_LABELS: Record<PictureMoment, string> = {
   boss: 'A boss or a mighty foe appears',
@@ -68,10 +70,11 @@ export const PICTURE_MOMENT_LABELS: Record<PictureMoment, string> = {
   opening: 'The opening scene of an adventure',
   place: 'The party arrives at a new place for the first time',
   farewell: 'A death, a parting or the end of a quest',
+  recap: 'A player returns after hours away: the "Previously on…" recap',
 };
 
 export const PICTURE_STYLES = ['charcoal', 'ink', 'storybook', 'woodcut', 'custom'] as const;
-export type PictureStyle = (typeof PICTURE_STYLES)[number];
+type PictureStyle = (typeof PICTURE_STYLES)[number];
 
 export const PICTURE_STYLE_LABELS: Record<PictureStyle, string> = {
   charcoal: 'Black charcoal sketch on old paper, like a storybook of an old-school role-playing game',
@@ -103,7 +106,7 @@ export const PORTRAIT_STYLE = 'Painted fantasy character portrait for a dark-fan
 export const FIGURE_STYLE = 'A single painted fantasy miniature figure for a tabletop battle map, in the same painterly look as Hearthforge\'s hero portraits: oil brushwork over a fine ink underdrawing, rich but muted colours, warm candlelit key light from the upper left, a crisp clean silhouette with a thin dark outline so it reads from far away. The whole body from head to feet (or claws, tail and wingtips), nothing cut off by the edge, a small margin all round, centred. Seen from the front at a slight three-quarter turn and slightly from above, as a player looks down at a miniature on the table.';
 
 /** The flat colour figures are painted on, named for the image model, and its value for the browser. */
-export const FIGURE_KEYS = {
+const FIGURE_KEYS = {
   magenta: { words: 'pure magenta (#FF00FF)', rgb: [255, 0, 255] },
   green: { words: 'pure chroma green (#00FF00)', rgb: [0, 255, 0] },
 } as const;
@@ -144,7 +147,7 @@ export const DEFAULT_PICTURE_CONFIG: PictureConfig = {
   portraits: true,
   npcPortraits: true,
   figures: true,
-  moments: { boss: true, victory: true, reveal: true, opening: false, place: true, farewell: false },
+  moments: { boss: true, victory: true, reveal: true, opening: false, place: true, farewell: false, recap: true },
   monthUsd: 10,
   usd: {},
 };

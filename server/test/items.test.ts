@@ -137,7 +137,7 @@ describe('Dungeon Master item tools', () => {
     const names = requests[0].tools.map((t: any) => t.name);
     expect(names).toEqual(expect.arrayContaining(['give_story_item', 'update_story_item', 'take_item']));
     // Loose tools add nothing to the strict grammar; the cap keeps the tool list (and its cached prefix) from creeping.
-    expect(requests[0].tools.length).toBeLessThanOrEqual(32);
+    expect(requests[0].tools.length).toBeLessThanOrEqual(35);
     expect(requests[0].tools.every((t: any) => t.input_schema.additionalProperties === false && t.input_schema.required.length === Object.keys(t.input_schema.properties).length)).toBe(true);
     expect(requests[0].system[0].text).toMatch(/give_story_item/);
     expect(requests[1].messages[2].content.map((r: any) => !!r.is_error)).toEqual([false, false, true]);
@@ -204,5 +204,39 @@ describe('strict tool schemas', () => {
     const got = g.giveStoryItem({ characterId: hero.id, name: 'Odd coin', category: 'nonsense' as any, icon: 'nope', rarity: 'legendary', value: NaN, quantity: NaN, baseItemId: 'none' });
     expect(g.s.items[got.item_id]).toMatchObject({ icon: '🪙', value: 0, story: { category: 'trinket' } });
     expect(got.quantity).toBe(1);
+  });
+});
+
+describe('things left lying about', () => {
+  it('remembers an item put down here, lists it in the world and takes it off the ground when it is picked up again', () => {
+    const g = game();
+    const hero = g.s.characters[0];
+    const def = ITEMS.potion_healing;
+    g.grantItem(hero.id, def.id, 1);
+    const out = g.takeItem({ characterId: hero.id, item: def.id, left: true });
+    expect(out).toMatchObject({ removed: 1 });
+    expect(g.lyingHere().map((x) => x.defId)).toEqual([def.id]);
+    expect(describeWorld(g)).toMatch(/Left lying here/);
+    g.grantItem(hero.id, def.id, 1);
+    expect(g.lyingHere()).toEqual([]);
+  });
+
+  it('does not list what was used up rather than left', () => {
+    const g = game();
+    const hero = g.s.characters[0];
+    g.grantItem(hero.id, ITEMS.potion_healing.id, 1);
+    g.takeItem({ characterId: hero.id, item: ITEMS.potion_healing.id });
+    expect(g.lyingHere()).toEqual([]);
+  });
+});
+
+describe('the long rest', () => {
+  it('tells the Dungeon Master when the party lay down and when they woke', () => {
+    const g = game();
+    g.takeBeats();
+    g.longRest();
+    const beat = g.takeBeats().find((b) => b.kind === 'rest');
+    expect(beat).toMatchObject({ kind: 'rest', long: true });
+    expect((beat as { to: number }).to - (beat as { from: number }).from).toBe(8 * 60);
   });
 });

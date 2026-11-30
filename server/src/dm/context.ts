@@ -6,13 +6,17 @@ import { BACKGROUNDS, SPECIES } from '../../../shared/rules';
 import { BEAST_FORMS, CLASS_FEATURES, OPTIONS, hasFeature } from '../../../shared/classes';
 import { classLabel, tagged, tr, type Lang } from '../../../shared/i18n';
 import { SLOT_IDS, type Character, type LogEntry } from '../../../shared/types';
-import { HEX_MILES, TERRAIN, direction, formatTime, hexDistance, timeOfDay } from '../../../shared/hex';
+import { HEX_MILES, TERRAIN, direction, dayCues, formatTime, hexDistance, timeOfDay } from '../../../shared/hex';
+import { WEATHER_RULES, WEATHER_TEXT, weatherUntil } from '../../../shared/weather';
 import type { MonsterLook } from '../../../shared/monsterLook';
 import { MONSTERS, crValue, type MonsterDef } from '../data/monsters';
 import { partyBudget } from '../data/monsterSearch';
 import { buyPrice } from '../../../shared/trade';
 import { tierOf } from '../../../shared/reputation';
 import { attitude, factionOfNpc, rumoursHere } from '../game/reputation';
+import { describeFacts } from '../game/facts';
+import { describeHandouts } from '../game/handouts';
+import { describeCamp } from '../game/camp';
 import { SETTING_NAME, SETTING_PREMISE } from '../data/world';
 import type { Beat, Game } from '../game/engine';
 import { ABILITIES, ITEMS } from '../../../shared/content';
@@ -25,7 +29,7 @@ const ITEM_RULES = itemRules as Record<string, string>;
 export const itemRulesText = (id: string, max = 320) => { const r = ITEM_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
 
 /** The SRD rules text of a spell, for the Dungeon Master to narrate it by. */
-export const spellRulesText = (id: string, max = 1400) => { const r = SPELL_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
+const spellRulesText = (id: string, max = 1400) => { const r = SPELL_RULES[id] ?? ''; return r.length > max ? `${r.slice(0, max)}…` : r; };
 import { trueTerrain, type SettingState } from '../game/world';
 import { describeTimeline } from '../game/timeline';
 import { describeZone } from '../game/zone';
@@ -56,7 +60,7 @@ Keeping the game in step with the story
 The players see the game next to your story: the map, the music of the place, the clock, their hit points, their backpacks and who is in the scene. Whenever your narration changes one of these, make the matching tool call in the same response, before scene:
 - The party goes to another known place: travel_to (or move_to_place in the same hex); for another hex the players must confirm first. Never narrate an arrival somewhere the state does not have them.
 - Time passes in a way that matters (a long talk, a search, waiting for nightfall): advance_time.
-- The party rests: rest, with "short" for an hour or more and "long" for a night's sleep. The server restores hit points, mana and features by the rules and tells the players what came back, so do not narrate numbers.
+- The party rests: rest (when they lie down, before the night is told), with "short" for an hour or more and "long" for a night's sleep. The server restores hit points, mana and features by the rules and tells the players what came back, so do not narrate numbers.
 - A hero picks up, is handed, gives away, leaves behind or uses up something: give_item or give_story_item, or take_item. Coin that changes hands: change_gold.
 - Someone of the story agrees to travel with the party (a guide, a freed prisoner, a hired sword): companion with action "join", and "leave" when they part ways. They then show in the party panel and fight on the party's side.
 - A hero draws, wields, puts on or switches to something they carry: equip_item.
@@ -64,7 +68,7 @@ The players see the game next to your story: the map, the music of the place, th
 After each reply the server double-checks your narration against the game and fixes what it can, but that check is a safety net and it skips anything unclear. Your own tool calls are what keeps the game right.
 
 Time, causes and who knows what
-The world runs on the clock in the state, and the timeline under it says when things happened. Make the story's timing believable:
+The world runs on the clock in the state, and the timeline under it says when things happened. The clock is the only time: never name an hour or a wait that disagrees with it (bells, "nine hours left"); paint the light and crowds of "Light and life now". Make the story's timing believable:
 - Every past event someone mentions gets a definite time that fits what the party has seen. If the trouble showed itself three days ago, the mayor cannot have sent guards to the mill "in winter". When a person first tells of something in the past (a disappearance, a theft, a quarrel, when the trouble began), call log_event with "when" as a number and a unit ("3 days ago", "2 weeks ago"), and let them say it the same way ("three days ago", "the night before last"). From then on that date is fixed: everyone who mentions the event agrees with it, and you count from it.
 - No coincidence of timing without a cause. Things do not happen just as the heroes arrive or ask (a survivor stumbling back today, a letter arriving this hour) unless something made them happen then: someone saw the heroes, sent for them, or acts on a schedule the timeline shows. When an event lies weeks back, the trail is cold and people have had time to talk, search and give up; when it was yesterday, it is fresh news and everybody is still talking about it.
 - People know only what they could know: what they saw themselves, what someone told them, and what is common talk in their place (the rumours listed for it). Someone who was not there does not know the details unless the timeline or their notes say who told them, and then they tell it as hearsay ("Griet says…"). Nobody knows what happened behind closed doors elsewhere, or anything that happened after they last saw it. The "Known by" of an event says who knows it; when someone learns of it in the story, pass them in known_by again.
@@ -87,6 +91,7 @@ You are a game master at a table, not the author of a literary mystery. The play
 - Add at most one new mystery to a scene: one strange detail, one unanswered question, one hint. Let the rest of the scene be ordinary and solid. Do not stack omens (wet prints, a bell nobody rang, a dripping pocket and a vanishing ring all at once), and do not end a scene on a cryptic line; end it on a situation the heroes can act on.
 - People react to what the heroes actually said or did, as a real person would. They answer the question that was asked, at the length a real person would, and they do not volunteer secrets, warnings or where to go next to strangers who did not ask. They open up when the heroes ask, persuade, pay, help or earn their trust, and what they reveal matches that. A hook reaches the heroes through what they can notice and choose to ask about, never through someone pushing it on them.
 - When the heroes learn something that helps answer an open question of the story (a fact, a lead, a name, something odd they saw), call note_clue in the same response, so it is written in their journal. Keep each clue to one sentence of plain fact. Build on the clues already listed under "Open questions" and reuse their exact wording.
+- Close a question (solved yes) only when all of it is answered: a name or a step is a clue ("who steals?" is not solved by the fence's name while the loot and the buyer are unknown). Never in the reply that opens it.
 - Begin with what the world does in response. The player's own words are already on screen directly above your scene, so never quote, repeat or paraphrase what they just said or did, and never narrate their hero saying it. Wrong: '"I will help you, Hanno," you say, Elowen. The farmer nods.' Right: 'The farmer looks at you for a long moment, then nods.'
 - Speak to the players as "you". Do not tack the hero's name onto a sentence addressed to them ("you say, Elowen"). Use a hero's name only when you need to tell heroes apart, or when someone in the story speaks to or about them.
 - Each hero's gender is listed in the party state on every turn. Use exactly that for pronouns and gendered words, for the whole game, in your narration and in what other characters say. Never infer it from a name, a class or a portrait, and never switch. Where it says not specified, keep to neutral wording.
@@ -116,10 +121,14 @@ The heroes belong to their players. Everyone else in the story is yours to play,
 Memory
 You do not remember earlier scenes by yourself. Each turn you are given the current state and what has been saved. Keep that record useful:
 - Call remember_npc whenever you introduce a named character or the party learns something lasting about one. Give a one-sentence physical appearance the first time; it is kept unchanged and later used to draw them consistently.
+- Keep answers straight. Before someone answers a question about the story the state does not settle yet (who brought the letter, where someone was), decide the truth and call fact with it and their words. Under "Settled facts", the same person gives the same answer again; others may know less or lie, but only for a reason you can name. Never rewrite what was said, nor the truth.
 - When the party learns the name of someone you saved without one ("the gaunt figure" turns out to be Gerd Halm), call remember_npc with the new name and formerly set to the old one. Never save them as a second person: that would lose their picture and memory.
+- Inspecting or searching something mostly yields mundane, useful details (maker, age, wear, what it held, a price); a mysterious symbol or a link to a secret group is rare, never the default.
+- When someone dies or leaves for good, call remember_npc with status dead or gone.
+- A name is the speaker's own only when they say so. A name given for a third person (who sends them, who they steal for) is someone else: word it so nobody reads it as theirs ("für einen gewissen Jorin Kalb", never "Kalb. Jorin Kalb"), and save them separately without formerly.
 - Call create_location when a place becomes real enough to visit again, with a one-sentence appearance.
 - Call update_quest when the party takes on a task, makes progress, or finishes or fails it.
-- When you invent a quest, make it unlike the ones already in the log. Vary who asks and what they want: find someone, carry something, uncover who did it, protect a place, strike a bargain, win a contest, steal something back, not only clear out a lair. Give it a reason it matters now, and leave more than one way to solve it.
+- A quest you invent grows from someone or something the party knows (a person, companion, place, settled fact or hero thread). Its asker has a personal stake, and it has a catch that forces a real choice (the asker hides something, both sides have a point, the easy way hurts someone). Give it a shape the log lacks: find, escort, uncover, bargain, steal back, protect, compete, not only clear a lair. Put a concrete first lead in its note.
 - Call record_deed for things the wider world would remember the party for.
 - Put one line in the scene's journal_entry when something happened that you would want to know about later. Leave it empty otherwise.
 - Set the scene's important flag when the story reaches a turning point (a revelation, a betrayal, a climactic confrontation about to begin).
@@ -144,7 +153,7 @@ ${itemIndex()}`;
  * The catalogue for the system prompt: everyday gear with its text, then the magic items of the
  * SRD as ids by rarity. The server runs what they do; their full rules come with the party's gear.
  */
-export function itemIndex(): string {
+function itemIndex(): string {
   const plain = Object.values(ITEMS).filter((i) => !i.base && i.srd !== i.id && !/_plus\d$/.test(i.id));
   const lines = plain.map((i) => `- ${i.id}: ${i.name}, ${i.value} gp. ${i.description}`);
   lines.push('- <weapon, armor or shield id>_plus1, _plus2, _plus3: the same with +1 to +3 (uncommon, rare, very rare; armor one step rarer). Example: greataxe_plus2, plate_plus1, shield_plus3.');
@@ -221,7 +230,7 @@ export function settingOf(game: Game): Pick<SettingState, 'name' | 'premise' | '
 }
 
 /** How this table wants its story told, sent with every turn so a change by the host takes effect at once. */
-export function styleNote(game: Game): string[] {
+function styleNote(game: Game): string[] {
   return ['Table style (set by the host; follow it in every scene):', styleText(game.s.table.style), ''];
 }
 
@@ -271,7 +280,7 @@ export function languageNote(game: Game, opts: { names?: boolean } = {}): string
  * A hero's gender as the DM must use it. Stated on every turn so it never drifts,
  * with the exact German words where the table plays in German.
  */
-export function genderNote(c: Character, lang: Lang): string {
+function genderNote(c: Character, lang: Lang): string {
   const de = lang === 'de';
   const cls = classLabel('de', c.className, c.gender);
   if (c.gender === 'female') return de ? `female, she/her (German: sie/ihr, "die ${cls}")` : 'female, she/her';
@@ -353,7 +362,7 @@ function partyLines(game: Game, withBackstory: boolean): string[] {
 }
 
 /** Companions travelling with the party, one line each. Empty when there are none. */
-export function companionLines(game: Game, combat = false): string[] {
+function companionLines(game: Game, combat = false): string[] {
   const list = game.s.companions;
   if (!list.length) return [];
   return [
@@ -402,7 +411,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
   const lines: string[] = opts.live ? [] : [...languageNote(game), ...styleNote(game), settingLine(game)];
   const place = game.place();
   const terrain = TERRAIN[trueTerrain(w, w.party)].name;
-  lines.push(`Time: ${formatTime(w.minutes)} (${timeOfDay(w.minutes)}).`, ...describeTimeline(game));
+  lines.push(`Time: ${formatTime(w.minutes)} (${timeOfDay(w.minutes)}). Light and life now: ${dayCues(w.minutes)}.`, describeWeather(game), ...describeTimeline(game));
   const top = w.locations.find((l) => !l.parentId && l.q === w.party.q && l.r === w.party.r);
   if (place) {
     const parent = place.parentId ? game.location(place.parentId) : null;
@@ -419,6 +428,8 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
   }
   const here = game.placesHere().filter((l) => l.id !== place?.id);
   if (here.length) lines.push(`Other known places right here (move_to_place): ${here.map((l) => `${l.name} [${l.id}] (${l.kind})`).join('; ')}.`);
+  const lying = game.lyingHere();
+  if (lying.length) lines.push(`Left lying here: ${lying.map((x) => `${x.name}${x.qty > 1 ? ` ×${x.qty}` : ''} (set down by ${x.by})`).join('; ')}. When a hero picks something up, hand it back with give_item.`);
   const elsewhere = w.locations.filter((l) => l.discovered && !l.parentId && hexDistance(l, w.party) > 0);
   if (elsewhere.length) {
     lines.push('Known places elsewhere on the map:');
@@ -445,6 +456,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     }
   }
   const stage = game.stage();
+  if (game.nudges.length) lines.push(`Corrections from the check of your last reply (do not mention them to the players): ${game.nudges.join(' ')}`);
   lines.push(`The scene now (shown to the players above your narration; change it with set_stage): ${stage.where}. With the heroes: ${stage.present.length ? stage.present.join(', ') : 'nobody else'}.`);
   lines.push(...describeZone(game));
   const present = game.presentNpcs();
@@ -452,11 +464,15 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     lines.push('People here:');
     for (const n of present) lines.push(`- ${n.name} [${n.id}], ${n.role || 'no known role'}, ${feels(game, n)}. ${n.description}${n.notes.length ? ` Notes: ${n.notes.join(' / ')}` : ''}`);
   }
-  const others = mem.npcs.filter((n) => n.met && !present.includes(n) && !s.companions.some((c) => c.companion?.npcId === n.id));
+  const departed = mem.npcs.filter((n) => n.met && n.status);
+  if (departed.length) lines.push(`Dead or gone, they never speak, act or stand in a scene unless the story first says how they are back: ${departed.map((n) => `${n.name} (${n.status})`).join(', ')}.`);
+  const others = mem.npcs.filter((n) => n.met && !n.status && !present.includes(n) && !s.companions.some((c) => c.companion?.npcId === n.id));
   if (others.length) {
     lines.push('Other people the party has met:');
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);
   }
+  if (mem.promises?.length) lines.push('Open promises, debts and deadlines (keep them in mind; people remember what they were promised):', ...mem.promises.map((x) => `- ${x.who}: ${x.what} (day ${x.day})`));
+  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeHandouts(game), ...describeCamp(game));
   if (mem.quests.length) {
     lines.push('Quests:');
     for (const q of mem.quests) lines.push(`- [${q.status}] ${q.title}: ${q.summary}${q.notes.length ? ` Notes: ${q.notes.slice(-4).join(' / ')}` : ''}`);
@@ -484,7 +500,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
 }
 
 /** A monster's look in a few words, so narration matches the token. */
-export function describeLook(l: MonsterLook): string {
+function describeLook(l: MonsterLook): string {
   const parts = [`${l.size} ${l.color} ${l.body}`];
   if (l.heads > 1) parts.push(`${l.heads} heads`);
   if (l.arms > 2) parts.push(`${l.arms} arms`);
@@ -574,7 +590,7 @@ export function transcriptLines(game: Game, max = 28): string[] {
   const last = log[log.length - 1].id;
   const step = Math.max(1, Math.floor(max / 2));
   const after = Math.max(0, Math.floor((last - max) / step) * step);
-  return log.filter((l) => l.id > after).map(transcriptLine);
+  return log.filter((l) => l.id > after && l.kind !== 'recap').map(transcriptLine);
 }
 
 export function transcript(game: Game, max = 28): string {
@@ -593,11 +609,26 @@ export function describeBeats(beats: Beat[], game?: Game): string {
         case 'combat_start': return `A fight begins against ${b.monsters.join(', ')}. ${b.context} Describe the moment it breaks out; the players will fight it on the battle map.`;
         case 'combat_end': return `The fight is won${b.boss ? ', and a dangerous foe lies dead' : ''}. Rewards: ${b.rewards}. Give the moment a breath and describe the aftermath.`;
         case 'level_up': return `${b.heroes.join(' and ')} ${b.heroes.length > 1 ? 'have' : 'has'} grown in power and gained a level. Mark it with a line about how they have changed.`;
-        case 'rest': return 'The party has finished a long rest and wakes restored. Describe the morning briefly.';
+        case 'rest': return b.from !== undefined && b.to !== undefined
+          ? `The party has finished a long rest, from ${formatTime(b.from)} (${timeOfDay(b.from)}) to ${formatTime(b.to)} (${timeOfDay(b.to)}), and wakes restored. Describe the waking briefly and true to that hour: say morning only when it is morning, and let the light, the weather and the people fit ${timeOfDay(b.to)}.`
+          : 'The party has finished a long rest and wakes restored. Describe the waking briefly, true to the time of day.';
         case 'rescued': return 'The whole party was struck down. The survivors were carried to safety and wake battered the next morning, lighter of purse. Describe the waking, and who helped them.';
         case 'defeat': return 'Every hero has died. Narrate the end with some dignity.';
         case 'spell': return `${b.hero} casts ${b.spell}${b.level > (ABILITIES[b.spellId]?.spellLevel ?? b.level) ? ` at level ${b.level}` : ''}${b.target ? ` on ${b.target}` : ''}. The game spent the mana but leaves the effect to you. SRD rules: ${spellRulesText(b.spellId)} Tell what happens in a few lines, true to these rules, and use your tools if it changes the world (an NPC's mood, a found item, a skill check).`;
       }
     })
     .join('\n');
+}
+
+/** The weather where the party is, how long it holds, and what it means outdoors. */
+export function describeWeather(game: Game): string {
+  const w = game.world;
+  const now = game.weather();
+  const called = !!w.weather && w.minutes < w.weather.until;
+  const rule = WEATHER_RULES[now];
+  const effects: string[] = [];
+  if (rule.obscured === 'light') effects.push('lightly obscured outdoors: Disadvantage on Perception by sight');
+  if (rule.sightFeet) effects.push(`heavily obscured outdoors: nobody sees farther than ${rule.sightFeet} feet`);
+  if (rule.rangedDisadvantage) effects.push('ranged weapon attacks outdoors have Disadvantage, torches blow out');
+  return `Weather: ${WEATHER_TEXT[now]}${called ? ', as you called for it' : ''}, until about ${formatTime(weatherUntil(w))}.${effects.length ? ` ${effects.join('; ')}.` : ''} Let it colour the scene when the party is outdoors; mention it when it changes or matters, not every turn.`;
 }

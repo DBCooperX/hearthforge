@@ -44,6 +44,7 @@ export function LibraryPane() {
   const [error, setError] = useState<{ code: string; detail: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [note, setNote] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
@@ -93,6 +94,20 @@ export function LibraryPane() {
     } catch (e) { setError({ code: e instanceof LibError ? e.code : 'failed', detail: '' }); }
   };
 
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy('restore'); setError(null); setNote(null);
+    try {
+      const res = await fetch('/api/library/restore', { method: 'POST', cache: 'no-store', headers: { [INNKEEPER_HEADER]: innkeeperSession(), 'content-type': 'application/zip' }, body: file });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new LibError(String(out?.error ?? 'failed'), String(out?.detail ?? ''));
+      setLib(out as LibraryView);
+      setNote(t('Put back {added} sounds, skipped {skipped} that were already here or not usable.', { added: out.restored.added, skipped: out.restored.skipped }));
+      void music.refresh(); void effects.refresh();
+    } catch (e) { setError({ code: e instanceof LibError ? e.code : 'failed', detail: e instanceof LibError ? e.detail : '' }); }
+    finally { setBusy(null); }
+  };
+
   const mine = useMemo(() => (lib?.entries ?? []).filter((e) => e.kind === kind), [lib, kind]);
   const shown = useMemo(() => (filter.trim() ? searchLibrary(mine.map((e) => ({ ...e, status: 'ready' as const, disabled: false })), kind, filter, 200).map((x) => mine.find((e) => e.id === x.id)!) : mine), [mine, filter, kind]);
   const groups = kind === 'sfx'
@@ -108,9 +123,10 @@ export function LibraryPane() {
       <p className="muted small">{t('Every sound here was made for this server with your ElevenLabs key. Players hear it in its scene, or at its moment in the game, as soon as it is ready. Scenes and moments without one keep the older sounds for now.')}</p>
       {!lib.canMake && <p className="art-note">{t(LIBRARY_ERRORS.no_key)}</p>}
       {error && <p className="art-error" role="alert">{t(LIBRARY_ERRORS[error.code as keyof typeof LIBRARY_ERRORS] ?? LIBRARY_ERRORS.failed, { detail: error.detail || '?' })}</p>}
+      {note && <p className="art-note" role="status">{note}</p>}
 
-      <StarterBar kind={kind} lib={lib} busy={busy === 'starter'} onMake={(kinds, usd) => {
-        void ask(t('Make {n} starter sounds for about {usd}? They are made in the background, effects first; you can keep playing meanwhile.', { n: kinds.reduce((n, k) => n + lib.starter[k].missing, 0), usd: dollars(usd) })).then((yes) => { if (yes) void run('starter', '/api/library/starter', { kinds }); });
+      <StarterBar kind={kind} lib={lib} busy={busy === 'starter'} onMake={(kinds, usd, again) => {
+        void ask(t('Make {n} starter sounds for about {usd}? They are made in the background, effects first; you can keep playing meanwhile.', { n: kinds.reduce((n, k) => n + (again ? lib.starter[k].deleted : lib.starter[k].missing), 0), usd: dollars(usd) })).then((yes) => { if (yes) void run('starter', '/api/library/starter', { kinds, ...(again ? { again: true } : {}) }); });
       }} />
 
       {lib.canMake && <MakeForm key={kind} kind={kind} usdPerMinute={lib.usdPerMinute[kind]} busy={busy === 'make'} onMake={(body) => run('make', '/api/library/make', { kind, ...body })} />}
@@ -121,6 +137,11 @@ export function LibraryPane() {
         <span className="lib-download">
           <button type="button" disabled={!mine.some((e) => e.src)} onClick={() => void download(kind)}>{t('Download {kind}', { kind: t(LIBRARY_KIND_LABELS[kind]) })}</button>
           <button type="button" className="link" disabled={!lib.entries.some((e) => e.src)} onClick={() => void download('all')}>{t('Download everything')}</button>
+          <button type="button" className="link danger" disabled={!lib.entries.length || !!busy} onClick={() => { void ask(t('Delete every sound in the library, music, ambient loops and effects, files included? Download first if you want a copy. The starter set can then be made again from scratch.'), { danger: true }).then((yes) => { if (yes) void run('clear', '/api/library/action', { do: 'clear' }); }); }}>{t('Delete everything')}</button>
+          <label className="link-button" title={t('Put back a library zip you downloaded earlier. Sounds that are already here are skipped.')}>
+            <input type="file" accept=".zip,application/zip" hidden disabled={busy === 'restore'} onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
+            {busy === 'restore' ? t('Putting back…') : t('Restore from a zip')}
+          </label>
         </span>
       </div>
 
@@ -144,7 +165,7 @@ export function LibraryPane() {
 }
 
 /** How much of the starter set is made, and a button for the rest: this kind, or every kind at once. */
-function StarterBar({ kind, lib, busy, onMake }: { kind: LibraryKind; lib: LibraryView; busy: boolean; onMake: (kinds: LibraryKind[], usd: number) => void }) {
+function StarterBar({ kind, lib, busy, onMake }: { kind: LibraryKind; lib: LibraryView; busy: boolean; onMake: (kinds: LibraryKind[], usd: number, again?: boolean) => void }) {
   const t = useT();
   const p = lib.starter[kind];
   const allMissing = LIBRARY_KINDS.reduce((n, k) => n + lib.starter[k].missing, 0);
@@ -154,7 +175,8 @@ function StarterBar({ kind, lib, busy, onMake }: { kind: LibraryKind; lib: Libra
       <span><b>{t('Starter set')}</b> <span className="muted small">{t('{made} of {total} made', { made: p.made, total: p.total })}</span></span>
       {p.missing > 0 && lib.canMake && <button type="button" className="primary" disabled={busy} onClick={() => onMake([kind], p.missingUsd)}>{t('Make the {n} missing for about {usd}', { n: p.missing, usd: dollars(p.missingUsd) })}</button>}
       {allMissing > p.missing && lib.canMake && <button type="button" disabled={busy} onClick={() => onMake([...LIBRARY_KINDS], allUsd)}>{t('Everything missing: {n} for about {usd}', { n: allMissing, usd: dollars(allUsd) })}</button>}
-      {p.missing === 0 && <span className="muted small">{t('All made.')}</span>}
+      {p.deleted > 0 && lib.canMake && <button type="button" className="link" disabled={busy} onClick={() => onMake([kind], p.deletedUsd, true)}>{t('{n} deleted by you: make them again', { n: p.deleted })}</button>}
+      {p.missing === 0 && p.deleted === 0 && <span className="muted small">{t('All made.')}</span>}
     </div>
   );
 }

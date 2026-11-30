@@ -18,7 +18,7 @@ export interface ModelConfig {
   storyOnKey?: boolean;
 }
 
-export const DEFAULT_MODELS = { background: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', key: 'claude-opus-5-5' } as const;
+const DEFAULT_MODELS = { background: 'claude-haiku-5-5', standard: 'claude-sonnet-5-5', key: 'claude-opus-5-5' } as const;
 
 export function resolveModels(env: NodeJS.ProcessEnv): ModelConfig {
   const forced = env.HEARTHFORGE_DM_FORCE_MODEL?.trim() || null;

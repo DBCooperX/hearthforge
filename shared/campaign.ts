@@ -16,7 +16,7 @@ export const CAMPAIGN_MAX_BYTES = 64 * 1024 * 1024;
  * - manual: the source needs a sign-in, a checkout or a click through its own page. "Get it here" opens
  *   that page; the host downloads the file there and drops it onto the table room.
  */
-export type CampaignAccess = 'click' | 'manual';
+type CampaignAccess = 'click' | 'manual';
 
 export interface CampaignSource {
   id: string;
@@ -117,7 +117,7 @@ export const CAMPAIGN_SOURCES: CampaignSource[] = [
   },
 ];
 
-export type CampaignStatus = 'reading' | 'ready' | 'failed';
+type CampaignStatus = 'reading' | 'ready' | 'failed';
 
 /** A book on this server, as the browser sees it. */
 export interface CampaignInfo {

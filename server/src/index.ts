@@ -1,27 +1,30 @@
 // Hearthforge server: serves the browser client and runs games over WebSockets.
+// German first: modules below may translate while they load.
+import '../../shared/i18n-de-load';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { randomBytes } from 'node:crypto';
 import { isLang } from '../../shared/i18n';
 import { onlineList } from './online';
 import { JOIN_ERRORS, MAX_SEATS, type Character, type ClientMessage, type ServerMessage } from '../../shared/types';
 import { NEW_TABLE_START, newSeed } from '../../shared/start';
 import { DEFAULT_STYLE, cleanStyle } from '../../shared/style';
-import { ArtError, ArtStore, MAX_UPLOAD } from './artLibrary';
-import { readBody as readRaw } from './http';
-import { SfxError, addSfxUpload, importDroppedSfx, removeSfxPack, sfxFile, sfxLibrary, sfxManifest } from './sfx';
-import { LibraryError, SoundLibrary } from './library';
-import { IconError, IconLibrary } from './iconLibrary';
+import { clientIp, decodedPath } from './http';
+import { SoundLibrary } from './library';
+import { IconLibrary } from './iconLibrary';
+import type { ArtManifest } from '../../shared/art';
 import { isLibraryKind, searchLibrary, type LibraryEntry } from '../../shared/library';
 import { soundReady, type SoundHit } from './game/sounds';
-import { AUDIO_TYPES, MusicError, addUpload, byteRange, ensureFreesound, ensureMusic, musicAction, musicEnabled, musicLibrary, musicManifest } from './music';
+import { musicEnabled } from './music';
+import { sfxEnabled } from './sfx';
 import { Store } from './db';
-import { Narrator, VoiceError, langOf } from './voice';
-import { speechParts, type VoiceQuality } from '../../shared/voice';
-import { SESSION_HEADER } from './accountApi';
+import { Narrator } from './voice';
+
+
+
 import { createDM } from './dm/claude';
 import { ScriptedDM } from './dm/scripted';
 import { JoinError } from './game/engine';
@@ -39,17 +42,20 @@ import { testKey } from './admin/keytest';
 import { Logs } from './admin/logs';
 import { Updater } from './admin/updater';
 import { Usage, sampleCost } from './admin/usage';
+import { LivePlay } from './admin/liveplay';
+import { resolveModels } from './dm/models';
 import { Credits, type CostKind } from './credits';
-import { Illustrator, PictureError } from './illustrations';
+import { Illustrator } from './illustrations';
 import { companionFigureSubject, companionLook, heroFigurePrompt, heroFigureSubject, monsterFigurePrompt, monsterFigureSubject, npcFigurePrompt, npcFigureSubject, npcPortraitKey, portraitKey, tallFigure } from './game/pictures';
 import { HeroRefs } from './heroRefs';
 import { cleanSpec, isAccountId } from '../../shared/accounts';
 import { OUT_OF_CREDIT } from '../../shared/credits';
-import { CampaignError, CampaignLibrary } from './campaign/library';
+import { CampaignLibrary } from './campaign/library';
 import { setShelf } from './campaign/registry';
 import { StoryLedger, setLedger } from './story/ledger';
-import { CAMPAIGN_MAX_BYTES, CAMPAIGN_SOURCES } from '../../shared/campaign';
 
+
+import { mediaRoutes } from './media';
 import pkg from '../../package.json';
 import { buildOf } from '../../shared/update';
 
@@ -64,26 +70,21 @@ logs.capture();
 // What the owner set in the Innkeeper lies over the environment the container was started with.
 const config = new Config(DATA_DIR, process.env);
 const env = config.env;
+// The time zone the owner chose: a new day (for daily budgets, credits and costs) starts at its midnight.
+if (env.TZ?.trim()) process.env.TZ = env.TZ.trim();
 // The accounts first: on the first start with accounts they take over the owner password in innkeeper.json.
 const accounts = new Accounts(DATA_DIR, env);
 const auth = new Auth(DATA_DIR);
 const usage = new Usage(DATA_DIR);
 const credits = new Credits(DATA_DIR);
 const updater = new Updater(DATA_DIR);
-const ART_DIR = env.ART_DIR ?? join(DATA_DIR, 'art');
-const art = new ArtStore(ART_DIR, env);
-/** Set HEARTHFORGE_ART_UPLOADS=off to lock the art library against changes from the browser. */
-const ART_UPLOADS = (env.HEARTHFORGE_ART_UPLOADS ?? 'on').toLowerCase() !== 'off';
-const MUSIC_DIR = env.MUSIC_DIR ?? join(DATA_DIR, 'music');
-const SFX_DIR = env.SFX_DIR ?? join(DATA_DIR, 'sfx');
 const VOICE_DIR = env.VOICE_DIR ?? join(DATA_DIR, 'voice');
 const LIBRARY_DIR = env.LIBRARY_DIR ?? join(DATA_DIR, 'library');
 const TRUST_PROXY = (env.HEARTHFORGE_TRUST_PROXY ?? 'off').toLowerCase() === 'on';
 
 /** The address a request comes from. Behind a reverse proxy the owner trusts, the one it reports. */
 function ipOf(req: IncomingMessage): string {
-  const forwarded = TRUST_PROXY ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
-  return (forwarded || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return clientIp(req.socket.remoteAddress, TRUST_PROXY ? req.headers['x-forwarded-for'] : undefined);
 }
 const here = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR =
@@ -159,6 +160,8 @@ const tableList = (ws?: WebSocket): ServerMessage => {
     }),
     { id: viewer?.accountId, innkeeper: role === 'innkeeper' },
   );
+  // Someone who is not signed in sees no tables: their names and the players' account names stay private.
+  if (!viewer?.accountId || !accounts.get(viewer.accountId)) return { t: 'tables', tables: [], online: [] };
   return { t: 'tables', tables: [...rooms.values()].map((r) => r.summary()), online };
 };
 /** Tell everyone in the lobby that the list of tables changed, at most a few times a second. */
@@ -237,16 +240,16 @@ const icons = new IconLibrary(env.ICONS_DIR ?? join(DATA_DIR, 'icons'), {
     if (iconsChanged) return;
     iconsChanged = setTimeout(() => { iconsChanged = null; announceAssets({ icons: true }); }, 500);
   },
+  onBoardChange: () => announceAssets({ ground: true }),
 });
 
 /** The icons players see: the server's own first, then the icon pack in use, then the emoji. */
-function artNow() {
-  const m = art.manifest();
-  return { ...m, icons: { ...m.icons, ...icons.refs() } };
+function artNow(): ArtManifest {
+  return { pack: 'generated', sprites: {}, iconPack: 'own', icons: icons.refs() };
 }
 
 /** One-time links for the library download, so a big zip can stream straight to the browser's download. */
-const libraryDownloads = new Map<string, { kind: string; until: number }>();
+const libraryDownloads = new Map<string, { kind: string; until: number; name?: string }>();
 
 /** The currency every price is shown in, and its fixed rate per dollar. */
 function moneyNow() { const { currency, rate } = credits.config; return { currency, rate }; }
@@ -301,7 +304,7 @@ const hooks: RoomHooks = {
     portrait: (room, hero) => {
       // Paid by the player whose hero it is; seats from before accounts get the drawn bust.
       const owner = creditAccount(hero.ownerId);
-      if (!owner || !credits.mayPlay(owner) || illustrator.portraitGate(owner.id, hero)) return;
+      if (!owner || !credits.mayPlay(owner) || illustrator.portraitGate(room.name, hero)) return;
       illustrator.paintPortrait({ table: room.name, tableTitle: room.game.s.table.title, account: owner.id, hero, reference: hero.refId ? heroRefs.read(owner.id, hero.refId) : null }, (usd) => { usage.recordExtra(room.name, 'images', usd); tellCredits(credits.charge([owner.id], usd, 'images', { id: room.name, title: room.game.s.table.title })); })
         .then((p) => {
           const now = room.game.s.characters.find((c) => c.id === hero.id);
@@ -502,6 +505,18 @@ function restart() {
   process.exit(0);
 }
 
+/** The Innkeeper's live playtest: a throwaway table that never makes sounds, pictures or voice, and stops at a spend cap. */
+const livePlay = new LivePlay({
+  dataDir: DATA_DIR,
+  version: VERSION,
+  env: () => env,
+  usage,
+  logs,
+  library: { find: (kind, words) => hooks.sounds!.find(kind, words), get: (id) => hooks.sounds!.get(id), size: () => library.entries().length },
+  models: (cheap) => { const m = resolveModels(env); return cheap ? { ...m, key: m.standard } : m; },
+  makeDm: (on, cheap) => createDM(env, on.usage, { onTool: on.tool, models: cheap ? (m) => ({ ...m, key: m.standard }) : undefined }),
+});
+
 const admin = new AdminApi({
   dataDir: DATA_DIR,
   version: VERSION,
@@ -514,11 +529,24 @@ const admin = new AdminApi({
   credits,
   creditsChanged: (ids) => tellCredits(ids, true),
   logs,
+  playtest: livePlay,
   updater,
   store,
   rooms,
   openRoom: (id) => openRoom(id),
   bin,
+  sounds: {
+    exportable: () => ({ library: library.exportable(), icons: icons.exportable(), pictures: illustrator.exportable() }),
+    restoreList: (d) => library.restoreList(d.library) + icons.restoreList(d.icons),
+  },
+  pictures: { restoreList: (d, withSetup) => illustrator.restoreList(d, withSetup) },
+  media: {
+    list: () => [...library.mediaFiles(), ...icons.mediaFiles(), ...illustrator.mediaFiles()],
+    target: (rel) => {
+      const [kind, name] = rel.split('/');
+      return (kind === 'library' ? library : kind === 'icons' ? icons : kind === 'pictures' ? illustrator : null)?.mediaTarget(name ?? '') ?? null;
+    },
+  },
   restoreTable,
   tablesChanged: () => pushTables(),
   connections,
@@ -536,380 +564,60 @@ const admin = new AdminApi({
 });
 
 
-const readBody = (req: IncomingMessage, max: number) => readRaw(req, max, () => new ArtError('too_big'));
-
 /** Tell every open browser that the owner changed art, music or effects, so nobody has to reload by hand. */
 function announceAssets(change: Omit<Extract<ServerMessage, { t: 'assets' }>, 't'>) {
   const payload = JSON.stringify({ t: 'assets', ...change } satisfies ServerMessage);
   for (const ws of conns.keys()) if (ws.readyState === ws.OPEN) ws.send(payload);
 }
 
-async function artApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  // The art library belongs to the owner of the server: it is changed from the Innkeeper.
-  const canEdit = ART_UPLOADS && admin.authorised(req);
-  try {
-    if (req.method === 'GET') {
-      if (url.pathname === '/api/art') return json(200, artNow());
-      if (url.pathname === '/api/art/library') return json(200, art.library(canEdit, ART_UPLOADS));
-      if (url.pathname === '/api/art/icons') return json(200, art.packIcons(url.searchParams.get('pack') ?? ''));
-      return json(404, { error: 'bad_request' });
-    }
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    if (!canEdit) { req.resume(); return json(403, { error: 'forbidden' }); }
-    const tilesBefore = JSON.stringify(art.manifest().sprites ?? {});
-    const done = () => announceAssets({ icons: true, tiles: JSON.stringify(art.manifest().sprites ?? {}) !== tilesBefore });
-    if (url.pathname === '/api/art/upload') {
-      const zip = await readBody(req, MAX_UPLOAD);
-      const added = art.importZip(String(url.searchParams.get('name') ?? 'pack.zip').slice(0, 120), new Uint8Array(zip));
-      done();
-      return json(200, { ...added, library: art.library(canEdit, ART_UPLOADS) });
-    }
-    if (url.pathname === '/api/art/action') {
-      const m = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}');
-      const id = String(m.pack ?? '');
-      if (m.do === 'install') await art.install(id);
-      else if (m.do === 'use') art.activate(m.kind === 'tiles' ? 'tiles' : 'icons', id);
-      else if (m.do === 'assign') art.assign(id, String(m.slot ?? ''), m.icon === null || m.icon === undefined ? m.icon : String(m.icon));
-      else if (m.do === 'describe') art.describe(id, m);
-      else if (m.do === 'remove') art.remove(id);
-      else throw new ArtError('bad_request');
-      done();
-      return json(200, { library: art.library(canEdit, ART_UPLOADS) });
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof ArtError) return json(err.code === 'too_big' ? 413 : 400, { error: err.code });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[art]', err);
-    return json(500, { error: 'failed' });
-  }
-}
 
-/** Campaign books: every signed-in player may bring one; the Innkeeper sees and manages them all. */
-async function campaignApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  const me = accounts.account(req.headers[SESSION_HEADER]);
-  const viewer = me ? { id: me.id, innkeeper: me.role === 'innkeeper' } : null;
-  const shelf = () => ({ books: campaigns.list(viewer), ai: !!claude });
-  try {
-    if (!viewer) { req.resume(); return json(401, { error: 'signed_out' }); }
-    if (req.method === 'GET' && url.pathname === '/api/campaigns') return json(200, shelf());
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    if (url.pathname === '/api/campaigns/upload') {
-      if (!claude) { req.resume(); return json(400, { error: 'no_dm' }); }
-      const body = await readBody(req, CAMPAIGN_MAX_BYTES);
-      campaigns.add(String(url.searchParams.get('name') ?? 'campaign.pdf').slice(0, 160), new Uint8Array(body), viewer.id);
-      return json(200, shelf());
-    }
-    if (url.pathname === '/api/campaigns/action') {
-      const m = JSON.parse((await readBody(req, 4 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
-      const id = String(m.id ?? '');
-      if (m.do === 'fetch') {
-        if (!claude) return json(400, { error: 'no_dm' });
-        if (!CAMPAIGN_SOURCES.some((x) => x.id === m.source)) throw new CampaignError('bad_request');
-        await campaigns.fetchSource(String(m.source), viewer.id);
-      } else if (m.do === 'remove') campaigns.remove(id, viewer);
-      else if (m.do === 'retry') campaigns.retry(id, viewer);
-      else if (m.do === 'share') campaigns.share(id, viewer, m.everyone === true);
-      else throw new CampaignError('bad_request');
-      return json(200, shelf());
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof CampaignError) return json(err.code === 'not_found' ? 404 : err.code === 'forbidden' ? 403 : 400, { error: err.code });
-    if (err instanceof ArtError && err.code === 'too_big') return json(413, { error: 'too_big' });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[campaign]', err);
-    return json(500, { error: 'failed' });
-  }
-}
-
-/** The music library belongs to the owner of the server: it is changed from the Innkeeper. */
-async function musicApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/music/library') return json(200, musicLibrary(MUSIC_DIR, env));
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    if (url.pathname === '/api/music/upload') {
-      const body = await readBody(req, 96 * 1024 * 1024);
-      addUpload(MUSIC_DIR, String(url.searchParams.get('name') ?? 'track.mp3').slice(0, 160), new Uint8Array(body), url.searchParams.get('layer'), url.searchParams.get('context'));
-      announceAssets({ music: true });
-      return json(200, musicLibrary(MUSIC_DIR, env));
-    }
-    if (url.pathname === '/api/music/action') {
-      await musicAction(MUSIC_DIR, env, JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}'));
-      announceAssets({ music: true });
-      return json(200, musicLibrary(MUSIC_DIR, env));
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof MusicError) {
-      const detail = (err as { detail?: string }).detail;
-      if (detail) console.warn(`[music] ${detail}`);
-      return json(err.code === 'too_big' ? 413 : 400, { error: err.code });
-    }
-    if (err instanceof ArtError && err.code === 'too_big') return json(413, { error: 'too_big' });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[music]', err);
-    return json(500, { error: 'failed' });
-  }
-}
-
-/** The effects library belongs to the owner of the server, like the music. */
-async function sfxApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/sfx/library') return json(200, sfxLibrary(SFX_DIR, env));
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    if (url.pathname === '/api/sfx/upload') {
-      const body = await readBody(req, 60 * 1024 * 1024);
-      addSfxUpload(SFX_DIR, String(url.searchParams.get('name') ?? 'sounds.zip').slice(0, 160), new Uint8Array(body));
-      announceAssets({ sfx: true });
-      return json(200, sfxLibrary(SFX_DIR, env));
-    }
-    if (url.pathname === '/api/sfx/remove') {
-      removeSfxPack(SFX_DIR, JSON.parse((await readBody(req, 4 * 1024)).toString('utf8') || '{}').id);
-      announceAssets({ sfx: true });
-      return json(200, sfxLibrary(SFX_DIR, env));
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof SfxError) return json(err.code === 'too_big' ? 413 : 400, { error: err.code });
-    if (err instanceof ArtError && err.code === 'too_big') return json(413, { error: 'too_big' });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[sfx]', err);
-    return json(500, { error: 'failed' });
-  }
-}
-
-/** The icons belong to the owner of the server: they are painted and picked from the Innkeeper. */
-async function iconsApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/icons') return json(200, { ...icons.view(), money: moneyNow() });
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
-    const me = accounts.account(req.headers[SESSION_HEADER]);
-    const payer = { account: me?.id };
-    if (url.pathname === '/api/icons/make') icons.makeMissing(payer);
-    else if (url.pathname === '/api/icons/action') {
-      if (body.do === 'repaint') icons.repaint(body.id, body.hint, payer);
-      else if (body.do === 'choose') icons.choose(body.id, body.sheet, body.cell);
-      else if (body.do === 'enable') icons.setEnabled(body.id, body.on !== false);
-      else throw new IconError('bad_request');
-    } else return json(404, { error: 'bad_request' });
-    return json(200, { ...icons.view(), money: moneyNow() });
-  } catch (err) {
-    if (err instanceof IconError) return json(err.code === 'not_found' ? 404 : 400, { error: err.code });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[icons]', err);
-    return json(500, { error: 'failed' });
-  }
-}
-
-/** The sound library belongs to the owner of the server, like the music: it is changed from the Innkeeper. */
-async function libraryApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/library') return json(200, library.library());
-    if (req.method !== 'POST') return json(405, { error: 'bad_request' });
-    const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
-    const me = accounts.account(req.headers[SESSION_HEADER]);
-    const payer = { account: me?.id };
-    if (url.pathname === '/api/library/make') {
-      library.make(body, 'innkeeper', payer);
-      return json(200, library.library());
-    }
-    if (url.pathname === '/api/library/starter') {
-      library.makeStarter(body.kinds, payer);
-      return json(200, library.library());
-    }
-    if (url.pathname === '/api/library/action') {
-      if (body.do === 'set') library.set(body.id, body);
-      else if (body.do === 'remove') library.remove(body.id);
-      else if (body.do === 'regenerate') library.regenerate(body.id, payer);
-      else throw new LibraryError('bad_request');
-      return json(200, library.library());
-    }
-    if (url.pathname === '/api/library/download') {
-      const kind = isLibraryKind(body.kind) || body.kind === 'icons' ? body.kind : 'all';
-      const token = randomBytes(18).toString('hex');
-      const now = Date.now();
-      for (const [k, v] of libraryDownloads) if (v.until < now) libraryDownloads.delete(k);
-      libraryDownloads.set(token, { kind, until: now + 120_000 });
-      return json(200, { url: `/library-download/${token}` });
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof LibraryError) return json(err.code === 'not_found' ? 404 : 400, { error: err.code, detail: err.detail });
-    if (err instanceof ArtError && err.code === 'too_big') return json(413, { error: 'bad_request' });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[library]', err);
-    return json(500, { error: 'failed' });
-  }
-}
-
-/** Send a finished speech file. Browsers ask for audio in byte ranges. */
-function sendAudio(req: IncomingMessage, res: ServerResponse, file: string, type: string, extra: Record<string, string> = {}) {
-  const size = statSync(file).size;
-  const range = byteRange(req.headers.range, size);
-  const headers = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=86400', ...extra };
-  if (range) {
-    res.writeHead(206, { ...headers, 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'content-length': range.end - range.start + 1 });
-    createReadStream(file, range).pipe(res);
-  } else {
-    res.writeHead(200, { ...headers, 'content-length': size });
-    createReadStream(file).pipe(res);
-  }
-}
+const { campaignApi, iconsApi, libraryApi, sendAudio, voiceApi, picturesApi } = mediaRoutes({
+  accounts, admin, campaigns, claude, credits, usage, icons, library, narrator, illustrator, rooms, libraryDownloads, tableId, moneyNow,
+  creditAccount, bill, figureArrived, paintFigures, npcSubjectOf,
+});
 
 /**
- * The narrator. Anyone may ask what it can do; a player at a table may hear that table's story read aloud, one part at a
- * time; only the Innkeeper chooses the voice. Nothing but the Dungeon Master's own story is ever spoken, so a key for a
- * paid voice cannot be spent on anything else.
+ * Browser safety nets for the game's own pages: only this server's scripts run (no injected inline script),
+ * no other site may frame the game, and nothing is sniffed into another type. Pixi compiles its shaders with
+ * eval, hence 'unsafe-eval'; React and the game set inline styles, hence 'unsafe-inline' for styles only.
  */
-async function voiceApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (url.pathname === '/api/voice') return json(200, narrator.manifest());
-    if (req.method === 'GET' && url.pathname === '/api/voice/line') {
-      const account = accounts.account(req.headers[SESSION_HEADER]);
-      const room = rooms.get(tableId(url.searchParams.get('table')));
-      if (!account || !room || !room.game.player(account.id)) return json(403, { error: 'forbidden' });
-      // A player whose credit is used up hears the story in silence; the others' narrator reads on.
-      if (!credits.mayPlay(account)) return json(402, { error: 'out_of_credit' });
-      const id = Number(url.searchParams.get('entry'));
-      const entry = room.game.s.log.find((l) => l.id === id);
-      if (!entry || entry.kind !== 'dm') return json(404, { error: 'bad_request' });
-      const parts = speechParts(entry.text);
-      const part = Math.max(0, Math.floor(Number(url.searchParams.get('part')) || 0));
-      if (part >= parts.length) return json(404, { error: 'bad_request' });
-      const lang = langOf(room.game.s.language);
-      const paid = (chars: number, quality: VoiceQuality) => bill(room.name, credits.voiceCost(chars, quality), 'voice');
-      const audio = await narrator.speak(parts[part], lang, undefined, paid);
-      // The next part is made while this one plays.
-      if (part + 1 < parts.length) void narrator.speak(parts[part + 1], lang, undefined, paid).catch(() => {});
-      return sendAudio(req, res, audio.file, audio.type, { 'x-parts': String(parts.length), 'access-control-expose-headers': 'x-parts' });
-    }
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/voice/library') return json(200, narrator.library());
-    if (req.method === 'GET' && url.pathname === '/api/voice/preview') {
-      const lang = langOf(url.searchParams.get('lang'));
-      const sample = lang === 'de'
-        ? 'Der Regen trommelt auf das Dach der Taverne. Am Kamin hebt eine Fremde den Kopf und mustert euch lange. «Ihr seid spät», sagt sie leise. «Setzt euch. Die Strasse nach Norden ist nicht mehr sicher.»'
-        : 'Rain drums on the roof of the tavern. By the hearth, a stranger lifts her head and studies you for a long moment. "You are late," she says quietly. "Sit. The north road is no longer safe."';
-      const over: Record<string, unknown> = {};
-      for (const k of ['provider', 'elevenlabs', 'quality', 'speed'] as const) if (url.searchParams.has(k)) over[k] = k === 'speed' ? Number(url.searchParams.get(k)) : url.searchParams.get(k);
-      if (url.searchParams.has('piper')) over.piper = { ...narrator.library().choice.piper, [lang]: url.searchParams.get('piper') };
-      // The Innkeeper trying voices pays for it like anyone else: it shows in their own costs.
-      const me = accounts.account(req.headers[SESSION_HEADER]);
-      // Like a picture sample, it counts in the AI costs even when no account is signed in.
-      const audio = await narrator.speak(sample, lang, over, (chars, quality) => {
-        const usd = credits.voiceCost(chars, quality);
-        usage.recordExtra('Innkeeper samples', 'voice', usd);
-        if (me) credits.charge([me.id], usd, 'voice');
-      });
-      return sendAudio(req, res, audio.file, audio.type);
-    }
-    if (req.method === 'POST' && url.pathname === '/api/voice/action') {
-      await narrator.action(JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}'));
-      return json(200, narrator.library());
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof VoiceError) return json(err.code === 'failed' ? 500 : 400, { error: err.code });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[voice]', err instanceof Error ? err.message : err);
-    return json(502, { error: 'failed' });
-  }
-}
+const PAGE_HEADERS = {
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' ws: wss: data: blob:",
+    "worker-src 'self' blob:",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '),
+  'x-frame-options': 'DENY',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+};
 
-/** Story illustrations: the pictures themselves for anyone with the link, the setup for the Innkeeper. */
-async function picturesApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-  const json = (status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(body));
-  };
-  try {
-    if (!admin.authorised(req)) { req.resume(); return json(403, { error: 'forbidden' }); }
-    if (req.method === 'GET' && url.pathname === '/api/pictures/library') return json(200, { ...illustrator.library(), money: moneyNow() });
-    if (req.method === 'POST' && url.pathname === '/api/pictures/action') {
-      const body = JSON.parse((await readRaw(req, 16 * 1024, () => new PictureError('bad_request'))).toString('utf8') || '{}') as Record<string, unknown>;
-      if (body.do === 'sample' || body.do === 'sample_portrait' || body.do === 'sample_figure') {
-        // The Innkeeper trying a style pays for it like anyone else: it shows in their own costs.
-        const me = accounts.account(req.headers[SESSION_HEADER]);
-        const pay = (usd: number) => { usage.recordExtra('Innkeeper samples', 'images', usd); if (me) credits.charge([me.id], usd, 'images'); };
-        const picture = body.do === 'sample' ? await illustrator.sample(pay) : body.do === 'sample_figure' ? await illustrator.sampleFigure(pay) : await illustrator.samplePortrait(pay);
-        return json(200, { ...illustrator.library(), money: moneyNow(), sample: picture });
-      }
-      // "Repaint" deletes a battle figure and paints it anew at once, at every table where its hero or monster stands.
-      const repaint = body.do === 'repaint';
-      const gone = body.do === 'delete' || repaint ? illustrator.info(String(body.id)) : null;
-      if (repaint && gone?.moment !== 'figure') throw new PictureError('bad_request');
-      const done = illustrator.action(repaint ? { do: 'delete', id: body.id } : body);
-      // A deleted battle figure leaves the drawn one at once; the next time it is needed it is painted anew.
-      if (gone?.moment === 'figure' && gone.subject) {
-        figureArrived(gone.subject);
-        if (repaint) {
-          for (const r of rooms.values()) {
-            const s = r.game.s;
-            if (s.phase === 'combat' && (s.characters.some((c) => heroFigureSubject(c) === gone.subject) || s.monsters.some((m) => m.alive && monsterFigureSubject(m.defId, m.look ?? MONSTERS[m.defId].look) === gone.subject || npcSubjectOf(r, m) === gone.subject))) paintFigures(r);
-          }
-        }
-      }
-      // A deleted portrait leaves its hero with the drawn bust until the look changes.
-      if (body.do === 'delete') {
-        for (const r of rooms.values()) {
-          const hero = r.game.s.characters.find((c) => c.portraitId === body.id);
-          if (hero) { hero.portraitId = null; r.flush(); }
-          // A deleted portrait of a person the party met is painted anew the next time they come up.
-          const person = r.game.s.memory.npcs.find((n) => n.portraitId === body.id);
-          if (person) { person.portraitId = null; person.portraitKey = undefined; r.flush(); }
-        }
-      }
-      const room = done.removed ? rooms.get(done.removed.table) : null;
-      if (room && done.removed) {
-        const entry = room.game.s.log.find((l) => l.id === done.removed!.entry);
-        if (entry?.scene) { entry.scene.imageId = null; room.flush(); }
-      }
-      return json(200, { ...illustrator.library(), money: moneyNow() });
-    }
-    return json(404, { error: 'bad_request' });
-  } catch (err) {
-    if (err instanceof PictureError) return json(err.code === 'failed' ? 502 : 400, { error: err.code });
-    if (err instanceof SyntaxError) return json(400, { error: 'bad_request' });
-    console.warn('[pictures]', err instanceof Error ? err.message : err);
-    return json(500, { error: 'failed' });
-  }
+/** Answer one request that went wrong in a way nobody planned for, without taking the server down. */
+function failed(res: ServerResponse, err: unknown) {
+  console.error('[http] A request failed:', err);
+  if (res.headersSent) { res.destroy(); return; }
+  res.writeHead(500, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+  res.end('Something went wrong.');
 }
 
 const server = createServer((req, res) => {
+  try {
+    handleRequest(req, res);
+  } catch (err) {
+    failed(res, err);
+  }
+});
+
+function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -924,35 +632,18 @@ const server = createServer((req, res) => {
     void admin.handle(req, res, url);
     return;
   }
-  if (url.pathname === '/api/art' || url.pathname.startsWith('/api/art/')) {
-    void artApi(req, res, url);
+  if (url.pathname === '/api/ground') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ biomes: icons.boardRefs() }));
     return;
   }
-  if (url.pathname.startsWith('/art/')) {
-    let rel = '';
-    try { rel = normalize(decodeURIComponent(url.pathname.slice(5))).replace(/^(\.\.[/\\])+/, ''); } catch { /* 404 below */ }
-    const file = join(ART_DIR, rel);
-    const ext = extname(file).toLowerCase();
-    // Uploaded packs are only ever served as PNG. SVG is served for the game-icons.net set alone, which the server fetched and cleaned itself.
-    const allowed = ext === '.png' || (ext === '.svg' && rel.split(/[/\\]/)[0] === 'game-icons');
-    if (!rel || !file.startsWith(ART_DIR) || !allowed || !existsSync(file) || !statSync(file).isFile()) {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('Not found');
-      return;
-    }
-    res.writeHead(200, {
-      'content-type': ext === '.svg' ? 'image/svg+xml' : 'image/png', 'cache-control': 'public, max-age=3600',
-      'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-    });
-    createReadStream(file).pipe(res);
+  if (url.pathname === '/api/art') {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(artNow()));
     return;
   }
   if (url.pathname === '/api/campaigns' || url.pathname.startsWith('/api/campaigns/')) {
     void campaignApi(req, res, url);
-    return;
-  }
-  if (url.pathname.startsWith('/api/music/')) {
-    void musicApi(req, res, url);
     return;
   }
   if (url.pathname === '/api/library' || url.pathname.startsWith('/api/library/')) {
@@ -964,6 +655,10 @@ const server = createServer((req, res) => {
     if (!ticket || ticket.until < Date.now()) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('This download link has run out. Press Download again.'); return; }
     libraryDownloads.delete(url.pathname.slice(18));
     if (ticket.kind === 'icons') icons.archive(res);
+    else if (ticket.kind === 'pictures') illustrator.archive(res);
+    else if (ticket.kind === 'backup') {
+      try { admin.archiveBackup(ticket.name ?? null, res); } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('That backup is gone.'); }
+    }
     else library.archive(isLibraryKind(ticket.kind) ? ticket.kind : null, res);
     return;
   }
@@ -988,7 +683,7 @@ const server = createServer((req, res) => {
   }
   if (url.pathname === '/api/music') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-cache' });
-    res.end(JSON.stringify(library.mergeMusic(musicManifest(MUSIC_DIR, env))));
+    res.end(JSON.stringify(library.mergeMusic({ enabled: musicEnabled(env), pending: false, tracks: [] })));
     return;
   }
   if (url.pathname.startsWith('/pictures/')) {
@@ -1006,54 +701,19 @@ const server = createServer((req, res) => {
     void voiceApi(req, res, url);
     return;
   }
-  if (url.pathname.startsWith('/api/sfx/')) {
-    void sfxApi(req, res, url);
-    return;
-  }
   if (url.pathname === '/api/sfx') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-cache' });
-    res.end(JSON.stringify(library.mergeSfx(sfxManifest(SFX_DIR, env))));
-    return;
-  }
-  if (url.pathname.startsWith('/sfx/')) {
-    const file = sfxFile(SFX_DIR, url.pathname);
-    if (!file) {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('Not found');
-      return;
-    }
-    res.writeHead(200, { 'content-type': 'audio/ogg', 'cache-control': 'public, max-age=86400', 'content-length': statSync(file).size });
-    createReadStream(file).pipe(res);
-    return;
-  }
-  if (url.pathname.startsWith('/music/')) {
-    // Only MUSIC_DIR/<context>/<file> and MUSIC_DIR/ambient/<context>/<file> are ever served. Browsers ask for audio in byte ranges.
-    const parts = url.pathname.slice(7).split('/').map((p) => { try { return decodeURIComponent(p); } catch { return ''; } });
-    const ok = (parts.length === 2 || (parts.length === 3 && parts[0] === 'ambient')) && parts.every((p) => p && !p.startsWith('.') && !/[\\/]/.test(p));
-    const file = ok ? join(MUSIC_DIR, ...parts) : '';
-    const type = AUDIO_TYPES[extname(file).toLowerCase()];
-    if (!ok || !type || !existsSync(file) || !statSync(file).isFile()) {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('Not found');
-      return;
-    }
-    const size = statSync(file).size;
-    const range = byteRange(req.headers.range, size);
-    const headers = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400' };
-    if (req.headers.range && !range) {
-      res.writeHead(416, { 'content-range': `bytes */${size}` });
-      res.end();
-    } else if (range) {
-      res.writeHead(206, { ...headers, 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'content-length': range.end - range.start + 1 });
-      createReadStream(file, range).pipe(res);
-    } else {
-      res.writeHead(200, { ...headers, 'content-length': size });
-      createReadStream(file).pipe(res);
-    }
+    res.end(JSON.stringify(library.mergeSfx({ enabled: sfxEnabled(env), pending: false })));
     return;
   }
   // Static client with SPA fallback.
-  const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  const decoded = decodedPath(url.pathname);
+  if (decoded === null) {
+    res.writeHead(400, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+    res.end('Bad address');
+    return;
+  }
+  const rel = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
   let file = join(CLIENT_DIR, rel);
   // A script or style from an older build must fail loudly, not come back as the page (which breaks lazy chunks).
   if (rel.replace(/\\/g, '/').startsWith('/assets/') && (!existsSync(file) || statSync(file).isDirectory())) {
@@ -1071,9 +731,10 @@ const server = createServer((req, res) => {
   res.writeHead(200, {
     'content-type': MIME[extname(file)] ?? 'application/octet-stream',
     'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    ...PAGE_HEADERS,
   });
   createReadStream(file).pipe(res);
-});
+}
 
 /** The client build this server serves, read from the built index.html so a swapped-in build is noticed. */
 function clientBuild(): string {
@@ -1093,6 +754,10 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
   send({ t: 'hello', build: clientBuild() });
   conns.set(ws, { id: ++connSeq, ip, since: Date.now(), agent: String(req.headers['user-agent'] ?? '').slice(0, 200) });
   ws.on('message', (data) => {
+    // One odd message must never take the server, and every table on it, down.
+    try { onMessage(data); } catch (err) { console.error('[ws] A message failed:', err); }
+  });
+  const onMessage = (data: RawData) => {
     let msg: ClientMessage;
     try {
       msg = JSON.parse(data.toString());
@@ -1104,7 +769,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       // Who is in the lobby shows in the Innkeeper's list of connections.
       const who = accounts.account(msg.session);
       const conn = conns.get(ws);
-      if (who && conn) { conn.account = who.username; conn.accountId = who.id; }
+      if (conn) { conn.account = who?.username; conn.accountId = who?.id; }
       if (who) tellCredits([who.id], true);
       seated.get(ws)?.leave(ws);
       seated.delete(ws);
@@ -1161,7 +826,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       return;
     }
     seated.get(ws)?.handle(ws, msg);
-  });
+  };
   const gone = () => {
     conns.delete(ws);
     lobby.delete(ws);
@@ -1187,17 +852,13 @@ accounts.onRenamed = (id, username) => {
   if (seats) pushTables();
 };
 
-void art.start();
 narrator.onChange = () => announceAssets({ voice: true });
 void narrator.start();
-importDroppedSfx(SFX_DIR, env);
-void ensureMusic(MUSIC_DIR, env).then(() => ensureFreesound(MUSIC_DIR, env));
 admin.start();
 
 server.listen(PORT, () => {
   console.log(`Hearthforge listening on http://0.0.0.0:${PORT}`);
-  console.log(`Art: ${art.tiles === 'generated' ? 'generated pixel art' : `${art.tiles} pack (falls back to generated art if unavailable)`}, item icons: ${art.icons}. Packs are kept in ${ART_DIR}`);
-  console.log(`Music: ${musicEnabled(env) ? `on, tracks are kept in ${MUSIC_DIR} (silent until some are there)` : 'off (HEARTHFORGE_MUSIC)'}`);
+  console.log(`Music: ${musicEnabled(env) ? 'on, played from the sound library' : 'off (HEARTHFORGE_MUSIC)'}`);
   console.log(`Sound library: ${library.summary()} in ${LIBRARY_DIR}${env.ELEVENLABS_API_KEY?.trim() ? "" : " (add an ElevenLabs key to make new sounds)"}`);
   console.log(`Icons: ${icons.summary()}`);
   const voice = narrator.manifest();

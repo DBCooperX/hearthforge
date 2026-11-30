@@ -13,7 +13,7 @@ export interface Hex {
 export type TerrainCode = 'p' | 'f' | 'h' | 'm' | 's' | 'w' | 'r';
 export const UNKNOWN = '?';
 
-export interface TerrainDef {
+interface TerrainDef {
   name: string;
   /** Hours to cross one hex on foot. */
   hours: number;
@@ -76,7 +76,9 @@ export function direction(from: Hex, to: Hex): Compass {
   return COMPASS[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
-export const isNight = (minutes: number) => { const h = Math.floor(minutes / 60) % 24; return h >= 21 || h < 5; };
+/** The hour of the day, with its fraction (14.5 is half past two), for any number of minutes on the clock. */
+export const hourOf = (minutes: number) => (((minutes % 1440) + 1440) % 1440) / 60;
+export const isNight = (minutes: number) => { const h = hourOf(minutes); return h >= 21 || h < 5; };
 
 /** Chance of an encounter on entering a hex of this terrain at this time. Nights are more dangerous. */
 export function encounterChance(code: string, minutes: number): number {
@@ -121,7 +123,7 @@ export function findRoute(width: number, height: number, terrainAt: (h: Hex) => 
   return path;
 }
 
-export interface RouteSummary {
+interface RouteSummary {
   hexes: number;
   miles: number;
   hours: number;
@@ -154,6 +156,30 @@ export function formatTime(minutes: number, lang: Lang = 'en'): string {
   const day = Math.floor(minutes / 1440) + 1;
   const h = Math.floor(minutes / 60) % 24, m = Math.floor(minutes % 60);
   return `${tr(lang, 'Day')} ${day}, ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** The hours in which a reply may describe each part of the day, as [from, to] on a 24-hour clock (night wraps over midnight). */
+export const DAY_BANDS: Record<string, [number, number]> = {
+  dawn: [4, 8], morning: [6, 12], midday: [10, 15], afternoon: [12, 19], dusk: [17, 21], evening: [17, 23], night: [20, 6],
+};
+export const inBand = (band: string, minutes: number): boolean => {
+  const range = DAY_BANDS[band];
+  if (!range) return true;
+  const h = (minutes / 60) % 24;
+  return range[0] <= range[1] ? h >= range[0] && h < range[1] : h >= range[0] || h < range[1];
+};
+
+/** What the hour looks like, so the Dungeon Master paints the right light, crowd and shops. Dusk falls about 19:30. */
+export function dayCues(minutes: number): string {
+  const h = (minutes / 60) % 24;
+  const left = Math.max(0, Math.round((19.5 - h) * 2) / 2);
+  if (h < 4.5 || h >= 21) return 'deep night: dark, streets empty, only taverns and watchmen awake';
+  if (h < 6.5) return 'dawn: first grey light, mist, early risers, shops still shut';
+  if (h < 11) return 'morning: fresh light, markets filling, shops opening, workers on their way';
+  if (h < 14) return 'midday: high sun, markets and shops busy, people at their meal';
+  if (h < 17) return `afternoon: bright warm light, markets and shops still busy, dusk about ${left} hours away; no evening, closing-time or sunset cues yet`;
+  if (h < 19.5) return `late afternoon: long shadows, shops starting to close, dusk in about ${left} hours`;
+  return 'dusk and evening: fading light, lanterns lit, markets packed up, taverns filling';
 }
 
 export function timeOfDay(minutes: number): string {

@@ -11,7 +11,7 @@ import srd from './srd/monsters.json';
 import { MONSTER_SPELLS } from './monsterSpells';
 import { fixLook } from './monsterAnatomy';
 
-export interface Dmg {
+interface Dmg {
   dice: string;
   type: string;
   /** Only when the attack roll had advantage. */
@@ -19,7 +19,7 @@ export interface Dmg {
 }
 
 /** How a condition a monster inflicts ends. */
-export type RiderEnd = 'save_end' | 'target_end' | 'target_start' | 'source_start' | 'source_end' | 'escape' | 'minute' | 'none';
+type RiderEnd = 'save_end' | 'target_end' | 'target_start' | 'source_start' | 'source_end' | 'escape' | 'minute' | 'none';
 
 /** What a hit or a failed save does besides damage. */
 export interface Rider {
@@ -101,7 +101,7 @@ export interface MonsterSpecial {
   spell?: boolean;
 }
 
-export type MultiStep = [name: string, count: number];
+type MultiStep = [name: string, count: number];
 export interface Multiattack {
   fixed: MultiStep[];
   /** One of these is added to the fixed steps. */
@@ -118,7 +118,7 @@ export interface LegendaryOption {
   cooldown?: boolean;
 }
 
-export interface MonsterFlags {
+interface MonsterFlags {
   packTactics?: boolean;
   nimbleEscape?: boolean;
   flyby?: boolean;
@@ -741,7 +741,7 @@ const mod = (score: number) => Math.floor((score - 10) / 2);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The line players read when they point at a creature that has no hand-written one: "Huge dragon". */
-export const plainDescription = (size: string, type: string) => `${cap(size)} ${type}`;
+const plainDescription = (size: string, type: string) => `${cap(size)} ${type}`;
 
 function fromSrd(m: SrdMonster, legacy?: Legacy): MonsterDef {
   const saves = Object.fromEntries(ABILITY_KEYS.map((k, i) => [k, m.saves?.[k] ?? mod(m.abilities[i])])) as Record<AbilityKey, number>;

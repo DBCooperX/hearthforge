@@ -21,7 +21,7 @@ export interface StartOptions {
   campaign?: CampaignPick | null;
 }
 
-export interface PremiseInfo {
+interface PremiseInfo {
   id: string;
   icon: string;
   label: L;

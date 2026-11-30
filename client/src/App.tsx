@@ -1,23 +1,25 @@
 import { weaponAttack } from '../../shared/build';
 import { itemDef } from '../../shared/items';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onPortraitLoaded } from './game/heroArt';
 import { ABILITIES } from '../../shared/content';
-import { sameHex, type Hex } from '../../shared/hex';
+import { sameHex, timeOfDay, type Hex } from '../../shared/hex';
 import type { Character } from '../../shared/types';
 import { CharacterSheet } from './components/CharacterSheet';
 import { ActionBar, ReactionPrompt, TurnBar, type Targeting } from './components/Hud';
 import { Inventory } from './components/Inventory';
 import { ChatWindow, lastForeignChat } from './components/Chat';
 import { Invite, LobbyScreen, PartySetup, Players } from './components/Lobby';
-import { MapView } from './components/MapView';
 import { FightEndBanner, SurpriseBanner, useFightEnd } from './components/FightEnd';
 import { TurnCallout } from './components/TurnCallout';
 import { CheckRoll } from './components/CheckRoll';
+import { DiceTray } from './components/DiceTray';
 import { BattleReady } from './components/BattleReady';
+import { SceneBackdrop } from './components/Backdrop';
 import { PartyPanel } from './components/PartyPanel';
+import { PartyOverview } from './components/PartyOverview';
 import { EntityProvider, StoryFeed } from './components/Story';
-import { LevelUp } from './components/LevelUp';
+import { LevelUp, levelUpWaiting } from './components/LevelUp';
 import { Journal } from './components/Journal';
 import { MobileTabs, type Pane } from './components/MobileTabs';
 import { Trade } from './components/Trade';
@@ -41,8 +43,6 @@ import { ProfileWindow } from './ui/Profile';
 import { Icon, type IconName } from './ui/icons';
 import { NAV_LABELS } from './ui/labels';
 import { Settings } from './ui/Settings';
-import { ArtWindow } from './ui/ArtWindow';
-import { Innkeeper } from './ui/Innkeeper';
 import { Kbd, Window } from './ui/Window';
 import { Wordmark } from './ui/Brand';
 import { TestBadge, TestToolbox } from './components/TestToolbox';
@@ -50,15 +50,22 @@ import { ConfirmHost, ask } from './ui/Confirm';
 import { GameMenu, MenuButton, canFullscreen, useEscMenu, useFullscreen, type MenuEntry } from './ui/GameMenu';
 import { AdventureWindow } from './components/StyleSetup';
 
-type Overlay = 'test' | 'trade' | 'inventory' | 'sheet' | 'map' | 'journal' | 'levelup' | 'table' | 'menu' | 'settings' | 'adventure' | 'art' | null;
+// Loaded when needed, so the first screen comes up quicker (most of all on phones): the battle map with its
+// drawing engine, fetched in the background once a table is open, and the Innkeeper's panel, only for the owner.
+const loadMapView = () => import('./components/MapView');
+const MapView = lazy(() => loadMapView().then((m) => ({ default: m.MapView })));
+const Innkeeper = lazy(() => import('./ui/Innkeeper').then((m) => ({ default: m.Innkeeper })));
+
+type Overlay = 'test' | 'trade' | 'inventory' | 'party' | 'sheet' | 'map' | 'journal' | 'levelup' | 'table' | 'menu' | 'settings' | 'adventure' | null;
 /** Windows opened from the game menu: Esc and their close button lead back to it. */
-const FROM_MENU = new Set<Overlay>(['settings', 'adventure', 'art']);
+const FROM_MENU = new Set<Overlay>(['settings', 'adventure']);
 /** The menu on the list of tables and in the table room, before the adventure. */
-type Front = 'menu' | 'settings' | 'art' | null;
+type Front = 'menu' | 'settings' | null;
 
 const NAV: { id: keyof typeof NAV_LABELS; key: string; icon: IconName }[] = [
   { id: 'sheet', key: 'C', icon: 'character' },
   { id: 'inventory', key: 'I', icon: 'inventory' },
+  { id: 'party', key: 'P', icon: 'people' },
   { id: 'journal', key: 'J', icon: 'journal' },
   { id: 'map', key: 'M', icon: 'map' },
 ];
@@ -85,6 +92,9 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
     for (const c of acct.claimed) conn.toast(t('Your seat at "{table}" now belongs to your account.', { table: c.title }), true);
   }, [acct.claimed]);
   const { state, send } = conn;
+  // At a table a fight can start any moment: fetch the battle map now, while nothing is happening.
+  const atTable = !!state;
+  useEffect(() => { if (atTable) void loadMapView().catch(() => {}); }, [atTable]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The companion whose gear the inventory shows, instead of the selected hero. */
   const [gearOf, setGearOf] = useState<string | null>(null);
@@ -112,18 +122,17 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
   useEscMenu(front !== null, (open) => setFront(open ? 'menu' : (f) => (f === 'menu' ? null : 'menu')), !pregame || innkeeper || showProfile);
   useEffect(() => { if (!pregame) setFront(null); }, [pregame]);
   /** The entries every menu shares: the player's settings, account, the Innkeeper, credits and fullscreen. */
-  const common = (open: (o: 'settings' | 'art') => void, close: () => void): MenuEntry[][] => [
+  const common = (open: (o: 'settings') => void, close: () => void): MenuEntry[][] => [
     [
       { id: 'settings', label: t('Settings'), icon: 'settings', onClick: () => open('settings') },
       { id: 'account', label: t('Your account'), icon: 'character', onClick: () => { close(); setShowProfile(true); } },
       ...(profile.account.role === 'innkeeper' ? [{ id: 'innkeeper', label: t('Innkeeper'), icon: 'innkeeper' as const, note: t('Run this server'), onClick: () => { close(); setInnkeeper(true); } }] : []),
     ],
     [
-      { id: 'credits', label: t('Art credits'), icon: 'lore', onClick: () => open('art') },
       ...(canFullscreen() ? [{ id: 'fullscreen', label: fullscreen ? t('Leave fullscreen') : t('Fullscreen'), icon: 'fullscreen' as const, onClick: () => { toggleFullscreen(); close(); } }] : []),
     ],
   ];
-  useMusic(musicContext(state), state?.soundtrack);
+  useMusic(musicContext(state), state?.soundtrack, state?.world ? { weather: state.world.weather, night: timeOfDay(state.world.minutes) === 'night' } : undefined);
   useSfx(state);
   useNarrator(state);
 
@@ -220,6 +229,17 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
   // A planned move only holds while nothing else changes.
   useEffect(() => { setRisky(null); setPlanned(null); }, [state?.combat?.turnIndex, state?.combat?.movementLeft, state?.combat?.disengaged, actor?.id, targeting]);
 
+  // A new level opens the level-up guide by itself, once, when nothing else is going on: never in a fight
+  // or while a check waits to be rolled. Later the party panel and the character sheet open it.
+  const guided = useRef(new Set<string>());
+  const newLevel = mine.find((c) => c.levelNews?.length && !guided.current.has(`${c.id}:${c.level}`));
+  useEffect(() => {
+    if (!newLevel || fighting || overlay || state?.check) return;
+    guided.current.add(`${newLevel.id}:${newLevel.level}`);
+    setSelectedId(newLevel.id);
+    setOverlay('levelup');
+  }, [newLevel?.id, newLevel?.level, fighting, overlay, !!state?.check]);
+
   // Leaving a fight or the map drops whatever was being aimed or planned.
   useEffect(() => { if (!combat) setTargeting(null); else { setTravelTarget(null); setOverlay((o) => (o === 'map' ? null : o)); } }, [!!combat]);
 
@@ -291,7 +311,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') { if (e.key === 'Escape') el.blur(); return; }
       if (!state || state.phase === 'lobby' || innkeeper || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      const toggles: Record<string, Overlay> = { i: 'inventory', c: 'sheet', m: 'map', j: 'journal' };
+      const toggles: Record<string, Overlay> = { i: 'inventory', c: 'sheet', p: 'party', m: 'map', j: 'journal' };
       if (k === 't' && state.shops.length) { setOverlay((o) => (o === 'trade' ? null : 'trade')); e.preventDefault(); return; }
       if (toggles[k] && !(k === 'm' && combat)) { setOverlay((o) => (o === toggles[k] ? null : toggles[k])); e.preventDefault(); return; }
       if (k === 'escape') {
@@ -359,7 +379,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
   }, [state, combat, turnChar, selectedId, activeId, wantsEnemy, wantsAlly, mine, risky, planned, actor, moveAhead, initHover]);
 
   const inn = <>
-    {innkeeper && <Innkeeper account={profile.account} onClose={closeInnkeeper} />}
+    {innkeeper && <Suspense fallback={null}><Innkeeper account={profile.account} onClose={closeInnkeeper} /></Suspense>}
     {showProfile && <ProfileWindow profile={profile} onClose={() => setShowProfile(false)} onChanged={() => void acct.refresh()} />}
   </>;
   const me = { account: profile.account, onProfile: () => setShowProfile(true), onSignOut: acct.signOut };
@@ -375,7 +395,6 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
       ]} />
     )}
     {front === 'settings' && <Settings onClose={() => setFront('menu')} />}
-    {front === 'art' && <ArtWindow onClose={() => setFront('menu')} />}
   </>;
   const onMenu = () => setFront((f) => (f ? null : 'menu'));
   if (!state) return <><LobbyScreen conn={conn} me={me} onInnkeeper={() => setInnkeeper(true)} onMenu={onMenu} />{frontLayer}{inn}<Toasts conn={conn} /></>;
@@ -406,7 +425,8 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
 
   return (
     <EntityProvider state={state}>
-      <div className={combat ? 'game fighting' : afterFight?.arriving ? 'game after-fight' : 'game'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
+      <div className={combat ? 'game fighting battle' : afterFight?.arriving ? 'game explore after-fight' : fightEnd ? 'game battle' : 'game explore'} data-pane={shownPane} data-battle={fighting ? '' : undefined}>
+        {!combat && !fightEnd && <SceneBackdrop state={state} />}
         <header className="topbar">
           <Wordmark />
           <button className="link table-name" onClick={() => setOverlay('table')} title={t('Who sits at this table')}>{state.table.title}</button>
@@ -422,7 +442,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           <span className="spacer" />
           {state.table.maxPlayers > 1 && (
             <button className={unread ? 'link chat-toggle unread' : 'link chat-toggle'} onClick={() => setChatOpen((o) => !o)} title={t('Talk to the other players, out of character')}>
-              {t('Table talk')}{unread > 0 && <span className="badge">{unread}</span>}
+              <span className="ct-icon"><Icon name="table" size={18} /></span><span className="ct-label">{t('Table talk')}</span>{unread > 0 && <span className="badge">{unread}</span>}
             </button>
           )}
           <nav className="nav" aria-label={t('Windows')}>
@@ -454,13 +474,16 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
                 last blow, under the victory or defeat screen, and still plays that blow. */}
             <main className={combat ? 'stage' : fightEnd!.leaving ? 'stage fight-over leaving' : 'stage fight-over'}>
               <TurnBar state={combat ? state : fightEnd!.frozen} unseen={view.unseenIds} onHover={combat ? setInitHover : undefined} />
-              <MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} />
+              <Suspense fallback={<div className="map" />}>
+                <MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} />
+              </Suspense>
               {combat ? (
                 <>
                   <SurpriseBanner state={state} />
                   <TurnCallout state={state} actor={actor} />
                   <ReactionPrompt state={state} playable={playable} conn={conn} />
-                  <ActionBar state={state} actor={actor} hero={actor ?? (selected && playable.includes(selected) ? selected : null)} targeting={targeting} setTargeting={setTargeting} conn={conn} hint={hint} />
+                  <ActionBar state={state} actor={actor} hero={actor ?? (selected && playable.includes(selected) ? selected : null)} targeting={targeting} setTargeting={setTargeting} conn={conn} hint={hint}
+                    prompt={!!(planned || targeting || risky)} onCancel={() => { setPlanned(null); setRisky(null); setTargeting(null); }} />
                 </>
               ) : (
                 <FightEndBanner end={fightEnd!} onContinue={endFight} writing={state.dmBusy} />
@@ -491,7 +514,9 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           onClose={() => { setOverlay(null); setGearOf(null); }} />}
         {overlay === 'sheet' && focus && <CharacterSheet state={state} character={focus} onSelect={setSelectedId} onClose={() => setOverlay(null)} mine={focus.ownerId === playerId} onLevelUp={() => setOverlay('levelup')}
           onCast={focus.ownerId === playerId ? (abilityId, targetId, level) => send({ t: 'ability', characterId: focus.id, abilityId, ...(targetId ? { targetId } : {}), ...(level ? { level } : {}) }) : undefined} />}
-        {overlay === 'levelup' && focus && focus.ownerId === playerId && focus.pending.length > 0 && <LevelUp key={focus.pending[0].id} character={focus} items={state.items} conn={conn} onClose={() => setOverlay(null)} />}
+        {overlay === 'levelup' && focus && focus.ownerId === playerId && levelUpWaiting(focus) && <LevelUp key={focus.id} character={focus} items={state.items} conn={conn} onClose={() => setOverlay(null)} />}
+        {overlay === 'party' && <PartyOverview state={state} activeId={activeId} onClose={() => setOverlay(null)}
+          onSheet={(c) => { setSelectedId(c.id); setOverlay('sheet'); }} onCompanion={(c) => { setGearOf(c.id); setOverlay('inventory'); }} />}
         {overlay === 'journal' && <Journal state={state} onClose={() => setOverlay(null)} onShowMap={combat ? undefined : (hex) => { setTravelTarget(sameHex(hex, state.world!.party) ? null : hex); setOverlay('map'); }} />}
         {overlay === 'menu' && (
           <GameMenu title={state.table.title} onClose={() => setOverlay(null)} groups={[
@@ -509,7 +534,6 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
         )}
         {overlay === 'settings' && <Settings onClose={() => setOverlay('menu')} />}
         {overlay === 'adventure' && <AdventureWindow state={state} conn={conn} onClose={() => setOverlay('menu')} />}
-        {overlay === 'art' && <ArtWindow onClose={() => setOverlay('menu')} />}
         {overlay === 'table' && (
           <Window title={state.table.title} icon="table" size="small" className="table-sheet" onClose={() => setOverlay(null)}>
             <Players state={state} conn={conn} />
@@ -524,6 +548,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
         {overlay === 'map' && !combat && <MapOverlay {...travel} onClose={() => setOverlay(null)} />}
         <MobileTabs pane={shownPane} fighting={fighting} storyNew={logLength > storySeen.current} onPane={setPane} />
         {inn}
+        <DiceTray state={state} />
         <CheckRoll state={state} playerId={playerId} send={send} />
         <BattleReady state={state} playerId={playerId} onReady={() => send({ t: 'battle_ready' })} />
         <Toasts conn={conn} />

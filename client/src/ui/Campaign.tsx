@@ -4,25 +4,92 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminCampaign } from '../../../shared/admin';
 import { useT } from '../i18n';
-import { inn } from './innkeeperApi';
+import { INNKEEPER_HEADER, inn, innkeeperSession } from './innkeeperApi';
+import { NPC_NO_VOICE, voiceSlot, type NpcVoiceOption } from '../../../shared/npcVoices';
+import type { VoiceProvider } from '../../../shared/voice';
+import type { Lang } from '../../../shared/i18n';
 import { PHASE_LABELS } from './labels';
 
 const Tag = ({ children, kind }: { children: ReactNode; kind?: 'warn' | 'good' }) => <span className={kind ? `inn-tag is-${kind}` : 'inn-tag'}>{children}</span>;
 
+/** Fix a wrong name: the picture, the memory and what they told the party stay with the person. */
+function RenameNpc({ table, npc, onChanged, onError }: { table: string; npc: { id: string; name: string }; onChanged: () => void; onError: (err: unknown) => void }) {
+  const t = useT();
+  const [name, setName] = useState<string | null>(null);
+  if (name === null) return <button type="button" className="link" onClick={() => setName(npc.name)}>{t('Rename')}</button>;
+  const save = async () => {
+    try { await inn('/campaign', { method: 'POST', body: { do: 'rename_npc', table, npc: npc.id, name } }); setName(null); onChanged(); } catch (err) { onError(err); }
+  };
+  return (
+    <span className="camp-voice">
+      <input aria-label={t('New name of {name}', { name: npc.name })} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setName(null); }} />
+      <button type="button" className="link" disabled={!name.trim() || name.trim() === npc.name} onClick={() => void save()}>{t('Save')}</button>
+      <button type="button" className="link" onClick={() => setName(null)}>{t('Cancel')}</button>
+    </span>
+  );
+}
+
 function Block({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return <section className="camp-block"><h3>{title}{count !== undefined && <span className="muted"> · {count}</span>}</h3>{children}</section>;
+}
+
+interface People { provider: VoiceProvider; on: boolean; voices: NpcVoiceOption[] }
+
+const voiceApi = (path: string, init?: RequestInit) => fetch(path, { ...init, cache: 'no-store', headers: { ...init?.headers, [INNKEEPER_HEADER]: innkeeperSession() } });
+
+/** The voice a person of the story speaks in, which the Innkeeper can change or hear. */
+function VoicePick({ table, lang, npc, people, onChanged }: { table: string; lang: Lang; npc: AdminCampaign['npcs'][number]; people: People; onChanged: () => void }) {
+  const t = useT();
+  const [playing, setPlaying] = useState(false);
+  const slot = voiceSlot(people.provider, lang);
+  if (!slot || !people.on || !people.voices.length) return null;
+  const now = npc.voices[slot]?.key ?? '';
+  const label = (v: NpcVoiceOption) => `${t(v.label)}${v.speaker && /^p\d+$/.test(v.speaker) ? ` (${v.speaker})` : ''}`;
+  const set = async (voice: string) => {
+    await voiceApi('/api/voice/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ do: 'npc_voice', table, npc: npc.id, voice }) }).catch(() => null);
+    onChanged();
+  };
+  const listen = async () => {
+    if (!now || now === NPC_NO_VOICE || playing) return;
+    setPlaying(true);
+    try {
+      const res = await voiceApi(`/api/voice/preview?${new URLSearchParams({ lang, npc: now })}`);
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      const a = new Audio(url);
+      await new Promise<void>((done) => { a.onended = () => done(); a.onerror = () => done(); a.play().catch(() => done()); });
+      URL.revokeObjectURL(url);
+    } finally { setPlaying(false); }
+  };
+  return (
+    <span className="camp-voice">
+      <select aria-label={t('Voice of {name}', { name: npc.name })} value={now} onChange={(e) => void set(e.target.value)}>
+        <option value="">{t('Chosen when first heard')}</option>
+        <option value={NPC_NO_VOICE}>{t('The narrator reads their lines')}</option>
+        {people.voices.map((v) => <option key={v.key} value={v.key}>{label(v)}</option>)}
+      </select>
+      {now && now !== NPC_NO_VOICE && <button type="button" className="link" disabled={playing} onClick={() => void listen()}>{t('Listen')}</button>}
+    </span>
+  );
 }
 
 export function Campaign({ id, onBack, onError }: { id: string; onBack: () => void; onError: (err: unknown) => void }) {
   const t = useT();
   const [c, setC] = useState<AdminCampaign | null>(null);
   const [spoilers, setSpoilers] = useState(false);
+  const [people, setPeople] = useState<People | null>(null);
+  const [tick, setTick] = useState(0);
+  const lang = c?.language;
+  useEffect(() => {
+    if (!lang) return;
+    voiceApi(`/api/voice/people?lang=${lang}`).then((r) => (r.ok ? r.json() : null)).then((p: People | null) => setPeople(p)).catch(() => setPeople(null));
+  }, [lang]);
   useEffect(() => {
     const load = () => inn<AdminCampaign>(`/campaign?id=${encodeURIComponent(id)}`).then(setC).catch(onError);
     load();
     const timer = setInterval(load, 8000);
     return () => clearInterval(timer);
-  }, [id, onError]);
+  }, [id, onError, tick]);
   if (!c) return <p className="muted">{t('Loading…')}</p>;
 
   const day = (n: number) => `${t('Day')} ${n}`;
@@ -73,7 +140,7 @@ export function Campaign({ id, onBack, onError }: { id: string; onBack: () => vo
         <ul className="camp-list">
           {c.mysteries.map((m) => (
             <li key={m.id}>
-              <b>{m.question}</b> {m.solved && <Tag kind="good">{t('Solved')}</Tag>}
+              <b>{m.question}</b> {m.solved && <><Tag kind="good">{t('Solved')}</Tag>{' '}<button type="button" className="link" onClick={() => void inn('/campaign', { method: 'POST', body: { do: 'reopen_clue', table: c.id, mystery: m.id } }).then(() => setTick((x) => x + 1)).catch(onError)}>{t('Reopen')}</button></>}
               {m.clues.length === 0 ? <p className="muted">{t('No clue found yet.')}</p> : (
                 <ul className="camp-notes">{m.clues.map((cl, i) => <li key={i}>{cl.text} <span className="muted small">— {[cl.source, cl.place, day(cl.day)].filter(Boolean).join(', ')}</span></li>)}</ul>
               )}
@@ -94,10 +161,23 @@ export function Campaign({ id, onBack, onError }: { id: string; onBack: () => vo
         </ul>
       </Block>
 
+      <Block title={t('Settled facts')} count={c.facts.length}>
+        {c.facts.length === 0 && <p className="muted">{t('None yet.')}</p>}
+        <ul className="camp-list">
+          {c.facts.map((f) => (
+            <li key={f.id}>
+              <b>{f.about}</b>{' '}
+              {!f.truth ? <Tag kind="warn">{t('Not settled yet')}</Tag> : spoilers ? <>{f.truth}</> : <span className="muted">{t('Hidden')}</span>}
+              {f.told.length > 0 && <ul className="camp-notes">{f.told.map((x, i) => <li key={i}><span className="muted small">{day(x.day)} · {x.who}:</span> {x.text}</li>)}</ul>}
+            </li>
+          ))}
+        </ul>
+      </Block>
+
       <Block title={t('People')} count={met.length}>
         {met.length === 0 && <p className="muted">{t('Nobody met yet.')}</p>}
         <ul className="camp-list tight">
-          {met.map((n) => <li key={n.id}><b>{n.name}</b>, {n.role} <Tag>{t(n.disposition)}</Tag>{n.place && <span className="muted small"> · {n.place}</span>}{n.notes.length > 0 && <ul className="camp-notes">{n.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>}</li>)}
+          {met.map((n) => <li key={n.id}><b>{n.name}</b>, {n.role} <Tag>{t(n.disposition)}</Tag>{n.place && <span className="muted small"> · {n.place}</span>}{' '}<RenameNpc table={c.id} npc={n} onChanged={() => setTick((x) => x + 1)} onError={onError} />{people && <VoicePick table={c.id} lang={c.language} npc={n} people={people} onChanged={() => setTick((x) => x + 1)} />}{n.notes.length > 0 && <ul className="camp-notes">{n.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>}</li>)}
         </ul>
         {unmet > 0 && (spoilers
           ? <ul className="camp-list tight muted">{c.npcs.filter((n) => !n.met).map((n) => <li key={n.id}>{n.name}, {n.role} <Tag>{t('not met')}</Tag></li>)}</ul>

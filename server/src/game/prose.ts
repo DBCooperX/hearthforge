@@ -1,0 +1,24 @@
+// Small readers of words the Dungeon Master wrote. Each one is covered by the tricky-text bank in server/test/prose-bank/.
+
+/** Words that start a description, not a name: "the gaunt figure", "die Wirtin", "einen Fremden". */
+const DESCRIPTION_START = /^(?:the|a|an|der|die|das|den|dem|des|ein|eine|einen|einem|einer)\s/i;
+/** Particles of a family name that are written in lower case: "von Hagen", "van der Berg". */
+const NAME_PARTICLE = /^(?:von|van|vom|zu|zur|de|del|della|di|da|du|le|la|ten|ter|op|af)\s+\p{L}/iu;
+
+/** True when a saved name is only a description the party uses ("the gaunt figure", "die Wirtin"), not a name. */
+export function looksNameless(name: string): boolean {
+  const n = name.trim();
+  if (DESCRIPTION_START.test(n)) return true;
+  return /^\p{Ll}/u.test(n) && !NAME_PARTICLE.test(n);
+}
+
+const DEATH_WORDS = [
+  'died', 'dies', 'dead', 'death', 'killed', 'slain', 'murdered', 'executed', 'perished',
+  'starb', 'stirbt', 'gestorben', 'tot', 'getötet', 'ermordet', 'erschlagen', 'hingerichtet', 'erschossen', 'umgekommen', 'verstorben',
+];
+const DEATH = new RegExp(`(?<![\\p{L}])(?:${DEATH_WORDS.join('|')})(?![\\p{L}])`, 'iu');
+
+/** What happened to a person who left the scene, from the check's own word for it. Whole words only: "total" and "diese" are not death. */
+export function departureStatus(how: string): 'dead' | 'gone' {
+  return DEATH.test(how) ? 'dead' : 'gone';
+}

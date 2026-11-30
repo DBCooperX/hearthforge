@@ -1,13 +1,14 @@
 // The Heroes tab of the main screen: every hero this account keeps, as portrait cards, with the details of
 // one hero in a side panel. From here a hero is made, changed, copied, deleted or taken to a table.
-import { useMemo, useState } from 'react';
+import { UiGlyph } from '../ui/Glyph';
+import { useEffect, useMemo, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
 import { buildSheet } from '../../../shared/build';
 import { ABILITY_KEYS, BACKGROUNDS, CLASSES } from '../../../shared/rules';
 import { MAX_TEMPLATES, type HeroTemplate } from '../../../shared/accounts';
 import type { TableSummary } from '../../../shared/types';
 import { traitLines, traitText } from '../../../shared/traits';
-import { artOfDraft, heroPortraitUrl } from '../game/heroArt';
+import { artOfDraft, heroPortraitUrl, onPortraitLoaded } from '../game/heroArt';
 import { classLabel, heroTitle } from '../game/util';
 import { playerId } from '../net';
 import { useLang, useT } from '../i18n';
@@ -19,7 +20,13 @@ import { useDismiss } from './Lobby';
 import { accountErrorText } from './SignIn';
 
 /** Where a saved hero plays: each table with a copy of them, and the level that copy has reached. */
-export interface HeroAt { table: TableSummary; level: number }
+interface HeroAt { table: TableSummary; level: number; portraitId?: string | null }
+
+/** The face of a saved hero: the portrait painted at the table they played last, else the drawn one from the template. */
+function templateFace(spec: HeroTemplate['spec'], at: HeroAt[]): string {
+  const painted = [...at].sort((a, b) => (b.table.lastPlayed ?? 0) - (a.table.lastPlayed ?? 0)).find((a) => a.portraitId)?.portraitId ?? null;
+  return heroPortraitUrl({ ...artOfDraft(spec)!, portrait: painted });
+}
 
 interface Props {
   heroes: HeroTemplate[];
@@ -30,7 +37,7 @@ interface Props {
   /** Go to one of your tables. */
   onSit: (tb: TableSummary) => void;
   /** Open a new table with this many seats. */
-  onOpen: (seats: number) => void;
+  onOpen: (seats: number, name?: string) => void;
 }
 
 /** A free name for a copy: "Brann II", "Brann III" and so on, within the twenty letters a name may have. */
@@ -45,6 +52,9 @@ function copyName(name: string, taken: string[]): string {
 
 export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Props) {
   const t = useT();
+  // A painted portrait arrives a moment after the list: show it once it has loaded.
+  const [, tick] = useState(0);
+  useEffect(() => onPortraitLoaded(() => tick((n) => n + 1)), []);
   const [query, setQuery] = useState('');
   const [cls, setCls] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
@@ -57,7 +67,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
     const map = new Map<string, HeroAt[]>();
     for (const tb of tables) {
       if (!tb.players.some((p) => p.id === playerId)) continue;
-      for (const k of tb.kept ?? []) map.set(k.templateId, [...(map.get(k.templateId) ?? []), { table: tb, level: k.level }]);
+      for (const k of tb.kept ?? []) map.set(k.templateId, [...(map.get(k.templateId) ?? []), { table: tb, level: k.level, portraitId: k.portraitId }]);
     }
     return map;
   }, [tables]);
@@ -129,7 +139,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
                 return (
                   <li key={h.id}>
                     <button type="button" className={picked === h.id ? 'hero-card on' : 'hero-card'} aria-pressed={picked === h.id} onClick={() => setPicked(picked === h.id ? null : h.id)}>
-                      <img className="hero-art" src={heroPortraitUrl(artOfDraft(h.spec)!)} alt="" loading="lazy" />
+                      <img className="hero-art" src={templateFace(h.spec, at)} alt="" loading="lazy" />
                       <b style={{ color: CLASS_INFO[h.spec.classId].color }}>{h.name}</b>
                       <small>{heroTitle({ className: CLASSES[h.spec.classId].name, gender: h.spec.gender, speciesId: h.spec.speciesId }, t)}</small>
                       <small className={at.length ? 'hero-where at' : 'hero-where'}>
@@ -153,7 +163,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
 interface PanelProps {
   hero: HeroTemplate; at: HeroAt[]; tables: TableSummary[]; ready: boolean; full: boolean;
   onClose: () => void; onEdit: () => void; onCopy: () => void; onDelete: () => void;
-  onSit: (tb: TableSummary) => void; onOpen: (seats: number) => void;
+  onSit: (tb: TableSummary) => void; onOpen: (seats: number, name?: string) => void;
 }
 
 /** One hero opened up: who they are, their numbers, where they play, and what you can do with them. */
@@ -162,6 +172,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
   const { lang } = useLang();
   const [playing, setPlaying] = useState(false);
   const [seats, setSeats] = useState(1);
+  const [tableName, setTableName] = useState('');
   const spec = hero.spec;
   const sheet = useMemo(() => buildSheet(spec), [spec]);
   const spells = sheet ? sheet.abilityIds.filter((id) => ABILITIES[id]?.spellLevel !== undefined) : [];
@@ -176,7 +187,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
     <aside className="hero-panel" aria-label={hero.name}>
       <button type="button" className="hero-panel-x" onClick={onClose} aria-label={t('Close')} title={t('Close')}><Icon name="close" size={18} /></button>
       <header className="hero-panel-head">
-        <img className="hero-art" src={heroPortraitUrl(artOfDraft(spec)!)} alt="" />
+        <img className="hero-art" src={templateFace(spec, at)} alt="" />
         <div>
           <h3 style={{ color: CLASS_INFO[spec.classId].color }}>{hero.name}</h3>
           <small>{heroTitle({ className: CLASSES[spec.classId].name, gender: spec.gender, speciesId: spec.speciesId }, t)} · {t(BACKGROUNDS[spec.backgroundId].name)}</small>
@@ -187,7 +198,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
         <div className="hero-panel-acts">
           <button type="button" className="primary" onClick={() => setPlaying(true)}>{t('Play at a table…')}</button>
           <span className="row">
-            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}>✏️ {t('Edit')}</button>
+            <button type="button" className="link" onClick={onEdit} title={t('Change the saved hero in the character creator')}><UiGlyph id="edit" /> {t('Edit')}</button>
             <button type="button" className="link" onClick={onCopy} disabled={full} title={t('Keep a second hero with the same choices')}>⧉ {t('Copy')}</button>
             <button type="button" className="link danger" onClick={onDelete}>{t('Delete')}</button>
           </span>
@@ -213,10 +224,11 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
           )}
           <div className="hero-play-new">
             <span>{t('A new table')}</span>
+            <input value={tableName} onChange={(e) => setTableName(e.target.value)} maxLength={40} placeholder={t('Name of the table')} aria-label={t('Name of the table')} />
             <span className="pick" role="group" aria-label={t('Players')}>
-              {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : `👥 ${n}`}</button>)}
+              {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={seats === n ? 'on' : ''} aria-pressed={seats === n} onClick={() => setSeats(n)}>{n === 1 ? t('Solo') : <><UiGlyph id="party" /> {n}</>}</button>)}
             </span>
-            <button type="button" className="primary" disabled={!ready} onClick={() => take(() => onOpen(seats))}>{t('Open the table')}</button>
+            <button type="button" className="primary" disabled={!ready} onClick={() => take(() => onOpen(seats, tableName))}>{t('Open the table')}</button>
           </div>
           <small className="muted">{t('Tables where the adventure is under way take no new heroes. The hero joins as a fresh level 1 copy.')}</small>
           <button type="button" className="link" onClick={() => setPlaying(false)}>{t('Cancel')}</button>

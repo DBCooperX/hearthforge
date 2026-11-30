@@ -6,9 +6,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { Zip, ZipPassThrough } from 'fflate';
+import { Zip, ZipPassThrough, unzipSync } from 'fflate';
 import type { ArtRef } from '../../shared/art';
 import { ICON_SUBJECTS, ICON_SUBJECT_BY_ID, iconSheetPrompt, type IconLibraryView, type IconSubject, type IconView } from '../../shared/iconLibrary';
+import { dayOf } from './day';
+import { BIOMES, type Biome } from '../../shared/battlemap';
+import { BOARD_LAYERS, BOARD_PLACE, BOARD_SUBJECTS, BOARD_THINGS, boardSubject, groundSheetPrompt, parseBoardSubject, thingsSheetPrompt, type BoardLibraryView, type BoardPart, type BoardSet } from '../../shared/groundLibrary';
 
 export interface IconPainter {
   /** "gemini gemini-3.1-flash-image", for the Innkeeper. */
@@ -17,13 +20,15 @@ export interface IconPainter {
   paint(prompt: string): Promise<{ data: Buffer; mime: string }>;
 }
 
-export interface IconPayer { account?: string }
-export interface IconHooks {
+interface IconPayer { account?: string }
+interface IconHooks {
   /** The picture service in use, or null when none has a key. Asked again for every sheet. */
   painter: () => IconPainter | null;
   onCost?: (usd: number, payer: IconPayer) => void;
   /** Icons players see changed. */
   onChange?: () => void;
+  /** A painted battle board players see changed. */
+  onBoardChange?: () => void;
 }
 
 export class IconError extends Error {
@@ -77,6 +82,21 @@ export const cellRect = (s: { w: number; h: number }, cell: number) => {
 const ORDER = [...ICON_SUBJECTS].sort((a, b) => kindOf(a).localeCompare(kindOf(b)) || a.slots[0].localeCompare(b.slots[0]));
 function kindOf(s: IconSubject) { const f = s.slots[0]; return f.includes(':') ? f.split(':')[0] : 'item'; }
 
+/** Icons used to be named "author/name" after the set they were first chosen from; the name alone is the id now. */
+const bare = (id: string) => id.split('/').pop() ?? id;
+/** A subject this library knows: an icon, or a part of a battle board. */
+const known = (id: string) => ICON_SUBJECT_BY_ID.has(id) || !!parseBoardSubject(id);
+
+function cleanSaved(v: Partial<Saved>): Saved {
+  const sheets = (Array.isArray(v.sheets) ? v.sheets : []).filter((x) => x && typeof x.id === 'string' && /^[0-9a-f]{20}\.(png|jpg|webp)$/.test(String(x.file)) && Array.isArray(x.subjects))
+    .map((x) => ({ ...x, subjects: x.subjects.map((id) => bare(String(id))) }));
+  const use: Saved['use'] = {};
+  for (const [id, u] of Object.entries(v.use && typeof v.use === 'object' ? v.use : {})) if (u && typeof u.sheet === 'string' && Number.isInteger(u.cell) && u.cell >= 0 && u.cell < 4) use[bare(id)] = u;
+  const errors: Saved['errors'] = {};
+  for (const [id, why] of Object.entries(v.errors && typeof v.errors === 'object' ? v.errors : {})) errors[bare(id)] = String(why).slice(0, 300);
+  return { sheets, use, off: (Array.isArray(v.off) ? v.off : []).map((id) => bare(String(id))), errors };
+}
+
 export class IconLibrary {
   private s: Saved;
   private queue: Job[] = [];
@@ -89,10 +109,7 @@ export class IconLibrary {
   }
 
   private load(): Saved {
-    try {
-      const v = JSON.parse(readFileSync(join(this.dir, 'icons.json'), 'utf8')) as Partial<Saved>;
-      return { sheets: Array.isArray(v.sheets) ? v.sheets : [], use: v.use && typeof v.use === 'object' ? v.use : {}, off: Array.isArray(v.off) ? v.off : [], errors: v.errors && typeof v.errors === 'object' ? v.errors : {} };
-    } catch { return { sheets: [], use: {}, off: [], errors: {} }; }
+    try { return cleanSaved(JSON.parse(readFileSync(join(this.dir, 'icons.json'), 'utf8'))); } catch { return { sheets: [], use: {}, off: [], errors: {} }; }
   }
   private save() {
     const file = join(this.dir, 'icons.json');
@@ -186,6 +203,74 @@ export class IconLibrary {
     this.hooks.onChange?.();
   }
 
+  // ---- Battle boards: per kind of place, a sheet of ground textures and a sheet of standing things ----
+
+  /** Every place's battle board as the Innkeeper sees it. */
+  boardView(): BoardLibraryView {
+    const p = this.hooks.painter();
+    const places = BIOMES.map((biome) => {
+      const parts = (['ground', 'things'] as BoardPart[]).filter((part) => part === 'ground' || BOARD_THINGS[biome].length > 0).map((part) => {
+        const id = boardSubject(biome, part), use = this.s.use[id], sh = use && this.sheet(use.sheet);
+        return { part, painting: this.painting(id), ...(sh ? { src: this.src(sh) } : {}), ...(this.s.errors[id] ? { error: this.s.errors[id] } : {}) };
+      });
+      return { biome, place: BOARD_PLACE[biome], parts, ...(this.s.off.includes(boardSubject(biome, 'ground')) ? { disabled: true } : {}) };
+    });
+    return {
+      canPaint: !!p, painter: p?.label ?? '', usdPerSheet: p?.usd ?? 0, places,
+      missing: BOARD_SUBJECTS.filter((id) => !this.s.use[id]).length,
+      queued: [...this.queue, ...this.running].filter((j) => parseBoardSubject(j.subjects[0] ?? '')).length,
+    };
+  }
+
+  /** The painted boards for the game: per place that is switched on, its textures by layer and its things by kind. */
+  boardRefs(): Partial<Record<Biome, BoardSet>> {
+    const out: Partial<Record<Biome, BoardSet>> = {};
+    for (const biome of BIOMES) {
+      if (this.s.off.includes(boardSubject(biome, 'ground'))) continue;
+      const set: BoardSet = {};
+      const g = this.s.use[boardSubject(biome, 'ground')], gs = g && this.sheet(g.sheet);
+      if (gs) set.layers = Object.fromEntries(BOARD_LAYERS[biome].map((layer, cell) => [layer, { src: this.src(gs), rect: cellRect(gs, cell) }]));
+      const t = this.s.use[boardSubject(biome, 'things')], ts = t && this.sheet(t.sheet);
+      if (ts) {
+        const things: NonNullable<BoardSet['things']> = {};
+        BOARD_THINGS[biome].forEach((thing, cell) => { (things[thing] ??= []).push({ src: this.src(ts), rect: cellRect(ts, cell) }); });
+        set.things = things;
+      }
+      if (set.layers || set.things) out[biome] = set;
+    }
+    return out;
+  }
+
+  /** Paint every board sheet that is missing, one picture each. Returns how many were queued. */
+  makeBoards(payer: IconPayer = {}): number {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const todo = BOARD_SUBJECTS.filter((id) => !this.s.use[id] && !this.painting(id));
+    for (const id of todo) this.queue.push({ subjects: [id], takes: false, hint: '', payer });
+    this.pump();
+    return todo.length;
+  }
+
+  /** Paint one part of a place's board again; the new sheet replaces the old one when it arrives. */
+  repaintBoard(biome: unknown, part: unknown, hint: unknown, payer: IconPayer = {}) {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const id = typeof biome === 'string' && (part === 'ground' || part === 'things') ? `board:${biome}:${part}` : '';
+    if (!BOARD_SUBJECTS.includes(id)) throw new IconError('not_found');
+    if (this.painting(id)) throw new IconError('busy');
+    const words = String(hint ?? '').split('').filter((ch) => ch >= ' ').join('').replace(/\s+/g, ' ').trim().slice(0, 200);
+    this.queue.push({ subjects: [id], takes: false, hint: words, payer });
+    this.pump();
+  }
+
+  /** Switch a place's painted board off (the board is then painted in the browser, as before) or on again. */
+  setBoardEnabled(biome: unknown, on: boolean) {
+    const id = typeof biome === 'string' ? `board:${biome}:ground` : '';
+    if (!BOARD_SUBJECTS.includes(id)) throw new IconError('not_found');
+    this.s.off = this.s.off.filter((x) => x !== id);
+    if (!on) this.s.off.push(id);
+    this.save();
+    this.hooks.onBoardChange?.();
+  }
+
   whenIdle(): Promise<void> {
     if (!this.running.length && !this.queue.length) return Promise.resolve();
     return new Promise((r) => this.idle.push(r));
@@ -205,7 +290,10 @@ export class IconLibrary {
 
   private async paint(job: Job) {
     const painter = this.hooks.painter();
-    const subjects = job.subjects.map((id) => ICON_SUBJECT_BY_ID.get(id)).filter((x): x is IconSubject => !!x);
+    const board = parseBoardSubject(job.subjects[0] ?? '');
+    const subjects: IconSubject[] = board
+      ? [{ id: job.subjects[0], name: `battle ${board.part} for ${BOARD_PLACE[board.biome]}`, slots: [] }]
+      : job.subjects.map((id) => ICON_SUBJECT_BY_ID.get(id)).filter((x): x is IconSubject => !!x);
     const fail = (why: string) => {
       for (const id of job.subjects) this.s.errors[id] = why.slice(0, 300);
       this.save();
@@ -214,7 +302,8 @@ export class IconLibrary {
     if (!painter) { fail('no picture service with a key'); return; }
     let painted;
     try {
-      painted = await painter.paint(iconSheetPrompt(subjects, job.hint));
+      const prompt = !board ? iconSheetPrompt(subjects, job.hint) : board.part === 'ground' ? groundSheetPrompt(board.biome, job.hint) : thingsSheetPrompt(board.biome, job.hint);
+      painted = await painter.paint(prompt);
     } catch (err) {
       fail(err instanceof Error ? err.message : String(err));
       return;
@@ -231,11 +320,67 @@ export class IconLibrary {
     job.subjects.forEach((id, i) => {
       delete this.s.errors[id];
       // A repaint leaves the icon in use alone; a new icon takes its quarter.
-      if (!job.takes || !this.s.use[id]) this.s.use[id] = { sheet: sheet.id, cell: job.takes ? 0 : i };
+      // A battle board always takes its newest sheet.
+      if (board) this.s.use[id] = { sheet: sheet.id, cell: 0 };
+      else if (!job.takes || !this.s.use[id]) this.s.use[id] = { sheet: sheet.id, cell: job.takes ? 0 : i };
     });
     this.save();
     console.log(`[icons] Painted ${job.takes ? `four takes of ${subjects[0]?.name}` : subjects.map((x) => x.name).join(', ')} ($${painter.usd.toFixed(3)}).`);
-    this.hooks.onChange?.();
+    if (board) this.hooks.onBoardChange?.();
+    else this.hooks.onChange?.();
+  }
+
+  /** The sheet files that exist, as backup paths ("icons/<name>") with where they are. */
+  mediaFiles(): { rel: string; abs: string }[] {
+    return this.s.sheets.filter((sh) => existsSync(join(this.dir, 'sheets', sh.file))).map((sh) => ({ rel: `icons/${sh.file}`, abs: join(this.dir, 'sheets', sh.file) }));
+  }
+
+  /** Where a sheet file of a backup goes, or null when the name is not one of ours. */
+  mediaTarget(name: string): string | null {
+    return /^[0-9a-f]{20}\.(png|jpg|webp)$/.test(name) ? join(this.dir, 'sheets', name) : null;
+  }
+
+  /** The list of icons without the pictures, for the daily backup. */
+  exportable() { return this.s; }
+
+  /** Take in sheets and choices from a backup whose sheet files are still in the folder. What is already here wins. */
+  restoreList(d: unknown): number {
+    const v = cleanSaved((d ?? {}) as Partial<Saved>);
+    return this.merge(v, (sh) => existsSync(join(this.dir, 'sheets', sh.file)));
+  }
+
+  private merge(v: Saved, haveFile: (sh: Sheet) => boolean): number {
+    let added = 0;
+    for (const sh of v.sheets) {
+      if (this.sheet(sh.id) || !haveFile(sh)) continue;
+      this.s.sheets.push(sh);
+      added++;
+    }
+    for (const [id, u] of Object.entries(v.use)) if (!this.s.use[id] && this.sheet(u.sheet) && known(id)) this.s.use[id] = u;
+    for (const id of v.off) if (!this.s.off.includes(id) && known(id)) this.s.off.push(id);
+    if (added) { this.save(); this.hooks.onChange?.(); }
+    return added;
+  }
+
+  /** Put a downloaded icons zip back. Sheets already here are skipped. */
+  restoreZip(zip: Uint8Array): { added: number; skipped: number } {
+    let files: Record<string, Uint8Array>;
+    try { files = unzipSync(zip); } catch { throw new IconError('bad_request', 'not a zip'); }
+    let meta: Partial<Saved> & { format?: unknown };
+    try { meta = JSON.parse(new TextDecoder().decode(files['icons.json'])); } catch { throw new IconError('bad_request', 'no icons.json'); }
+    if (meta.format !== 'hearthforge-icons') throw new IconError('bad_request', 'not a Hearthforge icons zip');
+    const v = cleanSaved(meta);
+    let skipped = 0;
+    mkdirSync(join(this.dir, 'sheets'), { recursive: true });
+    const ok = (sh: Sheet) => {
+      const bytes = files[`sheets/${sh.file}`];
+      const size = bytes ? imageSize(Buffer.from(bytes)) : null;
+      if (!bytes || !size || bytes.length > MAX_BYTES || createHash('sha256').update(bytes).digest('hex').slice(0, 20) !== sh.file.split('.')[0]) { skipped++; return false; }
+      if (!existsSync(join(this.dir, 'sheets', sh.file))) writeFileSync(join(this.dir, 'sheets', sh.file), bytes);
+      return true;
+    };
+    const added = this.merge(v, ok);
+    return { added, skipped };
   }
 
   /** The sheet behind /icons/<name>, or null. */
@@ -247,7 +392,7 @@ export class IconLibrary {
 
   /** Every sheet and icons.json, as a zip, for the Innkeeper's own copy. */
   archive(res: ServerResponse) {
-    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const day = dayOf(this.now());
     res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="hearthforge-icons-${day}.zip"`, 'cache-control': 'no-store' });
     const zip = new Zip((err, chunk, final) => {
       if (err) { console.warn('[icons] zip failed:', err); res.destroy(err); return; }

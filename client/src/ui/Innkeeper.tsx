@@ -1,4 +1,4 @@
-// The Innkeeper: the panel of whoever owns this server. Tables, players, art packs, settings and
+// The Innkeeper: the panel of whoever owns this server. Tables, players, sounds and icons, settings and
 // API key, updates and restarts, costs, the log and backups, so that nothing needs a terminal.
 // It is reached from the list of tables and from Settings, by accounts with the Innkeeper role.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -12,7 +12,6 @@ import { getMoney, setMoney, usd } from './money';
 import type { ClassId } from '../../../shared/types';
 import { useLang, useT, type Translate } from '../i18n';
 import { FLAVOUR_INFO, RATING_INFO, RULES_INFO, TONE_INFO } from '../../../shared/style';
-import { ArtWindow } from './ArtWindow';
 import { Emblem } from './Brand';
 import { Info } from './Hint';
 import { DeletedTables } from './Bin';
@@ -20,18 +19,18 @@ import { Variety } from './Variety';
 import { Campaign } from './Campaign';
 import type { BinItem } from '../../../shared/accounts';
 import { Icon, type IconName } from './icons';
-import { inn, innDownload, InnError } from './innkeeperApi';
+import { inn, innArchive, innDownload, InnError } from './innkeeperApi';
 import { signedOut } from '../account';
 import type { AccountRow, AccountView, InviteView, LegacySeat, Role } from '../../../shared/accounts';
 import { playTime } from './Profile';
 import { ART_TABS, INN_MISC, INN_SECTIONS, INN_TABS, SERVER_TABS, SOUND_TABS, KEY_RESULTS, LOG_FILTERS, PHASE_LABELS, SOURCE_LABELS, UPDATER_STATES } from './labels';
 import { sfx } from './sound';
-import { SfxLibrary } from './SfxLibrary';
 import { NarratorLibrary } from './NarratorLibrary';
 import { PictureLibrary } from './PictureLibrary';
-import { SoundLibrary } from './SoundLibrary';
 import { LibraryPane } from './LibraryPane';
+import { PlaytestPane } from './Playtest';
 import { IconPane } from './IconPane';
+import { BoardPane } from './BoardPane';
 import { TabBar, Window } from './Window';
 import { ask } from './Confirm';
 
@@ -46,10 +45,9 @@ const DM_SECTIONS = [
 ];
 const SOUND_SECTIONS = [
   { title: INN_SECTIONS.switches, keys: ['HEARTHFORGE_MUSIC', 'HEARTHFORGE_SFX', 'HEARTHFORGE_NARRATOR', 'HEARTHFORGE_DM_SOUND_ORDERS'] },
-  { title: INN_SECTIONS.soundKeys, keys: ['FREESOUND_API_KEY', 'ELEVENLABS_API_KEY', 'OPENAI_API_KEY'] },
+  { title: INN_SECTIONS.soundKeys, keys: ['ELEVENLABS_API_KEY', 'OPENAI_API_KEY'] },
 ];
 const ART_SECTIONS = [
-  { title: INN_SECTIONS.art, keys: ['HEARTHFORGE_ART', 'HEARTHFORGE_AUTO_ASSETS', 'HEARTHFORGE_ART_UPLOADS'] },
   { title: INN_SECTIONS.pictureKeys, keys: ['GEMINI_API_KEY', 'FAL_KEY', 'REPLICATE_API_TOKEN', 'OPENAI_API_KEY'] },
 ];
 const SERVER_SECTIONS = [{ title: INN_SECTIONS.server, keys: ['HEARTHFORGE_AUTO_UPDATE', 'HEARTHFORGE_TRUST_PROXY'] }];
@@ -171,7 +169,7 @@ function SubTabs<K extends string>({ tabs, children, value, onChange }: { tabs: 
 function SoundPane(pane: PaneProps & { go: (tab: Tab) => void }) {
   return (
     <SubTabs tabs={SOUND_TABS}>
-      {(sub) => sub === 'library' ? <LibraryPane /> : sub === 'effects' ? <SfxLibrary /> : sub === 'narrator' ? <NarratorLibrary /> : sub === 'settings' ? <div className="inn-sub"><SettingsBlock {...pane} sections={SOUND_SECTIONS} /></div> : <SoundLibrary key={sub} layer={sub} />}
+      {(sub) => sub === 'library' ? <LibraryPane /> : sub === 'narrator' ? <NarratorLibrary /> : <div className="inn-sub"><SettingsBlock {...pane} sections={SOUND_SECTIONS} /></div>}
     </SubTabs>
   );
 }
@@ -180,7 +178,7 @@ function ArtPane(pane: PaneProps & { go: (tab: Tab) => void }) {
   const [sub, setSub] = useState<keyof typeof ART_TABS>('icons');
   return (
     <SubTabs tabs={ART_TABS} value={sub} onChange={setSub}>
-      {(tab) => tab === 'icons' ? <IconPane /> : tab === 'art' ? <ArtWindow embedded /> : tab === 'pictures' ? <PictureLibrary onKeys={() => setSub('settings')} /> : <div className="inn-sub"><SettingsBlock {...pane} sections={ART_SECTIONS} /></div>}
+      {(tab) => tab === 'icons' ? <IconPane /> : tab === 'boards' ? <BoardPane /> : tab === 'pictures' ? <PictureLibrary onKeys={() => setSub('settings')} /> : <div className="inn-sub"><SettingsBlock {...pane} sections={ART_SECTIONS} /></div>}
     </SubTabs>
   );
 }
@@ -188,7 +186,7 @@ function ArtPane(pane: PaneProps & { go: (tab: Tab) => void }) {
 function ServerTabs(pane: PaneProps & { go: (tab: Tab) => void; firstPassword: boolean; onPassword: () => void }) {
   return (
     <SubTabs tabs={SERVER_TABS}>
-      {(sub) => sub === 'logs' ? <div className="inn-sub fill"><LogsPane {...pane} /></div> : sub === 'backups' ? <div className="inn-sub"><BackupsPane {...pane} /></div> : (
+      {(sub) => sub === 'logs' ? <div className="inn-sub fill"><LogsPane {...pane} /></div> : sub === 'playtest' ? <div className="inn-sub"><PlaytestPane {...pane} /></div> : sub === 'backups' ? <div className="inn-sub"><BackupsPane {...pane} /></div> : (
         <div className="inn-sub inn-stack">
           <ServerPane {...pane} />
           <SettingsBlock {...pane} sections={SERVER_SECTIONS} />
@@ -452,10 +450,6 @@ const CHOICE_NAMES: Record<string, Record<string, { en: string; de: string }>> =
   HEARTHFORGE_DM_EFFORT: {
     low: { en: 'Low', de: 'Niedrig' }, medium: { en: 'Medium', de: 'Mittel' }, high: { en: 'High', de: 'Hoch' },
     xhigh: { en: 'Very high', de: 'Sehr hoch' }, max: { en: 'Maximum', de: 'Maximum' },
-  },
-  HEARTHFORGE_ART: {
-    generated: { en: 'Hearthforge pixel art (built in)', de: 'Hearthforge-Pixelgrafik (eingebaut)' },
-    kenney: { en: 'Tiny Dungeon (Kenney)', de: 'Tiny Dungeon (Kenney)' }, '0x72': { en: 'DungeonTileset II (0x72)', de: 'DungeonTileset II (0x72)' },
   },
 };
 
@@ -944,24 +938,25 @@ function BackupsPane({ fail, say }: PaneProps) {
     <div className="inn-stack">
       <div className="inn-row">
         <button type="button" className="primary" disabled={busy} onClick={() => void run(() => inn('/backup', { method: 'POST' }), () => t('Backup made.'))}>{t('Back up now')}</button>
-        <button type="button" disabled={busy} onClick={() => innDownload('/backup').catch(fail)}>{t('Download a backup')}</button>
+        <button type="button" disabled={busy} onClick={() => innArchive().catch(fail)}>{t('Download a backup')}</button>
         <button type="button" disabled={busy} onClick={() => file.current?.click()}>{t('Restore from a file')}</button>
-        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?${q}`, { raw: f }), restored); }); }} />
+        <input ref={file} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?${q}`, { raw: f }), restored); }); }} />
       </div>
       <label className="inn-check"><input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} />{t('When restoring, also take the settings and bans of the backup')}</label>
-      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings and the bans. It never holds the API key or passwords, and not the art packs. The server makes one by itself every day and keeps the newest {n}.', { n: 14 })}</p>
+      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings, bans, accounts and credits, and every file: the sounds, the icons and the painted pictures. It never holds the API key or passwords. The server makes one by itself every day and keeps the newest {n}. The files are kept only once however many backups name them, so a new day only adds what is new. A download is one zip, and restoring takes that zip (or an older .json).', { n: 14 })}</p>
       {list.length === 0 ? <p className="muted">{t('No backup on the server yet.')}</p> : (
         <table className="inn-table">
-          <thead><tr><th>{t('Backup')}</th><th>{t('Made')}</th><th className="num">{t('Tables')}</th><th className="num">{t('Size')}</th><th /></tr></thead>
+          <thead><tr><th>{t('Backup')}</th><th>{t('Made')}</th><th className="num">{t('Tables')}</th><th className="num">{t('Files')}</th><th className="num">{t('Size')}</th><th /></tr></thead>
           <tbody>
             {list.map((b) => (
               <tr key={b.name}>
                 <td className="mono">{b.name.replace(/^hearthforge-|\.json$/g, '')}</td>
                 <td>{new Date(b.at).toLocaleString(lang)}</td>
                 <td className="num">{b.tables}</td>
+                <td className="num">{b.files}</td>
                 <td className="num">{b.sizeKb} kB</td>
                 <td className="inn-actions">
-                  <button type="button" disabled={busy} onClick={() => innDownload(`/backup?name=${encodeURIComponent(b.name)}`).catch(fail)}>{t('Download')}</button>
+                  <button type="button" disabled={busy} onClick={() => innArchive(b.name).catch(fail)}>{t('Download')}</button>
                   <button type="button" disabled={busy} onClick={() => { void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?name=${encodeURIComponent(b.name)}${q}`, { method: 'POST' }), restored); }); }}>{t('Restore')}</button>
                   <button type="button" className="link danger" disabled={busy} onClick={() => { void ask(t('Delete this backup?'), { danger: true }).then((yes) => { if (yes) void run(() => inn('/backup/delete', { body: { name: b.name } })); }); }}>{t('Delete')}</button>
                 </td>

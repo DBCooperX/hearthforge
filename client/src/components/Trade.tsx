@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { itemGroup, type ItemGroup } from '../../../shared/inventory';
 import { itemDef } from '../../../shared/items';
-import { HAGGLE_DC, SHOP_BLURBS, SHOP_ICONS, buyPrice, sellPrice, type ShopView } from '../../../shared/trade';
+import { HAGGLE_DC, SHOP_BLURBS, buyPrice, sellPrice, type ShopView } from '../../../shared/trade';
 import { abilityMod, type Character, type GameState, type ItemDef, type ItemInstance } from '../../../shared/types';
 import { useLang, useT } from '../i18n';
 import type { Connection } from '../net';
 import { Float, Hint } from '../ui/Hint';
 import { Icon } from '../ui/icons';
 import { ItemIcon } from '../ui/ItemIcon';
+import { ShopGlyph, UiGlyph } from '../ui/Glyph';
 import { sfx } from '../ui/sound';
 import { HeroTabs, TabBar, Window } from '../ui/Window';
 import { signed } from './Guide';
@@ -36,6 +37,8 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
   const t = useT();
   const { lang } = useLang();
   const [hover, setHover] = useState<Shown | null>(null);
+  // On a phone the shop and the backpack are two pages with a switch, not one long list.
+  const [side, setSide] = useState<'shop' | 'bag'>('shop');
   useEffect(() => setHover(null), [c.id, shop.id]);
 
   const shelf = useMemo(() => shop.stock
@@ -70,14 +73,18 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
       )}
     >
       {state.shops.length > 1 && (
-        <TabBar tabs={state.shops.map((s) => ({ id: s.id, label: `${SHOP_ICONS[s.kind]} ${s.name}` }))} value={shop.id} onChange={onShop} />
+        <TabBar tabs={state.shops.map((s) => ({ id: s.id, label: t(s.name) }))} value={shop.id} onChange={onShop} />
       )}
-      <div className="trade-body">
+      <div className="trade-switch" role="tablist">
+        <button type="button" role="tab" aria-selected={side === 'shop'} className={side === 'shop' ? 'on' : ''} onClick={() => setSide('shop')}>{t('Buy')}</button>
+        <button type="button" role="tab" aria-selected={side === 'bag'} className={side === 'bag' ? 'on' : ''} onClick={() => setSide('bag')}>{t('Sell')}</button>
+      </div>
+      <div className={`trade-body show-${side}`}>
         <section className="trade-side">
           <header className="trade-head">
-            <span className="trade-sign">{SHOP_ICONS[shop.kind]}</span>
+            <span className="trade-sign"><ShopGlyph kind={shop.kind} /></span>
             <div className="trade-who">
-              <h2>{shop.name}</h2>
+              <h2>{t(shop.name)}</h2>
               <small><span className={`disp ${shop.disposition}`} title={t(shop.disposition)} /> {keeper} · {t(SHOP_BLURBS[shop.kind])}</small>
             </div>
             <Hint title={t("The merchant's purse")} text={t('What the merchant can pay today for the things you sell. It fills up again with the next delivery, in {n} days.', { n: shop.restockIn })}>
@@ -88,7 +95,7 @@ export function Trade({ state, shop, character: c, mine, conn, onSelect, onShop,
             <Hint title={t('Haggle')} text={shop.haggled ? t('You have already haggled here today.')
               : t('{name} makes a Persuasion check ({bonus}) against DC {dc}. Success: 10% better prices today, 20% if you beat it by 5 or more. Miss it by 5 or more and the prices go up instead. Once a day at each shop.', { name: c.name, bonus: signed(persuasion), dc: HAGGLE_DC[shop.disposition] })}>
               <button type="button" disabled={!mine || shop.haggled || hostile} onClick={() => { conn.send({ t: 'haggle', characterId: c.id, shopId: shop.id }); sfx('click'); }}>
-                🗣️ {t('Haggle')} <span className="cost">{signed(persuasion)}</span>
+                <UiGlyph id="haggle" /> {t('Haggle')} <span className="cost">{signed(persuasion)}</span>
               </button>
             </Hint>
             {shop.factor !== 1 && <span className={shop.factor < 1 ? 'trade-mood good' : 'trade-mood bad'}>{t('Guild standing: prices {percent}', { percent: `${shop.factor > 1 ? '+' : ''}${Math.round((shop.factor - 1) * 100)} %` })}</span>}
