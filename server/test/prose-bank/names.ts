@@ -22,3 +22,22 @@ export const COMMON_CASES: CommonCase[] = [
   { id: 'com-mixed', name: 'Black Hartwin', common: false },
   { id: 'com-german', name: 'Zur Goldenen Gans', common: false },
 ];
+
+/** The name of the game must not become a name in the story. */
+export interface GameNameCase { id: string; name: string; uses: boolean }
+export const GAME_NAME_CASES: GameNameCase[] = [
+  { id: 'game-person', name: 'Schmiedemeister Dorn Hearthforge', uses: true },
+  { id: 'game-place', name: 'The Old Hearthforge', uses: true },
+  { id: 'game-lower', name: 'hearthforge', uses: true },
+  { id: 'game-upper', name: 'HEARTHFORGE-Gilde', uses: true },
+  { id: 'game-split', name: 'Hearth Forge Inn', uses: true },
+  { id: 'game-hyphen', name: 'Hearth-Forge', uses: true },
+  { id: 'game-possessive', name: "Hearthforge's Bellows", uses: true },
+  { id: 'game-german-compound', name: 'Zur Hearthforge-Schänke', uses: true },
+  { id: 'game-german-word', name: 'Die Alte Herdschmiede', uses: false },
+  { id: 'game-cinder', name: 'Dorn Cinderhand', uses: false },
+  { id: 'game-hearth-only', name: 'Hearthstone Inn', uses: false },
+  { id: 'game-forge-only', name: 'The Gilded Forge', uses: false },
+  { id: 'game-nameless', name: 'the gaunt smith', uses: false },
+  { id: 'game-empty', name: '', uses: false },
+];

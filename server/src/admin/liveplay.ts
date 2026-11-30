@@ -23,7 +23,7 @@ import type { Game } from '../game/engine';
 import { Room, type RoomHooks, type RoomTiming } from '../room';
 import type { Store } from '../db';
 import { storyLedger } from '../story/ledger';
-import { runStep, Outcome, type StepEnv } from './liveplaySteps';
+import { runStep, recover, Outcome, type StepEnv } from './liveplaySteps';
 import type { Logs } from './logs';
 import { sampleCost, type Usage, type UsageSample } from './usage';
 
@@ -451,6 +451,7 @@ export class LivePlay {
         table.startTools();
         const env: StepEnv = { t: table, meter };
         try {
+          if (sid !== 'opening') { const note = await recover(table); if (note) rec.outcome.info(note); }
           await Promise.race([
             runStep(sid, env),
             sleep(sid === 'fight' ? FIGHT_MS : STEP_MS).then(() => { throw new Error('the step took too long and was stopped'); }),

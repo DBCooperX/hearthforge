@@ -17,7 +17,7 @@ import { DM_PICTURE_MOMENTS } from '../../../../shared/illustrations';
 import { enterSpot, followHeader, zoneRoot } from '../zone';
 import { addRumour, changeStanding, checkTrophies, hearRumour, shiftStanding } from '../reputation';
 
-import { looksNameless } from '../prose';
+import { looksNameless, usesGameName } from '../prose';
 import { GameError, cleanSkill, skillAbility, Beat, slug, type Game } from '../engine';
 
 export class DmToolsPart {
@@ -319,6 +319,7 @@ export class DmToolsPart {
     }
     const created = !npc;
     if (!npc) {
+      if (usesGameName(name)) throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
       if (mem.npcs.length >= 150) throw new GameError(this.t`The cast is full; reuse an existing character`);
       npc = { id: this.uniqueId('npc', name, (id) => mem.npcs.some((n) => n.id === id)), name, role: '', description: '', disposition: 'neutral', locationId: null, notes: [], origin: 'dm', visual: { description: '', imageId: null }, met: true };
       mem.npcs.push(npc);
@@ -363,6 +364,7 @@ export class DmToolsPart {
     const npc = mem.npcs.find((n) => n.id === id);
     if (!npc) throw new GameError(this.t`Nobody is called that`);
     if (!name) throw new GameError(this.t`An NPC needs a name`);
+    if (usesGameName(name) && !usesGameName(npc.name)) throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
     if (mem.npcs.some((n) => n !== npc && n.name.toLowerCase() === name.toLowerCase())) throw new GameError(this.t`Somebody else already has that name`);
     const was = npc.name;
     if (was === name) return npc;
@@ -390,6 +392,7 @@ export class DmToolsPart {
     const w = this.world;
     const name = input.name.trim().slice(0, 60);
     if (!name) throw new GameError(this.t`A location needs a name`);
+    if (usesGameName(name) && !w.locations.some((l) => l.name.toLowerCase() === name.toLowerCase())) throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
     const existing = w.locations.find((l) => l.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       existing.discovered = true;

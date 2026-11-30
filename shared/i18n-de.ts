@@ -337,8 +337,8 @@ export const DE: Record<string, string> = {
   'Emberfall': 'Glutfall',
   'A walled market town of slate roofs and chimney smoke at the meeting of two roads. Farmers, tinkers and caravan guards crowd its square on market days.': 'Eine ummauerte Marktstadt mit Schieferdächern und Kaminrauch an der Kreuzung zweier Strassen. An Markttagen drängen sich Bauern, Kesselflicker und Karawanenwachen auf ihrem Platz.',
   'The Gilded Anvil': 'Der Vergoldete Amboss',
-  'The busiest taproom in Emberfall, named for the gilt anvil over its door, a gift from the Hearthforge in better days. Rooms upstairs, stew on the fire, and every rumour in the Vale.': 'Die vollste Schankstube von Glutfall, benannt nach dem vergoldeten Amboss über der Tür, einem Geschenk der Herdschmiede aus besseren Tagen. Oben Zimmer, auf dem Feuer Eintopf, und jedes Gerücht des Tals.',
-  'The Old Hearthforge': 'Die Alte Herdschmiede',
+  'The busiest taproom in Emberfall, named for the gilt anvil over its door, a gift from the Cinderforge in better days. Rooms upstairs, stew on the fire, and every rumour in the Vale.': 'Die vollste Schankstube von Glutfall, benannt nach dem vergoldeten Amboss über der Tür, einem Geschenk der Aschenschmiede aus besseren Tagen. Oben Zimmer, auf dem Feuer Eintopf, und jedes Gerücht des Tals.',
+  'The Old Cinderforge': 'Die Alte Aschenschmiede',
   'The abandoned smithy on the hill road, its great chimney cold. A rope ladder in the cellar leads down into tunnels the goblins have made their warren.': 'Die verlassene Schmiede an der Hügelstrasse, ihr grosser Schornstein ist kalt. Im Keller führt eine Strickleiter hinab in Gänge, in denen sich die Goblins eingenistet haben.',
   'the Rat-Gnawed Storeroom': 'Rattenzernagter Lagerraum',
   'Rotten grain sacks and splintered barrels. The floor is carpeted in droppings and something large rustles in the dark.': 'Verfaulte Kornsäcke und zersplitterte Fässer. Der Boden ist mit Kot bedeckt, und im Dunkeln raschelt etwas Grosses.',
@@ -360,7 +360,7 @@ export const DE: Record<string, string> = {
   'A ring of mossy standing stones around a spring, tended by a single keeper. Travellers leave a coin in the water for safe roads.': 'Ein Ring bemooster Menhire um eine Quelle, gehütet von einer einzigen Wächterin. Reisende lassen für sichere Wege eine Münze im Wasser zurück.',
   'Marta Coppervein': 'Marta Kupferader',
   'innkeeper of The Gilded Anvil': 'Wirtin des Vergoldeten Ambosses',
-  'A broad-shouldered dwarf who hears everything said in her taproom and repeats about half of it. Her brother worked the Hearthforge bellows.': 'Eine breitschultrige Zwergin, die alles hört, was in ihrer Schankstube gesagt wird, und etwa die Hälfte davon weitererzählt. Ihr Bruder bediente die Blasebälge der Herdschmiede.',
+  'A broad-shouldered dwarf who hears everything said in her taproom and repeats about half of it. Her brother worked the Cinderforge bellows.': 'Eine breitschultrige Zwergin, die alles hört, was in ihrer Schankstube gesagt wird, und etwa die Hälfte davon weitererzählt. Ihr Bruder bediente die Blasebälge der Aschenschmiede.',
   'Reeve Aldous Venn': 'Vogt Aldous Venn',
   'reeve of Emberfall': 'Vogt von Glutfall',
   'The tired, careful man who keeps the town running. He has posted a bounty for an end to the goblin raids and cannot afford to lose more farms.': 'Der müde, bedächtige Mann, der die Stadt am Laufen hält. Er hat ein Kopfgeld auf das Ende der Goblinüberfälle ausgesetzt und kann es sich nicht leisten, weitere Höfe zu verlieren.',
@@ -371,7 +371,7 @@ export const DE: Record<string, string> = {
   'keeper of Mosswood Shrine': 'Hüterin des Mooswald-Schreins',
   'A soft-spoken healer who tends the spring and the travellers who reach it. She knows the old stories of the Vale.': 'Eine leise sprechende Heilerin, die sich um die Quelle und die Reisenden kümmert, die sie erreichen. Sie kennt die alten Geschichten des Tals.',
   'Silence the Warren': 'Bringt den Bau zum Schweigen',
-  'Goblins from the cellars under the Old Hearthforge are raiding the farms. Reeve Aldous Venn of Emberfall has posted a bounty for whoever ends it.': 'Goblins aus den Kellern unter der Alten Herdschmiede überfallen die Höfe. Vogt Aldous Venn von Glutfall hat ein Kopfgeld für den ausgesetzt, der dem ein Ende macht.',
+  'Goblins from the cellars under the Old Cinderforge are raiding the farms. Reeve Aldous Venn of Emberfall has posted a bounty for whoever ends it.': 'Goblins aus den Kellern unter der Alten Aschenschmiede überfallen die Höfe. Vogt Aldous Venn von Glutfall hat ein Kopfgeld für den ausgesetzt, der dem ein Ende macht.',
 
   // ---------------------------------------------------------------- game log (server)
   'Only the host can change the language': 'Nur der Gastgeber kann die Sprache ändern',
@@ -1194,7 +1194,7 @@ export const DE: Record<string, string> = {
   // ---- start options
   'The world': 'Die Welt', 'Region': 'Region', 'A new region': 'Eine neue Region', 'Classic: the Emberfall Vale': 'Klassisch: das Glutfalltal',
   'Its own country, towns, people and troubles, rolled from the seed. Nobody at the table knows it yet.': 'Ein eigenes Land mit eigenen Orten, Leuten und Nöten, aus dem Seed erwürfelt. Niemand am Tisch kennt es schon.',
-  'The handcrafted valley around Emberfall and the Old Hearthforge. Only its wilderness changes with the seed.': 'Das handgebaute Tal um Glutfall und die Alte Herdschmiede. Nur die Wildnis ändert sich mit dem Seed.',
+  'The handcrafted valley around Emberfall and the Old Cinderforge. Only its wilderness changes with the seed.': 'Das handgebaute Tal um Glutfall und die Alte Aschenschmiede. Nur die Wildnis ändert sich mit dem Seed.',
   'How it begins': 'Wie es beginnt', 'Surprise us': 'Überrascht uns', 'Our own idea': 'Eigene Idee',
   'Describe in a sentence or two how the story opens. The Dungeon Master builds the first scene around it.': 'Beschreibe in ein, zwei Sätzen, wie die Geschichte beginnt. Der Spielleiter baut die erste Szene darum herum.',
   'The seed picks one of the openings. You find out when the story begins.': 'Der Seed wählt einen der Auftakte. Ihr erfahrt es, wenn die Geschichte beginnt.',

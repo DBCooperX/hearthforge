@@ -133,11 +133,11 @@ async function travel({ t }: StepEnv) {
   if (g.s.phase !== 'explore' || !g.s.world) return o.skip('The party is not exploring.');
   const view = g.publicState({ busy: false, mode: 'claude', model: null }).world;
   const here = view?.party;
-  const places = (view?.locations ?? []).filter((l) => l.id !== view?.placeId && !l.parentId && l.kind !== 'tavern' && l.kind !== 'shop');
-  if (!here || !places.length) return o.skip('No other place is known to walk to.');
-  const target = places.sort((a, b) => hexDist(here, a) - hexDist(here, b))[0];
-  // Story travel only reaches a few hexes; a farther place would fail for a reason that has nothing to do with the Dungeon Master.
-  if (hexDist(here, target) > 4) return o.skip(`The nearest other place (${target.name}) is ${hexDist(here, target)} hexes away, more than a story trip covers.`);
+  // A walk typed in the story is a short one: a building in the town or a place on the next hex. Never a trip over the region.
+  const places = (view?.locations ?? []).filter((l) => l.id !== view?.placeId && hexDist(here ?? l, l) <= 1);
+  if (!here || !places.length) return o.skip('No place close enough to walk to by typing is known.');
+  const inTown = (l: { parentId?: string | null }) => (l.parentId ?? null) === (view?.placeId ?? null) || !l.parentId;
+  const target = places.sort((a, b) => Number(inTown(b)) - Number(inTown(a)) || hexDist(here, a) - hexDist(here, b))[0];
   const minutes = g.world.minutes;
   const entries = await t.say(say(t, `Wir machen uns auf den Weg nach ${target.name}.`, `We set out for ${target.name}.`));
   // The Dungeon Master may propose the trip and wait for the table to say yes.
@@ -396,6 +396,35 @@ async function sound({ t }: StepEnv) {
 }
 
 // ---------------------------------------------------------------------------- the second round of steps
+
+/**
+ * Called before each step: gets the party back to exploring, so one surprise (an ambush on a walk, a fight the story started)
+ * cannot make every later step skip. A real table would finish the fight and walk home too. Returns what it did, if anything.
+ */
+export async function recover(t: Table): Promise<string | null> {
+  const g = t.g;
+  if (g.s.phase === 'lobby' || t.aborted) return null;
+  const did: string[] = [];
+  if (g.s.travel) { await t.settle(); did.push('waited for the travel to end'); }
+  if (g.s.phase === 'combat') {
+    // The script does not play a surprise fight: every enemy falls, the fight ends the way a victory does, and the story goes on.
+    const was = g.s.monsters.filter((m) => m.alive).length;
+    for (const m of g.s.monsters) m.alive = false;
+    g.checkCombatOver();
+    await t.settle();
+    did.push(`ended a fight nobody asked for (${was} enemies)`);
+  }
+  if ((g.s.phase as string) === 'defeat') {
+    for (const c of g.s.characters) { try { g.testRevive(c.id); } catch { /* nothing to do */ } }
+    did.push('revived the party');
+  }
+  if (g.s.phase === 'explore' && t.home && g.world.placeId !== t.home && g.s.world) {
+    const errors = await t.toolbox({ op: 'jump', locationId: t.home }, true);
+    if (!errors.length) did.push('walked the party back to the town');
+  }
+  t.room.setTestMode(false, true);
+  return did.length ? `Before this step the script ${did.join(', ')}, so the step could run.` : null;
+}
 
 /** Back to the town where the story began, so a step that asks people things finds some. A real player would walk there. */
 async function backHome(t: Table) {
