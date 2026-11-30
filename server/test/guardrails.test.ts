@@ -154,6 +154,18 @@ describe('a march the story tells', () => {
     expect(g.world.minutes).toBeGreaterThan(clock);
   });
 
+  it('gives a rest the DM called in town its camp scene once the march put the party in the wild', () => {
+    const g = newGame();
+    g.s.lastLongRest = -2000;
+    const t = { ...turn(g), calls: [{ name: 'rest', input: { kind: 'long' } }] };
+    g.storyRest('long', 0, true);
+    const rest = () => [...g.s.log].reverse().find((e) => e.event?.type === 'rest')!;
+    expect((rest().event as { camp?: unknown }).camp).toBeUndefined();
+    applyFindings(g, { new_place: { name: 'Der erste Waystone', kind: 'landmark', direction: 'south', hours: 2 } }, t);
+    expect(g.isSafe()).toBe(false);
+    expect((rest().event as { camp?: unknown }).camp).toBeTruthy();
+  });
+
   it('does not invent a place for a name that is already on the map or a bad direction', () => {
     const g = newGame();
     const before = g.world.locations.length;

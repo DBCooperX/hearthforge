@@ -20,6 +20,8 @@ export interface TurnRecord {
   narration: string;
   /** World clock when the reply began. */
   startMinutes: number;
+  /** Log position when the reply began. */
+  startSeq?: number;
   /** The DM's tool calls in this reply, by name, with their arguments. */
   calls: { name: string; input: Record<string, unknown> }[];
 }
@@ -220,7 +222,10 @@ export function applyFindings(game: Game, f: Findings, turn: TurnRecord): Reconc
     if ((COMPASS as readonly string[]).includes(dir)) {
       tryIt(`new place ${madeName}`, () => {
         game.createLocation({ name: madeName, kind, description: text(made.what).slice(0, 200), direction: dir as Compass, distance: Math.max(1, Math.min(4, Math.round((hours * 3) / HEX_MILES))) });
-        return game.arriveByStory(madeName);
+        const moved = game.arriveByStory(madeName);
+        // The rest was called before the march was read: the camp belongs where they ended up.
+        if (used('rest')) game.campAfterMove(turn.startSeq ?? 0);
+        return moved;
       });
     }
   }

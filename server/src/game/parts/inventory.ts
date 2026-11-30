@@ -331,6 +331,19 @@ export class InventoryPart {
     return { rested: true, kind: long ? 'long' : 'short', restored, ...(kind === 'long' && !long ? { note: 'Too soon after the last long rest, so it counts as a short rest.' } : {}) };
   }
 
+  /**
+   * The Dungeon Master rested the party and only afterwards did the story's march put it somewhere unsafe: the rest was
+   * logged as if in town. Give that rest its camp scene now that the party stands where it really slept.
+   */
+  campAfterMove(this: Game, sinceSeq: number) {
+    if (this.isSafe()) return;
+    const rest = [...this.s.log].reverse().find((e) => e.id > sinceSeq && e.event?.type === 'rest');
+    if (!rest || !rest.event || (rest.event as { camp?: unknown }).camp || !/^Long rest/.test(rest.text)) return;
+    const camp = buildCamp(this, watchPlan(this));
+    rest.event = { type: 'rest', camp } as typeof rest.event;
+    if (camp.talks.length) this.campAsk = rest.id;
+  }
+
   /** What a short rest brings back, as one line for the log: "Maeve: +9 HP, +2 mana; Brann: Second Wind". */
   recoverShort(this: Game): string {
     this.s.shortRestsLeft--;

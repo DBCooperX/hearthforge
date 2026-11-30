@@ -685,7 +685,7 @@ export class ClaudeDM implements DungeonMaster {
       : '';
     const prompt = this.turn(game, [said.length ? ask : '', directed].filter(Boolean).join('\n\n'));
     this.turns.delete(game);
-    const record: TurnRecord | null = !inCombat && game.s.world ? { said, narration: '', startMinutes: game.world.minutes, calls: [] } : null;
+    const record: TurnRecord | null = !inCombat && game.s.world ? { said, narration: '', startMinutes: game.world.minutes, startSeq: game.s.logSeq, calls: [] } : null;
     try {
       const tools = inCombat ? STORY_TOOLS.filter((t) => ['skill_check', 'scene'].includes(t.name)) : STORY_TOOLS;
       const out = await this.converse(game, 'reply', inCombat ? tierForReply(game) : storyTier(this.models, tierForReply(game)), prompt, tools, this.storyHandler(game, onUpdate, record ?? undefined));
