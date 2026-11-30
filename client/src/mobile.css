@@ -309,3 +309,18 @@
   .hero-tab:not(.on) .hero-tab-text { display: none; }
   .hero-tab:not(.on) { padding-right: 4px; }
 }
+
+/* ---------- the list of backups ---------- */
+.inn-backups { display: flex; flex-direction: column; gap: 8px; }
+.inn-backup { display: grid; grid-template-columns: minmax(0, 1.2fr) auto auto; gap: 6px 14px; align-items: center; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 6px; }
+.inn-backup-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inn-backup-head .mono { overflow-wrap: anywhere; }
+.inn-backup-facts { display: flex; gap: 14px; margin: 0; }
+.inn-backup-facts dt { font-size: var(--fs-micro); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.inn-backup-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .inn-backup { grid-template-columns: 1fr; }
+  .inn-backup-facts { flex-wrap: wrap; }
+  .inn-backup .inn-actions { text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; }
+  .inn-backup .inn-actions button { margin-left: 0; min-height: 40px; }
+}

@@ -438,11 +438,14 @@ describe('innkeeper API', () => {
     const r = await rig();
     seatTable(r, 'friday', ['Chris']);
     const song = join(r.live, 'library', 'aaaaaaaaaaaaaaaaaaaa.mp3'), pic = join(r.live, 'pictures', 'bbbbbbbbbbbbbbbbbb.png'), sheet = join(r.live, 'icons', 'cccccccccccccccccccc.png');
-    writeFileSync(song, 'SONG'); writeFileSync(pic, 'PICTURE'); writeFileSync(sheet, 'SHEET');
+    writeFileSync(song, Buffer.concat([Buffer.from('SONG'), Buffer.alloc(2 * 1024 * 1024)])); writeFileSync(pic, 'PICTURE'); writeFileSync(sheet, 'SHEET');
     const mirror = (rel: string) => join(r.dataDir, 'backups', 'media', rel);
 
     const made = (await call(r, '/backup', {})).body.backups;
     expect(made[0]).toMatchObject({ files: 3 });
+    // The size counts the files, not only the data; alone, every file is this backup's own.
+    expect(made[0].sizeKb).toBeGreaterThanOrEqual(2048);
+    expect(made[0].ownKb).toBe(made[0].sizeKb);
     expect(readFileSync(mirror('pictures/bbbbbbbbbbbbbbbbbb.png'), 'utf8')).toBe('PICTURE');
     const named = (await call(r, `/backup?name=${made[0].name}`)).body;
     expect(named.media.sort()).toEqual(['icons/cccccccccccccccccccc.png', 'library/aaaaaaaaaaaaaaaaaaaa.mp3', 'pictures/bbbbbbbbbbbbbbbbbb.png']);
@@ -451,13 +454,15 @@ describe('innkeeper API', () => {
     await new Promise((res) => setTimeout(res, 1100));
     const second = (await call(r, '/backup', {})).body.backups;
     expect(second).toHaveLength(2);
+    expect(second[0].sizeKb).toBeGreaterThanOrEqual(2048);
+    expect(second[0].ownKb).toBeLessThan(100);
     expect(readdirSync(join(r.dataDir, 'backups', 'media', 'pictures'))).toHaveLength(1);
 
     // The live file is lost; restoring a backup of the server brings it back.
     rmSync(pic); rmSync(song);
     expect((await call(r, `/restore?name=${made[0].name}`, {})).body.restored).toBe(1);
     expect(readFileSync(pic, 'utf8')).toBe('PICTURE');
-    expect(readFileSync(song, 'utf8')).toBe('SONG');
+    expect(readFileSync(song, 'utf8').startsWith('SONG')).toBe(true);
 
     // The download is a zip with backup.json and the files; uploading it restores them on a bare server.
     const zip = new Uint8Array(await (await fetch(`${r.url.replace('/api/admin', '')}/zip?name=${made[0].name}`)).arrayBuffer());
