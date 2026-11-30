@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Cheaper Dungeon Master, same story
+- **Longer cache.** The table description and the transcript now stay in the Claude prompt cache for an hour (was five minutes), so slow turns no longer pay to send the whole transcript again. `HEARTHFORGE_DM_CACHE_TTL=5m` goes back to the old behaviour.
+- **German tables.** The lists of German creature and item names moved behind the cached part, so new loot or a new monster no longer rewrites the transcript in the cache. The models, prompts and story text stay the same.
+- **Innkeeper → AI costs → By task** shows what the Dungeon Master's tokens went to (story, replies, monster turns, after-reply check, recaps, world, journal). It starts counting with this version.
+
 ### Your own sound library (phase 4): painted icons
 - **Art → Icons.** The server can paint its own icons for every item, spell, skill, feat and class feature (411 pictures) in one look that matches the hero portraits, with the picture service set up under Illustrations (Gemini by default). Four icons go on one picture, which keeps them alike and costs a quarter as much: about 103 sheets, roughly $7 at Gemini's list price. *Paint missing icons* shows the price first and runs in the background. Players see each icon as soon as its sheet is there; the browser cuts it out and takes the background away.
 - **Four new takes.** Open an icon, optionally say how it should look, and get four new takes on one sheet; the old one stays until you pick another. Switch an icon off to bring back the older icon or the emoji. *Download icons* saves every sheet and `icons.json` as a zip for your own copy.

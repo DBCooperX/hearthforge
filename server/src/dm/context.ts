@@ -246,14 +246,19 @@ function itemNamesDe(game: Game): string[] {
   return [`Item names in the state below are the English catalogue names. In everything the players read, call a catalogue item by its German name, the one their inventory shows, and never leave it in English or translate it yourself.${names.length ? ` In this adventure: ${names.join('; ')}.` : ''}`];
 }
 
+/** The German names of this adventure's creatures and items, sent with the changing state instead of the fixed table description. */
+export function namesNote(game: Game): string {
+  return game.lang === 'de' ? [...creatureNamesDe(game), ...itemNamesDe(game)].join('\n') : '';
+}
+
 /** Tells the DM which language the table plays in. English needs no note. */
-export function languageNote(game: Game): string[] {
+export function languageNote(game: Game, opts: { names?: boolean } = {}): string[] {
   if (game.lang !== 'de') return [];
+  const names = opts.names ?? true;
   return [
     'LANGUAGE: This table plays in German. Write everything the players read in natural, idiomatic German, addressing the party as "ihr": scene titles, narration, suggested actions, dialogue, and the names, roles and descriptions of any place, person, quest or story item you create, as well as quest notes, item notes, deeds and journal lines.',
     'Use the German D&D terms, those of the official German System Reference Document 5.2.1: Rettungswurf, Rüstungsklasse (RK), Trefferpunkte (TP), Schwierigkeitsgrad (SG), Attributswurf (for example "Weisheitswurf (Wahrnehmung)"), Vorteil and Nachteil, Bewegungsrate, Zaubertrick, Zauber des 1. Grades, Konzentration, Einstimmung, Gelegenheitsangriff, kurze und lange Rast, Kämpfer, Schurke, Magier, Kleriker, Goblin, Grottenschrat, Skelett. Keep proper names exactly as they appear in the state below.',
-    ...creatureNamesDe(game),
-    ...itemNamesDe(game),
+    ...(names ? [...creatureNamesDe(game), ...itemNamesDe(game)] : []),
     'Distances, weights and travel are metric in German, as in the German rulebooks: 5 feet are 1,5 m, 30 feet 9 m, a mile 1,5 km, a pound 0,5 kg. Write Swiss Standard German: "ss" instead of "ß" (gross, Strasse, heisst).',
     'Stage dialogue the German way of a good role-playing game: who speaks, what they do, how they sound, then the words. For example: Griet bleibt an der Tür stehen, dreht sich halb zu euch um und sagt leise: „Fragt Hendrick im Zollhaus.“ Use German quotation marks „…“ consistently. In German "sie" can mean she, they or the polite you, so use a name whenever "sie" could be misread.',
     'German marks gender in nouns, articles and pronouns, so follow each hero\'s listed gender exactly: the listed German form (for example "die Magierin" or "der Magier") is the only one you may use for that hero.',
@@ -383,7 +388,9 @@ function settingLine(game: Game): string {
  * Sent ahead of everything that changes, so the Claude API can serve it from the prompt cache.
  */
 export function describeTable(game: Game): string {
-  return [...languageNote(game), ...styleNote(game), settingLine(game), ...heroLines(game), ...campaignNote(game)].join('\n');
+  // The German creature and item names change whenever loot or a monster appears, so they go after the cached
+  // part (see namesNote): a changed first block would send the whole transcript to the cache again.
+  return [...languageNote(game, { names: false }), ...styleNote(game), settingLine(game), ...heroLines(game), ...campaignNote(game)].join('\n');
 }
 
 /**

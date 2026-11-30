@@ -1,7 +1,7 @@
 // The Dungeon Master's prompts are laid out for the Claude API's prompt cache: what stays the same comes first,
 // the transcript only grows at the end, and what changes every turn comes last.
 import { describe, expect, it } from 'vitest';
-import { ClaudeDM } from '../src/dm/claude';
+import { ClaudeDM, taskOf } from '../src/dm/claude';
 import { transcriptLines } from '../src/dm/context';
 import type { ModelConfig } from '../src/dm/models';
 import { Game } from '../src/game/engine';
@@ -60,9 +60,9 @@ describe('prompt caching', () => {
     }
     const blocks = requests[0].messages[0].content;
     expect(blocks[0].text).toMatch(/^About this table:[\s\S]*Table style[\s\S]*Setting: /);
-    expect(blocks[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(blocks[0].cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
     expect(blocks.at(-1).text).toMatch(/^\nCurrent state:[\s\S]*I sit down/);
-    expect(blocks.at(-2).cache_control).toEqual({ type: 'ephemeral' });
+    expect(blocks.at(-2).cache_control).toEqual({ type: 'ephemeral', ttl: '1h' });
     // The second call of the loop sends the first one unchanged, so all of it is read from the cache.
     expect(requests[1].messages[0]).toEqual(requests[0].messages[0]);
   });
@@ -111,5 +111,31 @@ describe('prompt caching', () => {
     const usage = new Usage(mkdtempSync(join(tmpdir(), 'hf-usage-')));
     usage.record({ table: 't', model: 'claude-sonnet-5-5', input: 0, output: 0, cacheRead: 0, cacheWrite: 1_000_000, cacheWrite1h: 1_000_000 });
     expect(usage.totals().cost).toBeCloseTo(4);
+  });
+
+  it('keeps the German creature and item names out of the cached block, so loot does not rewrite the transcript', async () => {
+    const g = newGame();
+    g.s.language = 'de';
+    const { dm, requests } = stubbed(() => ({ stop_reason: 'tool_use', content: [scene('Bram nickt.')] }));
+    await dm.respond(g, [{ player: 'Tester', text: 'Hallo' }], async () => {});
+    g.s.characters[0].bag[0] = { defId: 'wind_fan', qty: 1 } as any;
+    await dm.respond(g, [{ player: 'Tester', text: 'Noch eins' }], async () => {});
+    const [a, b] = requests.map((r) => r.messages[0].content);
+    expect(a[0].text).toMatch(/LANGUAGE: This table plays in German/);
+    expect(a[0].text).not.toMatch(/Creatures have official German names|Item names in the state below/);
+    expect(a.at(-1).text).toMatch(/Creatures have official German names[\s\S]*Item names in the state below/);
+    expect(b[0]).toEqual(a[0]);
+  });
+
+  it('lists what the Dungeon Master spent by task', () => {
+    const usage = new Usage(mkdtempSync(join(tmpdir(), 'hf-usage-')));
+    const base = { table: 't', model: 'claude-sonnet-5-5', input: 1000, output: 100, cacheRead: 0, cacheWrite: 0 };
+    usage.record({ ...base, task: taskOf('reply') });
+    usage.record({ ...base, task: taskOf('narrate arrive') });
+    usage.record({ ...base, task: taskOf('reconcile') });
+    usage.record({ ...base, task: taskOf('reconcile') });
+    usage.record(base);
+    const tasks = Object.fromEntries(usage.report(() => '').tasks!.map((t) => [t.task, t.calls]));
+    expect(tasks).toEqual({ 'Player replies': 1, 'Story narration': 1, 'After-reply check': 2, Other: 1 });
   });
 });

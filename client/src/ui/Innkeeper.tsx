@@ -873,6 +873,7 @@ function UsagePane({ fail }: PaneProps) {
         {!!r.total.sound && <Stat label={t('Sounds')} value={money(r.total.sound)} sub={t('library')} />}
       </div>
       <section><h3>{t('By model')}</h3><UsageRows rows={r.models} name={(m) => (m.model === 'images' ? t('Pictures') : m.model === 'voice' ? t('Narrator voice') : m.model === 'sound' ? t('Sounds and music') : m.model)} head={t('Model')} /></section>
+      {!!r.tasks?.length && <section><h3>{t('By task')}</h3><UsageRows rows={r.tasks} name={(x) => t(x.task)} head={t('Task')} /></section>}
       <section><h3>{t('By table')}</h3><UsageRows rows={r.tables} name={(x) => x.title} head={t('Table')} /></section>
       <section><h3>{t('By day')}</h3><UsageRows rows={r.days.slice(0, 30)} name={(d) => d.day} head={t('Day')} /></section>
       <p className="muted small">{t('An estimate from the tokens the API reported and these list prices per million tokens: {prices}, plus what pictures and the narrator voice cost at the prices set for them. Your invoices are what counts.', { prices: r.prices.map((p) => `${p.model} ${usd(p.input, true)} / ${usd(p.output, true)}`).join(', ') })}</p>
