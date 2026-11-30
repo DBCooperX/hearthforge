@@ -203,8 +203,10 @@
 .po-card.down { border-color: #a52a1f; }
 .po-card.dead { opacity: 0.6; filter: grayscale(0.7); }
 .po-head { display: flex; align-items: center; gap: 10px; }
-.po-head .portrait { width: 46px; height: 46px; flex: none; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; }
-.po-head .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A round face in the class colour. The picture fills the circle exactly: the general portrait size (art.css) used
+   to make it larger than its box, so it sat off-centre and a painted portrait's own ring showed as a stray arc. */
+.po-head .portrait { width: 56px; height: 56px; flex: none; border: 2px solid var(--line); border-radius: 50%; overflow: hidden; }
+@media (max-width: 1000px) { .po-head .portrait img.hero-art { width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: 50%; display: block; filter: none; } }
 .po-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .po-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .po-sub { color: var(--muted); font-size: var(--fs-xs); display: inline-flex; gap: 6px; align-items: center; }

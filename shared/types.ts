@@ -731,8 +731,8 @@ export interface TableSummary {
   hostId: string | null;
   /** When the table was last played, in milliseconds since the epoch. */
   lastPlayed: number;
-  /** The heroes here that were copied from a saved hero (My heroes), and the level each has reached, so the Heroes tab can say where a hero plays. */
-  kept?: { templateId: string; level: number }[];
+  /** The heroes here that were copied from a saved hero (My heroes), the level each has reached and their painted portrait, so the Heroes tab can say where a hero plays and show the face they have in play. */
+  kept?: { templateId: string; level: number; portraitId?: string | null }[];
 }
 
 /** One signed-in account that is here right now, as the lobby lists it. */

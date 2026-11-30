@@ -1,14 +1,14 @@
 // The Heroes tab of the main screen: every hero this account keeps, as portrait cards, with the details of
 // one hero in a side panel. From here a hero is made, changed, copied, deleted or taken to a table.
 import { UiGlyph } from '../ui/Glyph';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
 import { buildSheet } from '../../../shared/build';
 import { ABILITY_KEYS, BACKGROUNDS, CLASSES } from '../../../shared/rules';
 import { MAX_TEMPLATES, type HeroTemplate } from '../../../shared/accounts';
 import type { TableSummary } from '../../../shared/types';
 import { traitLines, traitText } from '../../../shared/traits';
-import { artOfDraft, heroPortraitUrl } from '../game/heroArt';
+import { artOfDraft, heroPortraitUrl, onPortraitLoaded } from '../game/heroArt';
 import { classLabel, heroTitle } from '../game/util';
 import { playerId } from '../net';
 import { useLang, useT } from '../i18n';
@@ -20,7 +20,13 @@ import { useDismiss } from './Lobby';
 import { accountErrorText } from './SignIn';
 
 /** Where a saved hero plays: each table with a copy of them, and the level that copy has reached. */
-interface HeroAt { table: TableSummary; level: number }
+interface HeroAt { table: TableSummary; level: number; portraitId?: string | null }
+
+/** The face of a saved hero: the portrait painted at the table they played last, else the drawn one from the template. */
+function templateFace(spec: HeroTemplate['spec'], at: HeroAt[]): string {
+  const painted = [...at].sort((a, b) => (b.table.lastPlayed ?? 0) - (a.table.lastPlayed ?? 0)).find((a) => a.portraitId)?.portraitId ?? null;
+  return heroPortraitUrl({ ...artOfDraft(spec)!, portrait: painted });
+}
 
 interface Props {
   heroes: HeroTemplate[];
@@ -46,6 +52,9 @@ function copyName(name: string, taken: string[]): string {
 
 export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Props) {
   const t = useT();
+  // A painted portrait arrives a moment after the list: show it once it has loaded.
+  const [, tick] = useState(0);
+  useEffect(() => onPortraitLoaded(() => tick((n) => n + 1)), []);
   const [query, setQuery] = useState('');
   const [cls, setCls] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
@@ -58,7 +67,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
     const map = new Map<string, HeroAt[]>();
     for (const tb of tables) {
       if (!tb.players.some((p) => p.id === playerId)) continue;
-      for (const k of tb.kept ?? []) map.set(k.templateId, [...(map.get(k.templateId) ?? []), { table: tb, level: k.level }]);
+      for (const k of tb.kept ?? []) map.set(k.templateId, [...(map.get(k.templateId) ?? []), { table: tb, level: k.level, portraitId: k.portraitId }]);
     }
     return map;
   }, [tables]);
@@ -130,7 +139,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
                 return (
                   <li key={h.id}>
                     <button type="button" className={picked === h.id ? 'hero-card on' : 'hero-card'} aria-pressed={picked === h.id} onClick={() => setPicked(picked === h.id ? null : h.id)}>
-                      <img className="hero-art" src={heroPortraitUrl(artOfDraft(h.spec)!)} alt="" loading="lazy" />
+                      <img className="hero-art" src={templateFace(h.spec, at)} alt="" loading="lazy" />
                       <b style={{ color: CLASS_INFO[h.spec.classId].color }}>{h.name}</b>
                       <small>{heroTitle({ className: CLASSES[h.spec.classId].name, gender: h.spec.gender, speciesId: h.spec.speciesId }, t)}</small>
                       <small className={at.length ? 'hero-where at' : 'hero-where'}>
@@ -178,7 +187,7 @@ function HeroPanel({ hero, at, tables, ready, full, onClose, onEdit, onCopy, onD
     <aside className="hero-panel" aria-label={hero.name}>
       <button type="button" className="hero-panel-x" onClick={onClose} aria-label={t('Close')} title={t('Close')}><Icon name="close" size={18} /></button>
       <header className="hero-panel-head">
-        <img className="hero-art" src={heroPortraitUrl(artOfDraft(spec)!)} alt="" />
+        <img className="hero-art" src={templateFace(spec, at)} alt="" />
         <div>
           <h3 style={{ color: CLASS_INFO[spec.classId].color }}>{hero.name}</h3>
           <small>{heroTitle({ className: CLASSES[spec.classId].name, gender: spec.gender, speciesId: spec.speciesId }, t)} · {t(BACKGROUNDS[spec.backgroundId].name)}</small>
