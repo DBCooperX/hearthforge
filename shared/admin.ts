@@ -300,7 +300,8 @@ export interface UsageReport {
 export interface LogLine { id: number; at: number; level: 'info' | 'warn' | 'error'; text: string }
 
 /** `files` is how many audio, icon and picture files the backup names; they are kept beside the backup, not in it. */
-export interface BackupInfo { name: string; at: number; sizeKb: number; tables: number; files: number }
+/** `sizeKb` is the whole backup, its data and every file it names; `ownKb` only what no other backup shares. A backup made before files were kept has 0 files. */
+export interface BackupInfo { name: string; at: number; sizeKb: number; ownKb: number; tables: number; files: number }
 
 // ---------------------------------------------------------------------------- the live playtest
 

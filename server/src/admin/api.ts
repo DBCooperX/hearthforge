@@ -723,15 +723,31 @@ export class AdminApi {
 
   private backups(): BackupInfo[] {
     if (!existsSync(this.backupDir)) return [];
-    return readdirSync(this.backupDir)
+    const sizes = new Map<string, number>();
+    const size = (rel: string) => {
+      let n = sizes.get(rel);
+      if (n === undefined) { try { n = statSync(join(this.mediaDir, rel)).size; } catch { n = 0; } sizes.set(rel, n); }
+      return n;
+    };
+    const rows = readdirSync(this.backupDir)
       .filter(backupNameOk)
       .map((name) => {
         const file = join(this.backupDir, name);
         const st = statSync(file);
-        // The number of tables sits near the start of the file; reading all of it for a list would be wasteful.
-        let tables = 0, files = 0;
-        try { const d = JSON.parse(readFileSync(file, 'utf8')) as { tables?: object }; tables = Object.keys(d.tables ?? {}).length; files = this.mediaOf(d).length; } catch { /* shown as 0 */ }
-        return { name, at: st.mtimeMs, sizeKb: Math.max(1, Math.round(st.size / 1024)), tables, files };
+        let tables = 0;
+        let media: string[] = [];
+        try { const d = JSON.parse(readFileSync(file, 'utf8')) as { tables?: object }; tables = Object.keys(d.tables ?? {}).length; media = this.mediaOf(d); } catch { /* shown as 0 */ }
+        return { name, at: st.mtimeMs, jsonBytes: st.size, tables, media };
+      });
+    // Files are shared between backups: the size of a backup counts all its files, "own" only the ones no other backup names.
+    const users = new Map<string, number>();
+    for (const r of rows) for (const rel of r.media) users.set(rel, (users.get(rel) ?? 0) + 1);
+    const kb = (bytes: number) => Math.max(1, Math.round(bytes / 1024));
+    return rows
+      .map((r) => {
+        const filesBytes = r.media.reduce((sum, rel) => sum + size(rel), 0);
+        const ownBytes = r.media.reduce((sum, rel) => sum + (users.get(rel) === 1 ? size(rel) : 0), 0);
+        return { name: r.name, at: r.at, sizeKb: kb(r.jsonBytes + filesBytes), ownKb: kb(r.jsonBytes + ownBytes), tables: r.tables, files: r.media.length };
       })
       .sort((a, b) => b.at - a.at);
   }

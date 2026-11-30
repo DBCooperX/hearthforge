@@ -918,6 +918,13 @@ function LogsPane({ fail }: PaneProps) {
 
 // ---------------------------------------------------------------------------- backups
 
+/** A backup size in kB, MB or GB. */
+function backupSize(kb: number, t: Translate): string {
+  if (kb < 1024) return `${kb} kB`;
+  if (kb < 1024 * 1024) return t('{n} MB', { n: (kb / 1024).toFixed(1) });
+  return `${(kb / 1024 / 1024).toFixed(2)} GB`;
+}
+
 function BackupsPane({ fail, say }: PaneProps) {
   const t = useT();
   const { lang } = useLang();
@@ -943,27 +950,29 @@ function BackupsPane({ fail, say }: PaneProps) {
         <input ref={file} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?${q}`, { raw: f }), restored); }); }} />
       </div>
       <label className="inn-check"><input type="checkbox" checked={settings} onChange={(e) => setSettings(e.target.checked)} />{t('When restoring, also take the settings and bans of the backup')}</label>
-      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings, bans, accounts and credits, and every file: the sounds, the icons and the painted pictures. It never holds the API key or passwords. The server makes one by itself every day and keeps the newest {n}. The files are kept only once however many backups name them, so a new day only adds what is new. A download is one zip, and restoring takes that zip (or an older .json).', { n: 14 })}</p>
+      <p className="muted small">{t('A backup holds every table with its heroes, story and world, the settings, bans, accounts and credits, and every file: the sounds, the icons and the painted pictures. It never holds the API key or passwords. The server makes one by itself every day and keeps the newest {n}. The files are kept only once however many backups name them, so a new day only adds what is new. Size counts the files too; "Only here" is what no other backup shares. Backups made before files were kept show none. A download is one zip, and restoring takes that zip (or an older .json).', { n: 14 })}</p>
       {list.length === 0 ? <p className="muted">{t('No backup on the server yet.')}</p> : (
-        <table className="inn-table">
-          <thead><tr><th>{t('Backup')}</th><th>{t('Made')}</th><th className="num">{t('Tables')}</th><th className="num">{t('Files')}</th><th className="num">{t('Size')}</th><th /></tr></thead>
-          <tbody>
-            {list.map((b) => (
-              <tr key={b.name}>
-                <td className="mono">{b.name.replace(/^hearthforge-|\.json$/g, '')}</td>
-                <td>{new Date(b.at).toLocaleString(lang)}</td>
-                <td className="num">{b.tables}</td>
-                <td className="num">{b.files}</td>
-                <td className="num">{b.sizeKb} kB</td>
-                <td className="inn-actions">
-                  <button type="button" disabled={busy} onClick={() => innArchive(b.name).catch(fail)}>{t('Download')}</button>
-                  <button type="button" disabled={busy} onClick={() => { void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?name=${encodeURIComponent(b.name)}${q}`, { method: 'POST' }), restored); }); }}>{t('Restore')}</button>
-                  <button type="button" className="link danger" disabled={busy} onClick={() => { void ask(t('Delete this backup?'), { danger: true }).then((yes) => { if (yes) void run(() => inn('/backup/delete', { body: { name: b.name } })); }); }}>{t('Delete')}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="inn-backups">
+          {list.map((b) => (
+            <div className="inn-backup" key={b.name}>
+              <div className="inn-backup-head">
+                <span className="mono">{b.name.replace(/^hearthforge-|\.json$/g, '')}</span>
+                <span className="muted small">{new Date(b.at).toLocaleString(lang)}</span>
+              </div>
+              <dl className="inn-backup-facts">
+                <div><dt>{t('Tables')}</dt><dd>{b.tables}</dd></div>
+                <div><dt>{t('Files')}</dt><dd>{b.files > 0 ? b.files : t('none')}</dd></div>
+                <div><dt>{t('Size')}</dt><dd>{backupSize(b.sizeKb, t)}</dd></div>
+                <div><dt>{t('Only here')}</dt><dd>{backupSize(b.ownKb, t)}</dd></div>
+              </dl>
+              <div className="inn-actions">
+                <button type="button" disabled={busy} onClick={() => innArchive(b.name).catch(fail)}>{t('Download')}</button>
+                <button type="button" disabled={busy} onClick={() => { void askRestore().then((yes) => { if (yes) void run(() => inn(`/restore?name=${encodeURIComponent(b.name)}${q}`, { method: 'POST' }), restored); }); }}>{t('Restore')}</button>
+                <button type="button" className="link danger" disabled={busy} onClick={() => { void ask(t('Delete this backup?'), { danger: true }).then((yes) => { if (yes) void run(() => inn('/backup/delete', { body: { name: b.name } })); }); }}>{t('Delete')}</button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
