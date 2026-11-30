@@ -14,6 +14,8 @@ import { NOW, WHEN_CASES, SINCE_CASES } from './prose-bank/time';
 import { TRAIT_CASES, NAMELESS_CASES, DEPART_CASES } from './prose-bank/people';
 import { LANGUAGE_CASES } from './prose-bank/language';
 import { MOTIF_CASES } from './prose-bank/motifs';
+import { EVENING_CASES } from './prose-bank/cues';
+import { eveningCues } from '../src/admin/liveplayCues';
 import { CAST_CASES, COMMON_CASES, GAME_NAME_CASES } from './prose-bank/names';
 import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
@@ -103,6 +105,10 @@ describe('prose bank: the light of the hour', () => {
       for (const w of c.hasNot ?? []) expect(cues).not.toContain(w);
     });
   }
+});
+
+describe('prose bank: evening cues in the playtest', () => {
+  for (const c of EVENING_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(eveningCues(c.text).length > 0).toBe(c.flagged));
 });
 
 it('lists the bugs of the bank that are still open', () => {

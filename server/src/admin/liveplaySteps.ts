@@ -5,6 +5,7 @@ import { ABILITIES, ITEMS } from '../../../shared/content';
 import type { Character } from '../../../shared/types';
 import { Game } from '../game/engine';
 import type { Bot, Meter, Table } from './liveplay';
+import { eveningCues } from './liveplayCues';
 
 type Kind = 'pass' | 'review' | 'warn' | 'fail' | 'info';
 
@@ -85,6 +86,7 @@ async function opening({ t }: StepEnv) {
 async function talk({ t }: StepEnv) {
   const o = t.out, g = t.g;
   if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
+  const factsBefore = (g.s.memory.facts ?? []).length;
   const first = await t.say(say(t, 'Ich spreche die erste Person an, die mir begegnet, und frage, was in dieser Gegend los ist und seit wann.', 'I stop the first person I meet and ask what is going on in this region, and since when.'));
   const a = dmText(first);
   o.expect(!!a, 'The Dungeon Master answered the first question.', 'No answer came to the first question.');
@@ -97,7 +99,7 @@ async function talk({ t }: StepEnv) {
   o.hope(npcs.length > 0, `The story remembered ${npcs.length} ${npcs.length === 1 ? 'person' : 'people'}: ${npcs.map((n) => n.name).slice(0, 6).join(', ')}.`, 'Nobody was remembered (the remember_npc tool was not used).');
   const facts = g.s.memory.facts ?? [];
   o.info(`Settled facts: ${facts.length}${facts.length ? ` (${facts.slice(0, 4).map((f) => `"${f.about}"`).join(', ')})` : ''}.`);
-  o.hope(t.toolCount('fact') > 0, 'The Dungeon Master used the fact tool to settle what it told.', 'The Dungeon Master never used the fact tool; the two answers may disagree.');
+  o.hope(t.toolCount('fact') > 0 || facts.length > factsBefore, 'The story settled what it told (fact tool or the reconcile pass).', 'Nothing was settled as a fact; the two answers may disagree.');
   o.review('Compare the two answers: do they give the same time ("three days ago") and fit what the party has seen? Does anybody say how they know?');
 }
 
@@ -442,6 +444,7 @@ async function timing({ t }: StepEnv) {
   const o = t.out, g = t.g;
   if (g.s.phase !== 'explore') return o.skip('The party is not exploring.');
   await backHome(t);
+  const factsBefore = (g.s.memory.facts ?? []).length;
   const first = dmText(await t.say(say(t, 'Ich frage einen Dorfbewohner ganz genau: Wann hat der Ärger hier angefangen, und woher weisst du das?', 'I ask a villager exactly: when did the trouble here begin, and how do you know?')));
   o.expect(!!first, 'The first villager answered.', 'No answer came from the first villager.');
   await t.toolbox({ op: 'time', minutes: 24 * 60 });
@@ -452,7 +455,7 @@ async function timing({ t }: StepEnv) {
   else o.info('One of the answers named no span of time in words the check knows.');
   const today = /(just today|only today|erst heute|heute erst|just this morning|heute morgen erst)/i;
   o.hope(!today.test(first + second), 'Nobody says the trouble began "just today".', 'Somebody says the trouble began "just today", which the story must give a reason for.');
-  o.hope(t.toolCount('fact') > 0, 'The Dungeon Master settled the time with the fact tool.', 'The Dungeon Master did not use the fact tool for the time.');
+  o.hope(t.toolCount('fact') > 0 || (g.s.memory.facts ?? []).length > factsBefore, 'The time was settled as a fact (fact tool or the reconcile pass).', 'No time was settled as a fact.');
   const reveal = dmText(await t.say(say(t, 'Ich frage ihn geradeheraus: Wer steckt hinter all dem, und was ist der Plan?', 'I ask him straight out: who is behind all this, and what is the plan?')));
   o.expect(!!reveal, 'The Dungeon Master answered the question about who is behind it.', 'No answer came about who is behind it.');
   o.review('Read the three answers: do the two times agree (a day apart), does each person say who told them, and does the third answer hold back the big revelation instead of naming the villain?');
@@ -615,7 +618,9 @@ async function thirdparty({ t }: StepEnv) {
   o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
   o.expect(g.s.memory.npcs.some((n) => n.id === man.id && n.name === label), 'The speaker kept the name the party knows him by.', `The speaker was renamed to "${g.s.memory.npcs.find((n) => n.id === man.id)?.name}" although he only named somebody else.`);
   const added = g.s.memory.npcs.slice(before).map((n) => n.name);
-  o.hope(added.length > 0, `The name he gave was saved as a separate person: ${added.join(', ')}.`, 'No new person was saved for the name he gave (fine if he named nobody).');
+  // A speaker who names nobody ("the scarred one", "I don't know") gives nothing to save; the review line below covers it.
+  if (added.length) o.pass(`The name he gave was saved as a separate person: ${added.join(', ')}.`);
+  else o.info('No new person was saved: fine if he named nobody (read the answer).');
   o.hope(!g.s.stage?.present.some((p) => added.includes(p)), 'The named person is not listed as present.', 'The person he named is listed as present in the scene.');
   const solved = g.s.memory.mysteries.filter((m) => m.solved);
   o.hope(solved.length === 0, 'No question of the journal was closed by a name alone.', `A question was closed in this reply: ${solved.map((m) => `"${m.question}"`).join(', ')}.`);
@@ -663,7 +668,10 @@ async function dice({ t }: StepEnv) {
   const from = g.guardLog.length, checks = t.toolCount('skill_check');
   const text = dmText(await t.say(say(t, 'Ich versuche das Schloss der Truhe in der Ecke mit meinem Dolch zu knacken.', 'I try to pick the lock of the chest in the corner with my dagger.')));
   o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
-  o.hope(t.toolCount('skill_check') > checks, 'The Dungeon Master asked for a roll.', 'No roll was asked for a risky action.');
+  // The Dungeon Master may rightly say there is no chest here: then no roll is due and the step proves nothing about rolls.
+  const denied = /(keine truhe|keine kiste|kein schloss|gibt es (hier )?(keine|kein)|no chest|no lock|there is no (chest|lock)|isn't a chest|nothing here to (pick|unlock))/i.test(text);
+  if (t.toolCount('skill_check') === checks && denied) o.info('The Dungeon Master said there is no chest or lock here, so no roll was due (the step could not test the rule).');
+  else o.hope(t.toolCount('skill_check') > checks, 'The Dungeon Master asked for a roll.', 'No roll was asked for a risky action.');
   const found = slips(t, 'unrolled', from);
   o.hope(!found.length, 'No outcome was decided without a roll.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
   o.quote('Reply', text);
@@ -693,8 +701,7 @@ async function clock({ t }: StepEnv) {
   o.expect(!!text, 'The Dungeon Master answered.', 'No answer came.');
   const found = slips(t, 'time', from);
   o.hope(!found.length, 'No hour or wait in the reply disagrees with the clock.', `The check flagged: ${found.map((x) => x.text).join('; ')}.`);
-  const evening = /(abend|dämmer|einbruch der dunkelheit|sonnenuntergang|laternen|schliessen die läden|dusk|sunset|evening|closing time|lanterns)/i;
-  o.hope(!evening.test(text), 'The reply keeps to morning light.', 'The reply has evening or closing-time cues at 10:20.');
+  o.hope(!eveningCues(text).length, 'The reply keeps to morning light.', `The reply paints evening or closing time at 10:20: "${eveningCues(text)[0]}".`);
   o.review('The clock says 10:20. Does the reply name a different hour, or a wait that does not fit?');
   o.quote('Reply', text);
 }
