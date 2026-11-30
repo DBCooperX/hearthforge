@@ -90,7 +90,11 @@ describe('where a saved hero plays', () => {
     room.handle(ws, { t: 'add_premade', premadeId: 'vex', name: '' });
     room.handle(ws, { t: 'add_template', templateId: 'hero_8' });
     return new Promise<void>((resolve) => setTimeout(() => {
-      expect(room.summary().kept).toEqual([{ templateId: 'hero_8', level: 1 }]);
+      expect(room.summary().kept).toEqual([{ templateId: 'hero_8', level: 1, portraitId: null }]);
+      // Once the hero has a painted portrait, My heroes shows that face instead of the drawn one.
+      const hero = room.game.s.characters.find((c) => c.templateId === 'hero_8')!;
+      hero.portraitId = 'abcdef0123456789ab';
+      expect(room.summary().kept).toEqual([{ templateId: 'hero_8', level: 1, portraitId: 'abcdef0123456789ab' }]);
       resolve();
     }, 50));
   });
