@@ -22,3 +22,8 @@ const DEATH = new RegExp(`(?<![\\p{L}])(?:${DEATH_WORDS.join('|')})(?![\\p{L}])`
 export function departureStatus(how: string): 'dead' | 'gone' {
   return DEATH.test(how) ? 'dead' : 'gone';
 }
+
+/** True when a name in the story uses the name of the game ("Dorn Hearthforge"). The game is not a person or a place of the world. */
+export function usesGameName(name: string): boolean {
+  return /hearth[\s\-_]*forge/i.test(name);
+}

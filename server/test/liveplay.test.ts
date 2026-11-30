@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PLAYTEST_STEPS } from '../../shared/admin';
 import { CAP_MAX, GuardedDM, LivePlay, PlaytestError, callCost, estimate, type Table } from '../src/admin/liveplay';
+import { playtest } from '../src/game/playtest';
+import { recover } from '../src/admin/liveplaySteps';
 import { Logs } from '../src/admin/logs';
 import { Usage, type UsageSample } from '../src/admin/usage';
 import { ScriptedDM } from '../src/dm/scripted';
@@ -90,6 +92,20 @@ describe('a run', () => {
     expect(table!.aborted).toBe(true);
     expect(usage.totals('', table!.id).calls).toBeGreaterThan(0);
     expect(play.plan().reports.map((r) => r.name)).toEqual([done.report]);
+  });
+
+  it('puts the party back to exploring after a surprise fight, so later steps do not skip', async () => {
+    const { play } = rig();
+    play.start({ steps: ['opening'], language: 'en', cap: 5, cheap: false });
+    await finished(play);
+    const t = table!;
+    t.aborted = false;
+    playtest(t.g, { op: 'fight', monsters: [{ id: 'goblin', count: 2 }], opening: 'ambush' });
+    expect(t.g.s.phase).toBe('combat');
+    const note = await recover(t);
+    expect(t.g.s.phase).toBe('explore');
+    expect(note).toMatch(/ended a fight/);
+    expect(await recover(t)).toBeNull();
   });
 
   it('opens the story, plays it in the chosen language and keeps the table out of the lobby', async () => {

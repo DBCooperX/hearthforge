@@ -13,7 +13,7 @@ export const SETTING_NAME = 'the Emberfall Vale';
 
 export const SETTING_PREMISE =
   'The Emberfall Vale is a frontier valley of farms, pine woods and old stone, a week from the nearest city. Its heart is the market town of Emberfall. ' +
-  'The Hearthforge, a few hours north-east of town, was once the finest smithy in the valley. Since its master Dorn Hearthforge vanished two winters ago, goblins led by a bugbear chief have moved into the cellars beneath it and raid the outlying farms. ' +
+  'The Cinderforge, a few hours north-east of town, was once the finest smithy in the valley. Since its master Dorn Cinderhand vanished two winters ago, goblins led by a bugbear chief have moved into the cellars beneath it and raid the outlying farms. ' +
   'Beyond that trouble the Vale is open country: a fishing village on the Greywater, a ruined watchtower where bandits are said to gather, a shrine in the Mosswood, and whatever else lies in the hills that nobody has mapped.';
 
 export interface GroupSpec {
@@ -66,11 +66,11 @@ export const SEED_LOCATIONS: SeedLocation[] = [
   },
   {
     id: 'gilded_anvil', name: 'The Gilded Anvil', kind: 'tavern', q: 10, r: 7, parentId: 'emberfall', known: true,
-    description: 'The busiest taproom in Emberfall, named for the gilt anvil over its door, a gift from the Hearthforge in better days. Rooms upstairs, stew on the fire, and every rumour in the Vale.',
+    description: 'The busiest taproom in Emberfall, named for the gilt anvil over its door, a gift from the Cinderforge in better days. Rooms upstairs, stew on the fire, and every rumour in the Vale.',
     appearance: 'A low-beamed tavern common room with a great stone hearth, a long oak bar worn smooth, copper mugs on hooks, a small gilded anvil mounted above the door, sawdust on the floor, firelight and candle lanterns.',
   },
   {
-    id: 'old_hearthforge', name: 'The Old Hearthforge', kind: 'dungeon', q: 14, r: 4, terrain: 'h', known: true, questId: 'warren',
+    id: 'old_hearthforge', name: 'The Old Cinderforge', kind: 'dungeon', q: 14, r: 4, terrain: 'h', known: true, questId: 'warren',
     description: 'The abandoned smithy on the hill road, its great chimney cold. A rope ladder in the cellar leads down into tunnels the goblins have made their warren.',
     appearance: 'A large abandoned stone smithy on a windswept hillside, a tall cold chimney, broken shutters, a sagging slate roof, rusted anvils in the yard, a dark cellar hatch standing open.',
     stages: [
@@ -114,7 +114,7 @@ export interface SeedNpc {
 export const SEED_NPCS: SeedNpc[] = [
   {
     id: 'marta', name: 'Marta Coppervein', role: 'innkeeper of The Gilded Anvil', disposition: 'friendly', locationId: 'gilded_anvil',
-    description: 'A broad-shouldered dwarf who hears everything said in her taproom and repeats about half of it. Her brother worked the Hearthforge bellows.',
+    description: 'A broad-shouldered dwarf who hears everything said in her taproom and repeats about half of it. Her brother worked the Cinderforge bellows.',
     appearance: 'A stout middle-aged dwarf woman with copper-red braids streaked grey, a flour-dusted leather apron, rolled sleeves, shrewd green eyes and a quick smile.',
   },
   {
@@ -147,7 +147,7 @@ interface SeedQuest {
 export const SEED_QUESTS: SeedQuest[] = [
   {
     id: 'warren', title: 'Silence the Warren',
-    summary: 'Goblins from the cellars under the Old Hearthforge are raiding the farms. Reeve Aldous Venn of Emberfall has posted a bounty for whoever ends it.',
+    summary: 'Goblins from the cellars under the Old Cinderforge are raiding the farms. Reeve Aldous Venn of Emberfall has posted a bounty for whoever ends it.',
     rewardXp: 300, rewardGold: 100,
   },
 ];

@@ -7,14 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { castNames, npcTraits, speechPlan, type CastMember } from '../../shared/npcVoices';
 import { parseWhen, since } from '../src/game/timeline';
 import { replyLanguage } from '../src/dm/reconcile';
-import { departureStatus, looksNameless } from '../src/game/prose';
+import { departureStatus, looksNameless, usesGameName } from '../src/game/prose';
 import { MOTIFS, isCommonName } from '../src/story/ledger';
 import { SPEAKER_CASES, SPEAKER_CAST, PLAN_CASES } from './prose-bank/speaker';
 import { NOW, WHEN_CASES, SINCE_CASES } from './prose-bank/time';
 import { TRAIT_CASES, NAMELESS_CASES, DEPART_CASES } from './prose-bank/people';
 import { LANGUAGE_CASES } from './prose-bank/language';
 import { MOTIF_CASES } from './prose-bank/motifs';
-import { CAST_CASES, COMMON_CASES } from './prose-bank/names';
+import { CAST_CASES, COMMON_CASES, GAME_NAME_CASES } from './prose-bank/names';
 import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
 
@@ -59,6 +59,7 @@ describe('prose bank: names a person is known by', () => {
       expect(Object.fromEntries([...got])).toEqual(c.names);
     });
   }
+  for (const c of GAME_NAME_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(usesGameName(c.name)).toBe(c.uses));
   for (const c of COMMON_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(isCommonName(c.name)).toBe(c.common));
   for (const c of NAMELESS_CASES) check(`${c.id}: "${c.name}"`, c.known, () => expect(looksNameless(c.name)).toBe(c.nameless));
 });

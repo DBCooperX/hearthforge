@@ -35,7 +35,7 @@ export function AdventureCards({ state, conn, world }: { state: GameState; conn:
 
   const where: Option[] = [
     { id: 'random', icon: 'random', label: t('A new region'), blurb: t('Its own country, towns, people and troubles, rolled from the seed. Nobody at the table knows it yet.') },
-    { id: 'classic', icon: 'classic', label: t('Classic: the Emberfall Vale'), blurb: t('The handcrafted valley around Emberfall and the Old Hearthforge. Only its wilderness changes with the seed.') },
+    { id: 'classic', icon: 'classic', label: t('Classic: the Emberfall Vale'), blurb: t('The handcrafted valley around Emberfall and the Old Cinderforge. Only its wilderness changes with the seed.') },
   ];
   const begin: Option[] = [
     { id: SURPRISE, icon: 'surprise', label: t('Surprise us'), blurb: t('The seed picks one of the openings. You find out when the story begins.') },

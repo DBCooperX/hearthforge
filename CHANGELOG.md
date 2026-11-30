@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### The live playtest runs every step
+- **Short walk.** The "walking by typing" step only goes to a building in town or a place on the next hex, never a trip across the region.
+- **Back to exploring.** Before each step the script ends a fight nobody asked for, revives a fallen party, waits out travel and walks the party home, so one ambush no longer skips the rest.
+- **The game's name is not a name in the story.** The classic world's smithy is now "The Old Cinderforge" (smith Dorn Cinderhand, German "Aschenschmiede"); the Dungeon Master gets an error when it tries to name a new person or place "Hearthforge". Saved games keep their names.
+
 ### Cheaper Dungeon Master, same story
 - **Longer cache.** The table description and the transcript now stay in the Claude prompt cache for an hour (was five minutes), so slow turns no longer pay to send the whole transcript again. `HEARTHFORGE_DM_CACHE_TTL=5m` goes back to the old behaviour.
 - **German tables.** The lists of German creature and item names moved behind the cached part, so new loot or a new monster no longer rewrites the transcript in the cache. The models, prompts and story text stay the same.

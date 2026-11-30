@@ -109,10 +109,10 @@ describe('zone maps', () => {
     g.journeyTo('old_hearthforge');
     let z = zoneOf(g, 'old_hearthforge');
     expect(z.style.ground).toBe('underground');
-    expect(names(z)).toEqual(['The Old Hearthforge', 'Rat-Gnawed Storeroom']);
+    expect(names(z)).toEqual(['The Old Cinderforge', 'Rat-Gnawed Storeroom']);
     forge.cleared = 2;
     z = zoneOf(g, 'old_hearthforge');
-    expect(names(z)).toEqual(['The Old Hearthforge', 'Rat-Gnawed Storeroom', 'Goblin Guardroom', 'Old Crypt']);
+    expect(names(z)).toEqual(['The Old Cinderforge', 'Rat-Gnawed Storeroom', 'Goblin Guardroom', 'Old Crypt']);
     expect(z.spots.map((s) => !!s.cleared)).toEqual([false, true, true, false]);
     expect(z.spots[3].links).toEqual([z.spots[2].id]);
   });
