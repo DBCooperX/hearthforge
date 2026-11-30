@@ -289,6 +289,8 @@ export interface UsageReport {
   days: ({ day: string } & UsageTotals)[];
   models: ({ model: string } & UsageTotals)[];
   tables: ({ table: string; title: string } & UsageTotals)[];
+  /** The Dungeon Master's tokens by what the call was for, since this list began. */
+  tasks?: ({ task: string } & UsageTotals)[];
   total: UsageTotals;
   money: Money;
   /** Dollars per million tokens the estimate uses. */

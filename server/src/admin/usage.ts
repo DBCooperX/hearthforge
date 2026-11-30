@@ -28,11 +28,15 @@ export interface UsageSample {
   cacheWrite: number;
   /** The part of cacheWrite that keeps for an hour. */
   cacheWrite1h?: number;
+  /** What the call was for, one of TASKS (see dm/claude.ts), for the cost-by-task list. */
+  task?: string;
 }
 
 type Counts = [calls: number, input: number, output: number, cacheRead: number, cacheWrite: number, cacheWrite1h?: number];
 /** day -> table -> model -> counts */
 type Book = Record<string, Record<string, Record<string, Counts>>>;
+/** day -> task -> model -> counts */
+type TaskBook = Record<string, Record<string, Record<string, Counts>>>;
 
 const priceOf = (model: string) => PRICES.find((p) => model === p.model || model.startsWith(`${p.model}-`));
 
@@ -73,6 +77,8 @@ export class Usage {
   private book: Book;
   private extraFile: string;
   private extras: Extras;
+  private taskFile: string;
+  private tasks: TaskBook;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(dataDir: string, private now: () => number = Date.now) {
@@ -80,6 +86,8 @@ export class Usage {
     this.book = readJson<Book>(this.file, {});
     this.extraFile = join(dataDir, 'usage-extras.json');
     this.extras = readJson<Extras>(this.extraFile, {});
+    this.taskFile = join(dataDir, 'usage-tasks.json');
+    this.tasks = readJson<TaskBook>(this.taskFile, {});
   }
 
   /** Book what a picture or a narrator line cost at a table, so it counts with the Dungeon Master's tokens. */
@@ -106,6 +114,10 @@ export class Usage {
     const day = ((this.book[dayOf(this.now())] ??= {})[u.table] ??= {});
     const c = (day[u.model] ??= [0, 0, 0, 0, 0]);
     c[0] += 1; c[1] += u.input || 0; c[2] += u.output || 0; c[3] += u.cacheRead || 0; c[4] += u.cacheWrite || 0; c[5] = (c[5] ?? 0) + (u.cacheWrite1h || 0);
+    // The same numbers once more by what the call was for. Costs from before this list existed are not in it.
+    const t = ((this.tasks[dayOf(this.now())] ??= {})[u.task || 'Other'] ??= {});
+    const k = (t[u.model] ??= [0, 0, 0, 0, 0]);
+    k[0] += 1; k[1] += u.input || 0; k[2] += u.output || 0; k[3] += u.cacheRead || 0; k[4] += u.cacheWrite || 0; k[5] = (k[5] ?? 0) + (u.cacheWrite1h || 0);
     this.schedule();
   }
 
@@ -113,7 +125,9 @@ export class Usage {
     const oldest = dayOf(this.now() - KEEP_DAYS * 86400000);
     for (const day of Object.keys(this.book)) if (day < oldest) delete this.book[day];
     for (const day of Object.keys(this.extras)) if (day < oldest) delete this.extras[day];
+    for (const day of Object.keys(this.tasks)) if (day < oldest) delete this.tasks[day];
     try { writePrivate(this.file, JSON.stringify(this.book)); } catch (err) { console.error('[usage] could not be saved:', err); }
+    try { writePrivate(this.taskFile, JSON.stringify(this.tasks)); } catch (err) { console.error('[usage] could not be saved:', err); }
     try { writePrivate(this.extraFile, JSON.stringify(this.extras)); } catch (err) { console.error('[usage] could not be saved:', err); }
   }
 
@@ -142,6 +156,8 @@ export class Usage {
         }
       }
     }
+    const tasks = new Map<string, UsageTotals>();
+    for (const perTask of Object.values(this.tasks)) for (const [task, perModel] of Object.entries(perTask)) for (const [model, c] of Object.entries(perModel)) add(slot(tasks, task), model, c);
     this.eachExtra((day, table, kind, c) => {
       addExtra(slot(days, day), kind, c); addExtra(slot(tables, table), kind, c); addExtra(slot(models, kind), kind, c); addExtra(total, kind, c);
     });
@@ -150,6 +166,7 @@ export class Usage {
       days: [...days].map(([day, t]) => ({ day, ...t })).sort((a, b) => (a.day < b.day ? 1 : -1)),
       models: [...models].map(([model, t]) => ({ model, ...t })).sort(byCost),
       tables: [...tables].map(([table, t]) => ({ table, title: titleOf(table), ...t })).sort(byCost),
+      tasks: [...tasks].map(([task, t]) => ({ task, ...t })).sort(byCost),
       total,
       prices: PRICES,
     };

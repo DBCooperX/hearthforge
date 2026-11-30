@@ -13,7 +13,7 @@ import { MONSTERS } from '../data/monsters';
 import { COMPANION_TEMPLATE_IDS } from '../../../shared/companions';
 import { difficulty, findMonsters, monsterLine, resolveMonster } from '../data/monsterSearch';
 import type { Beat, Game, Monster, MonsterIntent, Opening } from '../game/engine';
-import { DM_SYSTEM_PROMPT, describeBeats, describeCombat, describeTable, describeWorld, fightBudget, genderRoster, transcriptLines } from './context';
+import { DM_SYSTEM_PROMPT, describeBeats, describeCombat, describeTable, describeWorld, fightBudget, genderRoster, namesNote, transcriptLines } from './context';
 import { resolveModels, storyTier, tierForBeats, tierForMonsters, tierForReply, type ModelConfig, type Tier } from './models';
 import { defaultActions, scriptedScene } from './scripted';
 import type { DungeonMaster, MonsterActor, PlayerLine, Scene } from './types';
@@ -35,6 +35,18 @@ import { findSound, moodSound, orderSound, playSound, soundState } from '../game
 type Msg = Anthropic.Beta.BetaMessageParam;
 type Tool = Anthropic.Beta.BetaTool;
 type Block = Anthropic.Beta.BetaTextBlockParam;
+
+/** What a call was for, as the Innkeeper's cost list names it. */
+export function taskOf(purpose: string): string {
+  if (purpose === 'reply' || purpose === 'question') return 'Player replies';
+  if (purpose === 'monsters') return 'Monster turns';
+  if (purpose === 'reconcile') return 'After-reply check';
+  if (purpose === 'recap' || purpose === 'camp talk') return 'Recaps and camp talk';
+  if (purpose === 'world' || purpose === 'campaign') return 'World and campaign';
+  if (purpose === 'memory summary') return 'Journal summary';
+  if (purpose.startsWith('narrate')) return 'Story narration';
+  return 'Other';
+}
 type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** Models that accept the server-side refusal fallback parameter. */
@@ -407,7 +419,7 @@ export class ClaudeDM implements DungeonMaster {
       }
       // Every call is counted, whatever comes of it: it was paid for.
       const u = response.usage;
-      this.onUsage?.({ table: game.s.room, model: response.model || model, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0, cacheWrite1h: u?.cache_creation?.ephemeral_1h_input_tokens ?? 0 });
+      this.onUsage?.({ table: game.s.room, model: response.model || model, input: u?.input_tokens ?? 0, output: u?.output_tokens ?? 0, cacheRead: u?.cache_read_input_tokens ?? 0, cacheWrite: u?.cache_creation_input_tokens ?? 0, cacheWrite1h: u?.cache_creation?.ephemeral_1h_input_tokens ?? 0, task: taskOf(purpose) });
       if (response.stop_reason === 'refusal') {
         console.warn('[dm] request declined:', response.stop_details?.category ?? 'unknown');
         return { text: null, scene: null };
@@ -613,7 +625,9 @@ export class ClaudeDM implements DungeonMaster {
    * after the transcript let the next turn read both from the cache; the tool loop caches the rest as it goes.
    */
   private turn(game: Game, ask: string, opts: { state?: string; recent?: number } = {}): Block[] {
-    const mark = { type: 'ephemeral' as const };
+    // Players read and type for minutes between turns, so the fixed part and the transcript keep for the same hour as
+    // the system prompt. Longer-lived breakpoints must come before shorter ones; the automatic one at the end is 5 minutes.
+    const mark = { type: 'ephemeral' as const, ttl: this.cacheTtl };
     const blocks: Block[] = [{ type: 'text', text: `About this table:\n${describeTable(game)}\n`, cache_control: mark }];
     const lines = transcriptLines(game, opts.recent ?? 28);
     if (lines.length) {
@@ -621,7 +635,8 @@ export class ClaudeDM implements DungeonMaster {
       for (const line of lines) blocks.push({ type: 'text', text: `${line}\n` });
       blocks[blocks.length - 1].cache_control = mark;
     } else blocks.push({ type: 'text', text: 'Recent play: (nothing yet)\n' });
-    blocks.push({ type: 'text', text: `\nCurrent state:\n${opts.state ?? this.situation(game)}\n\n${ask}` });
+    const names = namesNote(game);
+    blocks.push({ type: 'text', text: `\nCurrent state:\n${names ? `${names}\n\n` : ''}${opts.state ?? this.situation(game)}\n\n${ask}` });
     return blocks;
   }
 

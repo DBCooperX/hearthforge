@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Cheaper Dungeon Master, same story
+- **Longer cache.** The table description and the transcript now stay in the Claude prompt cache for an hour (was five minutes), so slow turns no longer pay to send the whole transcript again. `HEARTHFORGE_DM_CACHE_TTL=5m` goes back to the old behaviour.
+- **German tables.** The lists of German creature and item names moved behind the cached part, so new loot or a new monster no longer rewrites the transcript in the cache. The models, prompts and story text stay the same.
+- **Innkeeper → AI costs → By task** shows what the Dungeon Master's tokens went to (story, replies, monster turns, after-reply check, recaps, world, journal). It starts counting with this version.
+
 ### Marches, camp scenes and rests that match the story
 - A march to a place the story invents (a waystone outside the city) now creates that place on the map and moves the party there, within four hexes. Before, the reply said "you march" and the party stayed in the city because the place did not exist.
 - A long rest the Dungeon Master calls after the night was already told (04:00 to 10:00) no longer adds a fresh 8 hours; it only refreshes the party. Rests from the toolbox still sleep the whole night.
