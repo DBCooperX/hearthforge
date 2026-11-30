@@ -146,7 +146,7 @@ Answer with one JSON object and nothing else. Every field is optional:
 - unmentioned: only things the tools above changed (an item given or taken, gold paid or received) that the reply does not show at all. Leave out when the reply mentions them in any words.
 - promised: only a clear promise, debt, threat or deadline between a named person and the party ("bring me the herbs by dawn", "I owe you 50 gold", "leave town or else"), at most 2, not already listed above.
 - kept: ids from the open promises listed above that the reply shows done, paid, broken or void.
-- daypart: what the scene itself shows: long shadows, lanterns, traders packing up and shops closing mean dusk or evening; a busy market and high sun mean morning, midday or afternoon. Leave out when nothing shows.
+- daypart: what the scene itself shows: long shadows, lanterns, traders packing up and shops closing mean dusk or evening; a busy market and high sun mean morning, midday or afternoon. Only the moment the scene is playing now: a remembered or told "last night", "heute Nacht" or "gestern Abend" shows nothing. Leave out when nothing shows.
 - clock: only when the reply names the hour as now ("the bell strikes eleven", "it is half past ten"). A vague "morning" is not a clock time.
 - wait: only when the reply says how long is left until an event ("nine hours until the pickup"), counted in minutes.
 - stated: only when the reply names a number or condition for a hero (hit points or spell points left, poisoned, prone). Leave out vague wounds.

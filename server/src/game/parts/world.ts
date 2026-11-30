@@ -10,6 +10,9 @@ import { enterPlace } from '../zone';
 
 import { GameError, InternalState, STORY_TRAVEL_HEXES, type Game } from '../engine';
 
+/** A walk the story tells inside one hex (to the tavern, across the village) takes a few minutes of the clock. */
+export const STORY_WALK_MINUTES = 5;
+
 export class WorldPart {
   // ------------------------------------------------------------------ world
 
@@ -73,13 +76,14 @@ export class WorldPart {
   }
 
   /** Step into a known place in the party's hex, such as a tavern in town. */
-  goTo(this: Game, locationId: string) {
+  goTo(this: Game, locationId: string, walkMinutes = 0) {
     this.needExplore();
     const loc = this.location(locationId);
     if (!loc || !loc.discovered) throw new GameError(this.t`You do not know that place`);
     if (!sameHex(loc, this.world.party)) throw new GameError(this.t`${loc.name} is not here. Travel there on the map.`);
     if (this.world.placeId === loc.id) return;
     this.log('system', this.t`The party heads to ${loc.name}.`, { event: { type: 'travel' } });
+    this.advanceTime(walkMinutes);
     this.arriveAt(loc);
   }
 
@@ -92,8 +96,8 @@ export class WorldPart {
   journeyTo(this: Game, ref: string) {
     const { loc, route } = this.planJourney(ref);
     if (!route) {
-      this.goTo(loc.id);
-      return { now_at: loc.name, moved: true, minutes: 0 };
+      this.goTo(loc.id, STORY_WALK_MINUTES);
+      return { now_at: loc.name, moved: true, minutes: STORY_WALK_MINUTES };
     }
     return this.makeJourney(loc, route);
   }
@@ -106,8 +110,8 @@ export class WorldPart {
   proposeJourney(this: Game, ref: string) {
     const { loc, route } = this.planJourney(ref);
     if (!route) {
-      this.goTo(loc.id);
-      return { now_at: loc.name, moved: true, minutes: 0 };
+      this.goTo(loc.id, STORY_WALK_MINUTES);
+      return { now_at: loc.name, moved: true, minutes: STORY_WALK_MINUTES };
     }
     this.s.trip = { locationId: loc.id, yes: [] };
     return {
@@ -127,7 +131,7 @@ export class WorldPart {
     const key = ref.trim().toLowerCase();
     const loc = w.locations.find((l) => l.discovered && (l.id.toLowerCase() === key || l.name.toLowerCase() === key));
     if (!loc) throw new GameError(`No known place "${ref}".`);
-    if (w.placeId === loc.id || sameHex(loc, w.party)) { this.goTo(loc.id); return { now_at: loc.name, moved: true, minutes: 0 }; }
+    if (w.placeId === loc.id || sameHex(loc, w.party)) { this.goTo(loc.id, STORY_WALK_MINUTES); return { now_at: loc.name, moved: true, minutes: STORY_WALK_MINUTES }; }
     const route = findRoute(w.width, w.height, (h) => trueTerrain(w, h), w.party, loc);
     if (!route) throw new GameError(`There is no way on foot to ${loc.name}.`);
     if (route.length > STORY_TRAVEL_HEXES) throw new GameError(`${loc.name} is ${route.length * HEX_MILES} miles away: more than a story trip.`);

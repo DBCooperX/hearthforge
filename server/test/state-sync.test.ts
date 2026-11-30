@@ -338,3 +338,18 @@ describe('DM tools for travel, rest and gear', () => {
     expect(g.s.shortRestsLeft).toBe(rests);
   });
 });
+
+describe('a walk the story tells inside one hex', () => {
+  it('takes a few minutes of the clock, while a click on the map stays free', () => {
+    const g = newGame();
+    g.goTo('gilded_anvil');
+    const loc = g.world.locations.find((l) => l.id !== 'gilded_anvil' && l.discovered && l.q === g.world.party.q && l.r === g.world.party.r);
+    expect(loc).toBeTruthy();
+    if (!loc) return;
+    const t0 = g.world.minutes;
+    expect(g.journeyTo(loc.id)).toMatchObject({ moved: true, minutes: 5 });
+    expect(g.world.minutes).toBe(t0 + 5);
+    g.goTo('gilded_anvil');
+    expect(g.world.minutes).toBe(t0 + 5);
+  });
+});

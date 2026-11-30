@@ -21,6 +21,7 @@ import { RECONCILE_SYSTEM, applyFindings, parseFindings, reconcilePrompt, type T
 import type { UsageSample } from '../admin/usage';
 import { logEvent, secret } from '../game/timeline';
 import { settleFact } from '../game/facts';
+import { STORY_WALK_MINUTES } from '../game/parts/world';
 import { CAMPAIGN_TOOL_DESCRIPTION, campaignTool } from '../campaign/prompt';
 import { readCampaign } from '../campaign/digest';
 import type { Book } from '../campaign/read';
@@ -535,7 +536,7 @@ export class ClaudeDM implements DungeonMaster {
             game.dropBeats('combat_start');
             return { started: true, enemies: game.s.monsters.map((m) => m.name), note: 'Combat has begun on the battle map. Describe its opening in the scene and suggest no actions.' };
           case 'move_to_place':
-            game.goTo(String(i.location_id));
+            game.goTo(String(i.location_id), STORY_WALK_MINUTES);
             game.dropBeats('arrive'); // the DM is already narrating this arrival
             return { now_at: game.place()?.name, ...placePictureHint(game), people_here: game.presentNpcs().map((n) => `${n.name} (${n.role})`) };
           case 'set_stage':
