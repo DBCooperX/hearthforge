@@ -1,6 +1,7 @@
 // Overworld state and procedural generation. The server keeps the true terrain;
 // players (and the route planner) only ever see hexes they have explored.
 
+import type { FightNote } from './aftermath';
 import type { WeatherOverride } from '../../../shared/weather';
 import { HEX_MILES, UNKNOWN, direction, findRoute, hexDistance, neighbors, type Hex, type TerrainCode } from '../../../shared/hex';
 import type { Deed, Location, Mystery, Npc, Quest } from '../../../shared/types';
@@ -88,6 +89,8 @@ export interface MemoryState {
   handouts: Handout[];
   /** Promises, debts, threats and deadlines still open, taken from the story by the check of each reply. Missing in older saves. */
   promises?: { id: string; who: string; what: string; day: number }[];
+  /** The last few won fights and how the story closed each, newest last. Missing in older saves. */
+  fights?: FightNote[];
 }
 
 /** Where and how this table's story is set. Saved with the game; tables from before start options have none. */

@@ -20,6 +20,8 @@ import { CAST_CASES, COMMON_CASES, GAME_NAME_CASES, TAKEN_CASES } from './prose-
 import { nameWords } from '../src/data/nameSeeds';
 import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
+import { REPEAT_CASES, STALL_CASES } from './prose-bank/aftermath';
+import { repeatedFoes, stallSentences } from '../src/game/aftermath';
 
 const stillBroken: string[] = [];
 
@@ -107,6 +109,11 @@ describe('prose bank: the light of the hour', () => {
       for (const w of c.hasNot ?? []) expect(cues).not.toContain(w);
     });
   }
+});
+
+describe('prose bank: how a fight is closed in the story', () => {
+  for (const c of STALL_CASES) check(`${c.id}: ${c.note}`, c.known, () => expect(stallSentences(c.text).length > 0).toBe(c.cue));
+  for (const c of REPEAT_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(repeatedFoes(c.fights)).toBe(c.repeat));
 });
 
 describe('prose bank: evening cues in the playtest', () => {
