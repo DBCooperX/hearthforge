@@ -7,11 +7,12 @@ import { describe, expect, it } from 'vitest';
 import { castNames, npcTraits, speechPlan, type CastMember } from '../../shared/npcVoices';
 import { parseWhen, since } from '../src/game/timeline';
 import { replyLanguage } from '../src/dm/reconcile';
-import { departureStatus, looksNameless, usesGameName } from '../src/game/prose';
+import { cleanQuestText, departureStatus, looksNameless, usesGameName } from '../src/game/prose';
 import { MOTIFS, isCommonName } from '../src/story/ledger';
 import { SPEAKER_CASES, SPEAKER_CAST, PLAN_CASES } from './prose-bank/speaker';
 import { NOW, WHEN_CASES, SINCE_CASES } from './prose-bank/time';
 import { TRAIT_CASES, NAMELESS_CASES, DEPART_CASES } from './prose-bank/people';
+import { QUEST_TEXT_CASES } from './prose-bank/quests';
 import { LANGUAGE_CASES } from './prose-bank/language';
 import { MOTIF_CASES } from './prose-bank/motifs';
 import { EVENING_CASES } from './prose-bank/cues';
@@ -66,6 +67,10 @@ describe('prose bank: names a person is known by', () => {
   for (const c of COMMON_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(isCommonName(c.name)).toBe(c.common));
   for (const c of TAKEN_CASES) check(`${c.id}: ${JSON.stringify(c.names)}`, undefined, () => expect([...nameWords(c.names)].sort()).toEqual([...c.words].sort()));
   for (const c of NAMELESS_CASES) check(`${c.id}: "${c.name}"`, c.known, () => expect(looksNameless(c.name)).toBe(c.nameless));
+});
+
+describe('prose bank: quest texts', () => {
+  for (const c of QUEST_TEXT_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(cleanQuestText(c.text, c.min)).toBe(c.clean));
 });
 
 describe('prose bank: how a person left', () => {
