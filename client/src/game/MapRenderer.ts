@@ -6,6 +6,9 @@
 // tilted plane with perspective, and stands every creature on it as a miniature with a base and a
 // shadow. Effects and numbers are projected from map coordinates, so they work in both.
 import { Application, Container, Graphics, PerspectiveMesh, Rectangle, RenderTexture, Sprite, Text, Texture } from 'pixi.js';
+import { StandingWalls, type FigureBox } from './standingWalls';
+import { lightPoolCanvas, softShade, warmth } from './boardLight';
+import { sconceSpot } from './wallShapes';
 import type { AreaFx, GameState, LogEntry } from '../../../shared/types';
 import { ABILITIES } from '../../../shared/content';
 import { TILE, packSprites, spriteCanvas } from './sprites';
@@ -322,11 +325,21 @@ export class MapRenderer {
   private tileLayer = new Container();
   private overlay = new Graphics();
   /** Darkness and dim light, seen through the eyes of the selected hero. Redrawn when the state changes. */
-  private shade = new Graphics();
+  private shade = new Sprite(Texture.EMPTY);
+  private shadeCanvas: HTMLCanvasElement | null = null;
+  private shadeTex: Texture | null = null;
   /** How dark each square looks (0 to 1), for tinting the miniatures that stand on it. */
   private shadeAt: number[] = [];
-  /** Flames and glows, flickering every frame. */
+  /** Flames and glows, flickering every frame: warm pools of light added onto the board, flames on top. */
   private glow = new Graphics();
+  private pools = new Container();
+  private poolTex: Texture | null = null;
+  /** 2.5D: the walls standing up, the dark line where they meet the floor, flames on walls and posts, dust in the air. */
+  private walls: StandingWalls | null = null;
+  private wallFoot = new Graphics();
+  private flames: Graphics[] = [];
+  private motes = new Graphics();
+  private dust: { x: number; y: number; h: number; vx: number; vy: number; ph: number }[] = [];
   private entLayer = new Container();
   private tiles: Sprite[] = [];
   private ents = new Map<string, Ent>();
@@ -424,13 +437,13 @@ export class MapRenderer {
     await this.app.init({ resizeTo: host, background: 0x0c0a0e, antialias: this.tilt, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2) });
     if (this.destroyed) { this.app.destroy(true); return; }
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.tileLayer, this.shade, this.glow, this.overlay, this.propLayer, this.entLayer);
+    this.world.addChild(this.tileLayer, this.wallFoot, this.shade, this.pools, this.glow, this.overlay, this.propLayer, this.entLayer);
     if (this.tilt) {
       // The flat map is only painted into the ground texture; the stage shows it tilted.
       this.entLayer.visible = false;
       this.shadeSprite.texture = vignette();
       this.standLayer.sortableChildren = true;
-      this.app.stage.addChild(this.slab, this.standLayer, this.shadeSprite, this.plateLayer, this.fx.layer, this.floatLayer);
+      this.app.stage.addChild(this.slab, this.standLayer, this.motes, this.shadeSprite, this.plateLayer, this.fx.layer, this.floatLayer);
       const img = new Image();
       img.onload = () => {
         if (this.destroyed) return;
@@ -477,6 +490,8 @@ export class MapRenderer {
     if (this.ready) {
       this.groundRT?.destroy(true);
       this.paintedTex?.destroy(true);
+      this.walls?.destroy();
+      this.shadeTex?.destroy(true);
       this.app.destroy(true, { children: true });
     }
   }
@@ -540,6 +555,7 @@ export class MapRenderer {
       this.tileLayer.addChild(this.groundSprite);
     }
     this.buildProps(state);
+    this.buildWalls(state);
     for (let y = 0; y < state.map.height; y++) {
       for (let x = 0; x < state.map.width; x++) {
         const s = new Sprite(tex('floor0'));
@@ -625,18 +641,135 @@ export class MapRenderer {
     for (const p of this.props) p.sprite.tint = mixColor(0xffffff, 0x2a2c38, Math.min(0.85, this.shadeAt[p.y * w + p.x] ?? 0));
   }
 
-  /** 2.5D: stand the props on the tilted board, and let any that would hide a figure behind it go see-through. */
-  private tiltProps(cam: TiltCam, dt: number) {
-    if (!this.props.length) return;
-    const sw = this.app.screen.width, sh = this.app.screen.height;
-    // Where the figures are on screen: foot and the box they take up.
-    const figs: { x0: number; x1: number; y0: number; foot: number }[] = [];
+  /**
+   * 2.5D: every wall square stands up as a block, whatever the board. A soft dark line is painted on the floor where
+   * the walls meet it, so they sit on the ground instead of floating.
+   */
+  private buildWalls(state: GameState) {
+    this.walls?.destroy();
+    this.walls = null;
+    for (const f of this.flames) f.destroy();
+    this.flames = [];
+    this.wallFoot.clear();
+    if (!this.tilt) return;
+    const rows = state.map.rows;
+    this.walls = new StandingWalls(this.standLayer, rows, state.map.biome ?? 'dungeon');
+    if (!this.walls.count) return;
+    const g = this.wallFoot;
+    const wall = (x: number, y: number) => rows[y]?.[x] === '#';
+    for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
+      if (!wall(x, y)) continue;
+      // Three bands, darkest against the wall: a cheap soft contact shadow.
+      for (const [d, a] of [[0.12, 0.2], [0.24, 0.12], [0.4, 0.07]] as const) {
+        if (!wall(x, y + 1) && y + 1 < rows.length) g.rect(x * TILE, (y + 1) * TILE, TILE, d * TILE).fill({ color: 0x07050a, alpha: a });
+        if (!wall(x + 1, y)) g.rect((x + 1) * TILE, y * TILE, d * TILE, TILE).fill({ color: 0x07050a, alpha: a });
+        if (!wall(x - 1, y)) g.rect((x - d) * TILE, y * TILE, d * TILE, TILE).fill({ color: 0x07050a, alpha: a });
+      }
+    }
+  }
+
+  /** Where the figures stand on screen, for walls and props that should not hide them. */
+  private figureBoxes(): FigureBox[] {
+    const figs: FigureBox[] = [];
     for (const e of this.ents.values()) {
       const st = e.stand;
       if (!st || !st.root.visible) continue;
       const k = st.root.scale.y, half = (e.size * TILE * 0.6) * k;
       figs.push({ x0: st.root.x - half, x1: st.root.x + half, y0: st.root.y - st.figH * k, foot: st.root.y });
     }
+    return figs;
+  }
+
+  /** Warm light from every flame reaching a point on the board (in squares), flickering with the flames. */
+  private warmAt(state: GameState, x: number, y: number): number {
+    if (state.phase !== 'combat' || (state.light?.ambient ?? 'bright') === 'bright') return 0;
+    let w = 0;
+    for (const [i, src] of (state.light?.sources ?? []).entries()) {
+      const k = LIGHT_KINDS[src.kind];
+      if (!k || src.kind === 'glow') continue;
+      const holder = src.holder ? this.ents.get(src.holder) : undefined;
+      const sx = (holder ? holder.x : src.x) + 0.5, sy = (holder ? holder.y : src.y) + 0.5;
+      w = Math.max(w, warmth(Math.hypot(x - sx, y - sy), (k.bright + k.dim) / 5 * 0.7) * this.flicker(i));
+    }
+    return w;
+  }
+
+  private flicker(i: number): number {
+    return this.reduced ? 1 : 0.85 + 0.15 * Math.sin(this.pulse * 9 + i * 1.7) * Math.sin(this.pulse * 5.3 + i);
+  }
+
+  /** 2.5D: the standing walls, the flames on walls and posts, and dust hanging in the light. */
+  private tiltWalls(cam: TiltCam, dt: number, state: GameState) {
+    const sw = this.app.screen.width, sh = this.app.screen.height;
+    const w = state.map.width;
+    if (this.walls && this.groundRT) {
+      const hov = this.hover ? project(cam, (this.hover.x + 0.5) * TILE, (this.hover.y + 0.5) * TILE, 0) : null;
+      this.walls.update(cam, this.groundRT, { w: sw, h: sh }, this.figureBoxes(), hov, {
+        dark: (x, y) => this.shadeAt[y * w + x] ?? 0,
+        warm: (x, y) => this.warmAt(state, x, y),
+      }, dt, this.reduced);
+    }
+    // Flames that belong to the place stand up: on their wall, on a lamp post, in a brazier or a fire.
+    const lit = state.phase === 'combat' && (state.light?.ambient ?? 'bright') !== 'bright';
+    const fixed = lit ? (state.light?.sources ?? []).map((src, i) => ({ src, i })).filter(({ src }) => !src.holder && src.kind !== 'glow' && LIGHT_KINDS[src.kind]) : [];
+    while (this.flames.length < fixed.length) { const g = new Graphics(); this.standLayer.addChild(g); this.flames.push(g); }
+    this.flames.forEach((g, n) => { g.visible = n < fixed.length; g.clear(); });
+    fixed.forEach(({ src, i }, n) => {
+      const g = this.flames[n];
+      const wallH = this.walls?.heightAt(src.x, src.y) ?? 0;
+      const spot = wallH > 0 ? sconceSpot(state.map.rows, src.x, src.y, wallH) : null;
+      const h = spot ? spot.h : src.kind === 'lamp' ? 1.15 : src.kind === 'brazier' ? 0.42 : 0.08;
+      const px = spot ? spot.x : src.x + 0.5, py = spot ? spot.y : src.y + 0.5;
+      const at = project(cam, px * TILE, py * TILE, h * TILE);
+      const foot = project(cam, px * TILE, py * TILE, 0);
+      const k = cam.k * at.s;
+      const fl = this.flicker(i);
+      g.zIndex = spot ? (this.walls?.zAt(src.x, src.y) ?? foot.y) + 0.2 : foot.y;
+      // What holds the flame.
+      if (spot && spot.side !== 'top') g.moveTo(at.x, at.y + 1.2 * k).lineTo(at.x, at.y + 3.4 * k).stroke({ width: Math.max(1, 0.9 * k), color: 0x1a1210, alpha: 0.9 });
+      else if (src.kind === 'lamp') g.moveTo(foot.x, foot.y).lineTo(at.x, at.y + 1.5 * k).stroke({ width: Math.max(1, 0.8 * k), color: 0x1a1210, alpha: 0.95 });
+      else if (src.kind === 'brazier') {
+        g.moveTo(foot.x - 2.2 * k, foot.y).lineTo(at.x, at.y + 1.5 * k).lineTo(foot.x + 2.2 * k, foot.y).stroke({ width: Math.max(1, 0.7 * k), color: 0x1a1210, alpha: 0.95 });
+        g.ellipse(at.x, at.y + 1.2 * k, 3.2 * k, 1.3 * k).fill({ color: 0x2a1c14 });
+      }
+      const big = src.kind === 'fire' ? 2.2 : src.kind === 'lamp' ? 1 : 1.3;
+      g.circle(at.x, at.y - 1.5 * k * big, 7 * k * big * fl).fill({ color: 0xffa040, alpha: 0.12 });
+      g.circle(at.x, at.y - 1.5 * k * big, 3.6 * k * big * fl).fill({ color: 0xffb860, alpha: 0.16 });
+      g.ellipse(at.x, at.y - 1.6 * k * big * fl, 1.5 * k * big, 2.8 * k * big * fl).fill({ color: 0xff7a1a, alpha: 0.95 });
+      g.ellipse(at.x, at.y - 1.1 * k * big * fl, 0.8 * k * big, 1.5 * k * big * fl).fill({ color: 0xffe08a, alpha: 0.98 });
+    });
+    this.drawMotes(cam, dt, state);
+  }
+
+  /** Dust motes drifting in the air, catching the light: brightest round the flames, barely there in the dark. */
+  private drawMotes(cam: TiltCam, dt: number, state: GameState) {
+    const g = this.motes;
+    g.clear();
+    if (this.reduced || this.lite) return;
+    const W = state.map.width, H = state.map.height;
+    if (!this.dust.length) {
+      for (let i = 0; i < 56; i++) this.dust.push({ x: Math.random() * W, y: Math.random() * H, h: 0.2 + Math.random() * 1.6, vx: (Math.random() - 0.5) * 0.12, vy: (Math.random() - 0.5) * 0.08, ph: Math.random() * 6.28 });
+    }
+    const ambient = state.phase === 'combat' ? state.light?.ambient ?? 'bright' : 'bright';
+    const outdoors = !['dungeon', 'cave', 'ruin', 'tavern'].includes(state.map.biome ?? 'dungeon');
+    for (const d of this.dust) {
+      d.x += (d.vx + Math.sin(this.pulse * 0.4 + d.ph) * 0.05) * dt;
+      d.y += d.vy * dt;
+      d.h += Math.sin(this.pulse * 0.7 + d.ph) * 0.04 * dt;
+      if (d.x < 0) d.x += W; if (d.x > W) d.x -= W; if (d.y < 0) d.y += H; if (d.y > H) d.y -= H;
+      const light = ambient === 'bright' ? (outdoors ? 0.35 : 0.6) : Math.min(1, this.warmAt(state, d.x, d.y) * 1.6 + (ambient === 'dim' ? 0.2 : 0));
+      if (light < 0.05) continue;
+      const p = project(cam, d.x * TILE, d.y * TILE, d.h * TILE);
+      const twinkle = 0.6 + 0.4 * Math.sin(this.pulse * 1.7 + d.ph * 3);
+      g.circle(p.x, p.y, Math.max(0.6, 0.32 * cam.k * p.s)).fill({ color: 0xffe9c0, alpha: 0.5 * light * twinkle });
+    }
+  }
+
+  /** 2.5D: stand the props on the tilted board, and let any that would hide a figure behind it go see-through. */
+  private tiltProps(cam: TiltCam, dt: number) {
+    if (!this.props.length) return;
+    const sw = this.app.screen.width, sh = this.app.screen.height;
+    const figs = this.figureBoxes();
     const hov = this.hover ? project(cam, (this.hover.x + 0.5) * TILE, (this.hover.y + 0.5) * TILE, 0) : null;
     const ease = this.reduced ? 1 : Math.min(1, dt * 8);
     for (const p of this.props) {
@@ -868,50 +1001,82 @@ export class MapRenderer {
    * within range shows as a cold grey instead of black, so the player sees how far it reaches.
    */
   private drawShade(state: GameState) {
-    const g = this.shade;
-    g.clear();
     this.shadeAt = [];
-    if (state.phase !== 'combat' || (state.light?.ambient ?? 'bright') === 'bright') return;
+    const W = state.map.width, H = state.map.height;
+    if (state.phase !== 'combat' || (state.light?.ambient ?? 'bright') === 'bright') { this.shade.visible = false; return; }
     const grid = lightLevels(state);
     const viewer = state.characters.find((c) => c.id === this.opts.selectedId) ?? null;
     const senses = viewer ? heroSenses(viewer) : { darkvision: 0, blindsight: 0 };
-    for (let y = 0; y < state.map.height; y++) {
-      for (let x = 0; x < state.map.width; x++) {
-        const level = grid[y * state.map.width + x];
+    const grey: boolean[] = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const level = grid[y * W + x];
         if (level === 'bright') continue;
         const dist = viewer ? Math.max(Math.abs(viewer.x - x), Math.abs(viewer.y - y)) * 5 : 9999;
         const seen = perceivedLight(level, senses, dist);
         const byDarkvision = seen !== level;
         const alpha = seen === 'dark' ? 0.7 : seen === 'dim' ? (byDarkvision ? 0.42 : 0.34) : byDarkvision ? 0.18 : 0;
-        this.shadeAt[y * state.map.width + x] = alpha;
-        if (alpha > 0) g.rect(x * TILE, y * TILE, TILE, TILE).fill({ color: byDarkvision ? 0x1d2026 : 0x05040a, alpha });
+        this.shadeAt[y * W + x] = alpha;
+        grey[y * W + x] = byDarkvision;
       }
     }
+    // Painted as a small picture, blurred and stretched over the board: soft edges instead of hard squares.
+    const pic = softShade(this.shadeAt, grey, W, H);
+    if (!this.shadeCanvas || this.shadeCanvas.width !== pic.w || this.shadeCanvas.height !== pic.h) {
+      this.shadeCanvas = document.createElement('canvas');
+      this.shadeCanvas.width = pic.w;
+      this.shadeCanvas.height = pic.h;
+      this.shadeTex?.destroy(true);
+      this.shadeTex = Texture.from({ resource: this.shadeCanvas, scaleMode: 'linear' });
+      this.shade.texture = this.shadeTex;
+    }
+    this.shadeCanvas.getContext('2d')!.putImageData(new ImageData(pic.data as Uint8ClampedArray<ArrayBuffer>, pic.w, pic.h), 0, 0);
+    this.shadeTex!.source.update();
+    this.shade.width = W * TILE;
+    this.shade.height = H * TILE;
+    this.shade.visible = true;
   }
 
-  /** Flames on the map and a glow around every carried light, flickering a little. */
+  /** Warm pools of light round every flame and carried light, flickering a little; small flames on the board. */
   private drawGlow(state: GameState) {
     const g = this.glow;
     g.clear();
-    if (state.phase !== 'combat' || (state.light?.ambient ?? 'bright') === 'bright') return;
-    for (const [i, src] of (state.light?.sources ?? []).entries()) {
+    const lit = state.phase === 'combat' && (state.light?.ambient ?? 'bright') !== 'bright';
+    const sources = lit ? state.light?.sources ?? [] : [];
+    if (!this.poolTex && sources.length) this.poolTex = Texture.from({ resource: lightPoolCanvas(), scaleMode: 'linear' });
+    while (this.pools.children.length < sources.length) {
+      const sp = new Sprite(this.poolTex!);
+      sp.anchor.set(0.5);
+      sp.blendMode = 'add';
+      this.pools.addChild(sp);
+    }
+    this.pools.children.forEach((c, n) => { c.visible = n < sources.length; });
+    for (const [i, src] of sources.entries()) {
       const k = LIGHT_KINDS[src.kind];
-      if (!k) continue;
+      const pool = this.pools.children[i] as Sprite;
+      if (!k) { pool.visible = false; continue; }
       const holder = src.holder ? this.ents.get(src.holder) : undefined;
       const px = (holder ? holder.x : src.x) * TILE + TILE / 2, py = (holder ? holder.y : src.y) * TILE + TILE / 2;
-      const flick = this.reduced ? 1 : 0.85 + 0.15 * Math.sin(this.pulse * 9 + i * 1.7) * Math.sin(this.pulse * 5.3 + i);
-      const warm = src.kind === 'glow' ? 0x7fd6c8 : 0xffb347;
-      const r = Math.max(TILE * 0.8, ((k.bright || k.dim) / 5) * TILE * 0.5);
-      g.circle(px, py, r * flick).fill({ color: warm, alpha: 0.07 });
-      g.circle(px, py, r * 0.45 * flick).fill({ color: warm, alpha: 0.08 });
+      const flick = this.flicker(i);
+      const glow = src.kind === 'glow';
+      // The pool reaches about as far as the bright light does, and is warmest at the flame.
+      const r = Math.max(TILE * 1.2, ((k.bright || k.dim) / 5) * TILE * 0.85) * (0.96 + 0.04 * flick);
+      pool.position.set(px, py);
+      pool.width = pool.height = r * 2;
+      pool.tint = glow ? 0x5fc8b8 : 0xff9a3c;
+      pool.alpha = (glow ? 0.35 : 0.55) * (0.9 + 0.1 * flick);
       if (holder) {
         if (!this.tilt) g.circle(px + TILE * 0.3, py - TILE * 0.2, 1.6 * flick).fill({ color: 0xffe08a, alpha: 0.95 });
-      } else if (src.kind !== 'glow') {
-        // A little flame on its sconce, brazier or hearth.
+      } else if (glow) {
+        g.circle(px, py, 1.4 * flick).fill({ color: 0xb8fff0, alpha: 0.8 });
+      } else if (!this.tilt) {
+        // A little flame on its sconce, brazier or hearth (the 2.5D view stands it up instead).
         g.ellipse(px, py + 1, 2.6, 3.6 * flick).fill({ color: 0xff7a1a, alpha: 0.9 });
         g.ellipse(px, py + 1.6, 1.3, 2 * flick).fill({ color: 0xffe08a, alpha: 0.95 });
-      } else {
-        g.circle(px, py, 1.4 * flick).fill({ color: 0xb8fff0, alpha: 0.8 });
+      } else if (src.kind === 'fire') {
+        // Embers glowing in the fire pit under the standing flames.
+        g.circle(px, py, TILE * 0.32).fill({ color: 0x2a140a, alpha: 0.85 });
+        g.circle(px, py, TILE * 0.2 * flick).fill({ color: 0xff6a1a, alpha: 0.7 });
       }
     }
   }
@@ -1577,6 +1742,7 @@ export class MapRenderer {
     this.shadeSprite.height = sh;
 
     this.tiltProps(cam, dt);
+    this.tiltWalls(cam, dt, state);
 
     // Miniatures
     for (const e of this.ents.values()) {
