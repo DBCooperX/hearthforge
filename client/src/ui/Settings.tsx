@@ -6,6 +6,7 @@ import { SoundMixer } from '../music';
 import { BATTLE_NARRATION_MODES, type BattleNarrationMode } from '../../../shared/battleNarration';
 import { Info } from './Hint';
 import { SETTINGS_TABS, SHORTCUTS, SIZE_LABELS, TEXT_SIZES } from './labels';
+import { BATTLE_SPEEDS } from '../../../shared/battlePace';
 import { setPrefs, usePrefs, type StoryPortraits } from './prefs';
 import { sfx } from './sound';
 import { Kbd, TabBar, Window } from './Window';
@@ -51,6 +52,12 @@ export function Settings({ onClose }: Props) {
               <span>{t('End turn reminder')} <Info text={t('On your turn in a fight, the End turn button glows and a short note appears when you have done nothing for this long, and soon after you have used up your action and movement. Moving the mouse or pressing a key puts it away. The turn never ends by itself.')} /></span>
               <span className="pick">
                 {TURN_REMINDERS.map((s) => <button key={s} type="button" className={prefs.turnReminder === s ? 'on' : ''} aria-pressed={prefs.turnReminder === s} onClick={() => { setPrefs({ turnReminder: s }); sfx('tab'); }}>{s ? t('{n} s', { n: s }) : t('Off')}</button>)}
+              </span>
+            </div>
+            <div className="setting">
+              <span>{t('Battle speed')} <Info text={t('How long a fight waits after a companion or monster has played its turn, so you can see the steps, the dice and the blow before the next one begins. Fast halves the wait. At a table with several players, the slowest choice counts.')} /></span>
+              <span className="pick">
+                {BATTLE_SPEEDS.map((m) => <button key={m} type="button" className={prefs.battleSpeed === m ? 'on' : ''} aria-pressed={prefs.battleSpeed === m} onClick={() => { setPrefs({ battleSpeed: m }); sfx('tab'); }}>{t(m === 'normal' ? 'Normal' : 'Fast')}</button>)}
               </span>
             </div>
             <div className="setting">

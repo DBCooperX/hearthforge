@@ -35,6 +35,7 @@ import { MusicControl, useMusic } from './music';
 import { useSfx } from './sfx';
 import { useNarrator } from './narrator';
 import { playerId, useConnection } from './net';
+import { usePrefs } from './ui/prefs';
 import { useAccount, type AccountState } from './account';
 import type { Profile } from '../../shared/accounts';
 import { OUT_OF_CREDIT, fmtAmount, type CreditView } from '../../shared/credits';
@@ -93,6 +94,10 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
     for (const c of acct.claimed) conn.toast(t('Your seat at "{table}" now belongs to your account.', { table: c.title }), true);
   }, [acct.claimed]);
   const { state, send } = conn;
+  // The server paces companion and monster turns; it needs to know how fast this player wants them.
+  const battleSpeed = usePrefs().battleSpeed;
+  const seated = !!state?.room;
+  useEffect(() => { if (seated && conn.connected) send({ t: 'battle_speed', speed: battleSpeed }); }, [seated, conn.connected, battleSpeed, send]);
   // At a table a fight can start any moment: fetch the battle map now, while nothing is happening.
   const atTable = !!state;
   useEffect(() => { if (atTable) void loadMapView().catch(() => {}); }, [atTable]);
