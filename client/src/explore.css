@@ -1,6 +1,6 @@
 /* ---------- the play screen outside a fight (look review, phase 3, style B) ----------
-   One focal point: the story is a lit parchment page in the middle of a dim room. The room is the
-   newest scene picture, blurred and darkened. The party is a slim strip of portrait rings, the place a
+   One focal point: the story is a lit parchment page in the middle of a dim room. The room is one fixed tavern painting,
+   blurred and darkened. The party is a slim strip of portrait rings, the place a
    quiet card on the right. No panels, no boxes around the side columns: light and space separate them.
    Desktop and tablet in landscape only; the phone layout is untouched. */
 
@@ -15,7 +15,7 @@
   .game.explore > .scene-backdrop { display: block; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0a08; }
   .sb-picture {
     position: absolute; inset: -48px; background-size: cover; background-position: center 38%;
-    filter: blur(7px) brightness(0.34) sepia(0.5) saturate(1.35) hue-rotate(-8deg);
+    filter: blur(5px) brightness(0.55) saturate(1.1);
     animation: sb-in 1.6s ease both;
   }
   .sb-light {
