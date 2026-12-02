@@ -47,8 +47,14 @@
   .game.battle .hotbar .hb-main { align-items: center; gap: 12px; }
   .game.battle .hotbar .hb-common, .game.battle .hotbar .hb-slots { background: none; box-shadow: none; padding: 0; gap: 6px; }
   .game.battle .hotbar .hb-common { grid-template-rows: var(--hb); }
-  /* Only the filled slots, in one row; the whole grid opens while something is dragged onto it. */
-  .game.battle .hotbar:not(.dragging) .hb-slots { grid-template-columns: none; grid-template-rows: var(--hb); grid-auto-flow: column; grid-auto-columns: var(--hb); }
+  /* Only the filled slots: the first ten (keys 1-0) in one row, the second ten in a row under them. The whole grid
+     opens while something is dragged onto it. */
+  .game.battle .hotbar:not(.dragging) .hb-slots { display: flex; flex-wrap: wrap; align-items: center; flex: none; }
+  .game.battle .hotbar:not(.dragging) .hb-slots:has(> .hb-row-break) { width: calc(10 * var(--hb) + 54px); }
+  /* Two rows: smaller slots, so the bar keeps End turn inside it on a laptop screen. */
+  .game.battle .hotbar:not(.dragging):has(.hb-row-break) { --hb: 40px; }
+  .game.battle .hotbar:not(.dragging) .hb-slots > * { flex: none; width: var(--hb); height: var(--hb); }
+  .game.battle .hotbar:not(.dragging) .hb-slots > .hb-row-break { display: block; flex-basis: 100%; width: auto; height: 0; }
   .game.battle .hotbar:not(.dragging) .hb-slots .hb-slot.empty { display: none; }
   .game.battle .hotbar .hb-slots:empty, .game.battle .hotbar:not(.dragging) .hb-slots:not(:has(.hb-slot:not(.empty))) { display: none; }
   .game.battle .hotbar .hb-slot { border-radius: 10px; }
