@@ -157,22 +157,14 @@
   .levelup .pv-stats .up b { color: var(--ok); }
   .levelup .creator-foot { border-top-color: rgba(217, 168, 91, 0.14); background: none; }
 
-  /* ---- journal: the book stays, the tabs and fact boxes go ---- */
-  .bookmarks { gap: 26px; padding: 6px 18px 0; }
-  .bookmarks .tabbar-tab { padding: 6px 0 10px; border: none; border-radius: 0; background: none; color: #d6bb8c; font-size: var(--fs-sm); position: relative; }
-  .bookmarks .tabbar-tab:hover:not(.on) { transform: none; color: #fff2d6; }
-  .bookmarks .tabbar-tab.on { background: none; color: var(--gold-hi); }
-  .bookmarks .tabbar-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; background: var(--gold-hi); box-shadow: 0 0 8px rgba(243, 207, 136, 0.5); }
-  .bookmarks .tabbar-count, .bookmarks .tabbar-tab.on .tabbar-count { background: none; padding: 0; min-width: 0; font-size: var(--fs-xs); opacity: 0.75; }
-  .journal .book { margin-top: 6px; font-size: calc(18px * var(--text-scale)); }
-  .journal .entry-row { padding: 8px 10px; }
-  .journal .entry-row.on, .journal .entry-row.on:hover { border-color: transparent; background: linear-gradient(90deg, rgba(120, 80, 30, 0.2), transparent 85%); box-shadow: inset 3px 0 0 #8a4b00; }
+  /* ---- journal: bigger type on the pages (the look itself is in ui.css for every screen size) ---- */
+  .journal .book { font-size: calc(18px * var(--text-scale)); }
+  .journal .entry-row { padding: 9px 11px; }
   .journal .entry-text small { font-family: var(--font-story); font-style: italic; font-size: var(--fs-sm); }
   .journal .seal { width: 40px; height: 40px; }
   .journal .seal.large { width: 84px; height: 84px; }
   .journal .entry h2 { font-size: var(--fs-3xl); }
   .journal .entries h3, .journal .entry h3 { font-size: var(--fs-xs); }
-  .journal .entry .facts div { background: none; border-radius: 0; padding: 0; }
   .journal .entry .facts dt { font-size: var(--fs-xs); }
   .journal .entry .facts dd { font-size: 1.05em; }
   .journal .notes small, .journal .stamp { font-size: var(--fs-xs); }

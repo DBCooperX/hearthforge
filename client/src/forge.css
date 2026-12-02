@@ -34,8 +34,7 @@
 .inn-signin .brand-emblem { margin: -14px 0 -10px; }
 
 /* ---------- the rune band: a small iron plate on the top edge of a frame ---------- */
-/* The journal is a book with a stitched cover of its own, so it carries no plate. */
-.win:not(.journal)::before {
+.win::before {
   content: ''; position: absolute; top: -10px; left: 50%; width: 208px; height: 20px; transform: translateX(-50%); z-index: 3; pointer-events: none;
   background: var(--runes) center / 168px 14px no-repeat, var(--iron-grain), linear-gradient(#35312d, #1d1b19);
   border: 1px solid #6a625a; border-radius: 3px; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
@@ -70,7 +69,7 @@
 @media (max-width: 760px) { .topbar h1.brand span { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .embers i { animation: none; opacity: 0.5; bottom: auto; top: calc(18% + var(--drift, 0px) * 4); }
-  .win:not(.journal)::before { animation: none; }
+  .win::before { animation: none; }
 }
 
 /* ---------- the tavern table behind the lobby, the table room and the creator ---------- */
