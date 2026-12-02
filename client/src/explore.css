@@ -83,8 +83,7 @@
   .game.explore .story .scene header { font-size: var(--fs-2xl); letter-spacing: 0.06em; color: #5a2b1b; border-bottom: none; padding-bottom: 0; text-transform: none; font-variant: small-caps; }
   .game.explore .story .scene header .mood-dot { display: none; }
   .game.explore .story .scene .scene-where { margin-top: -6px; color: #7b6950; }
-  .game.explore .story .scene-picture { border: none; border-radius: 2px; box-shadow: 0 2px 10px rgba(60, 40, 20, 0.35); aspect-ratio: 16 / 7; max-height: 34vh; }
-  .game.explore .story .scene-picture img { object-position: center 40%; }
+  .game.explore .story .scene-picture { border: none; border-radius: 2px; box-shadow: 0 2px 10px rgba(60, 40, 20, 0.35); }
   .game.explore .story .scene-picture img { mix-blend-mode: multiply; filter: sepia(0.2) contrast(1.04); }
 
   .game.explore .story .speech-name { color: #8a5a24; }
@@ -100,6 +99,14 @@
   .game.explore .story article.recap { background: rgba(90, 60, 25, 0.07); border-color: rgba(90, 60, 25, 0.35); box-shadow: none; color: var(--ink); }
   .game.explore .story article.recap header { color: #8a5a24; }
   .game.explore .story article.recap header small { color: #7b6950; }
+  /* Names in the recap: dark ink like the scenes, underlined so they read as names to hover (Chris, Dec 2). */
+  .game.explore .story article.recap .entity { font-weight: 700; text-decoration: underline; text-decoration-color: rgba(90, 60, 25, 0.4); text-underline-offset: 3px; }
+  .game.explore .story article.recap .entity:hover, .game.explore .story article.recap .entity:focus { background: rgba(120, 80, 30, 0.18); text-decoration-color: currentColor; }
+  .game.explore .story article.recap .entity.npc { color: #8a4b00; } .game.explore .story article.recap .entity.place { color: #0f5d6b; }
+  .game.explore .story article.recap .entity.item { color: #5a36a6; } .game.explore .story article.recap .entity.hero { color: #2a6436; }
+  .game.explore .story article.recap .entity.monster { color: #a02a22; } .game.explore .story article.recap .entity.rule { color: #6b5320; }
+  .game.explore .story article.recap .entity.condition { color: #8a3d12; } .game.explore .story article.recap .entity.spell { color: #1f4f8a; }
+  .game.explore .story article.recap .entity.rule, .game.explore .story article.recap .entity.condition, .game.explore .story article.recap .entity.spell { font-weight: inherit; text-decoration-style: dotted; }
   .game.explore .story .earlier-story { color: #7b6950; }
 
   /* ---- what you can do next: numbered lines under the page ---- */

@@ -4,12 +4,10 @@
 /* ---------- the logo ---------- */
 .join h1 { display: grid; justify-items: center; margin: -20px -12px -4px; font-size: 0; }
 .brand-logo {
-  display: block; width: min(600px, 100%); height: auto; user-select: none;
-  /* The picture has its own dark ground; let its edges melt into the iron of the panel. */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 8%, #000 95%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 8%, #000 95%, transparent);
-  -webkit-mask-composite: source-in; mask-composite: intersect;
-  mix-blend-mode: lighten; filter: drop-shadow(0 0 30px rgba(245, 128, 40, 0.18));
+  /* The picture is cut free of its dark ground (transparent around the frame, the name and the banner), so it sits on
+     any backdrop without a box. Keep it at its own proportions: set a width or a height, never both. */
+  display: block; width: min(560px, 100%); height: auto; user-select: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 26px rgba(245, 128, 40, 0.16));
 }
 .brand-emblem {
   display: block; height: auto; user-select: none; mix-blend-mode: lighten;
