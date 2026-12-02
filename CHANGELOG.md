@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### README rewritten
+- The README is written again from scratch for the current build, with new screenshots (story, dungeon and forest fights, character sheet, inventory, journal, map, table room and lobby, in English and German, and on a phone).
+
 ### Fixes that cover every case, not just the one reported
 Thirteen earlier fixes (PRs 91 to 188) covered only the case that was found. Each now covers every case of its kind.
 - **Junk text.** Every text the Dungeon Master writes through a tool (people, places, items, handouts, facts, clues, promises, rumours, deeds) is cleaned like quest texts: debris such as `")` and the word "undefined" never reach the journal, and saved games are repaired on load.
