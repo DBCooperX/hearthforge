@@ -41,3 +41,19 @@ export const GAME_NAME_CASES: GameNameCase[] = [
   { id: 'game-nameless', name: 'the gaunt smith', uses: false },
   { id: 'game-empty', name: '', uses: false },
 ];
+
+/** Words of names already in play: a fresh candidate name must not repeat any of them. */
+export interface TakenCase { id: string; names: string[]; words: string[] }
+export const TAKEN_CASES: TakenCase[] = [
+  { id: 'taken-full', names: ['Mara Voss'], words: ['mara', 'voss'] },
+  { id: 'taken-possessive', names: ["Mara's Inn"], words: ['mara', 'inn'] },
+  { id: 'taken-curly-possessive', names: ['Griet’s Mühle'], words: ['griet', 'mühle'] },
+  { id: 'taken-quoted', names: ['„Eisenfaust“ Dorn'], words: ['eisenfaust', 'dorn'] },
+  { id: 'taken-hyphen', names: ['al-Rashid'], words: ['al-rashid'] },
+  { id: 'taken-title', names: ['Hauptmann Tolland'], words: ['hauptmann', 'tolland'] },
+  { id: 'taken-umlaut-case', names: ['ÄRGER Ülrich'], words: ['ärger', 'ülrich'] },
+  { id: 'taken-nameless', names: ['the gaunt figure'], words: ['the', 'gaunt', 'figure'] },
+  { id: 'taken-single-letter', names: ['A. Brandt'], words: ['brandt'] },
+  { id: 'taken-empty', names: ['', '  '], words: [] },
+  { id: 'taken-apostrophe-name', names: ["D'Arcy O'Neill"], words: ['d', 'arcy', 'o', 'neill'].filter((w) => w.length >= 2) },
+];
