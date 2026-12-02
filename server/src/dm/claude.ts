@@ -1,6 +1,7 @@
 // The AI Dungeon Master, backed by the Claude API.
 // The server stays authoritative: Claude proposes through tools, the engine
 // validates and resolves with real dice, and Claude narrates the result.
+import { repeatNote } from '../game/aftermath';
 import { monsterTacticsText } from '../../../shared/style';
 import Anthropic from '@anthropic-ai/sdk';
 import { BIOMES } from '../../../shared/battlemap';
@@ -528,6 +529,7 @@ export class ClaudeDM implements DungeonMaster {
               ...(ignored.length ? { ignored_look_values: ignored } : {}),
               ...(opening ? { surprise: openingReport(opening) } : {}),
               ...(game.s.phase !== 'combat' ? { fight_over: 'The strike from hiding ended the fight at once. Describe it and the aftermath.' } : {}),
+              ...(repeatNote(game, game.s.monsters.map((m) => m.name)) ? { repeat: repeatNote(game, game.s.monsters.map((m) => m.name)) } : {}),
               note: `Combat has begun on the battle map. Describe its opening in the scene and suggest no actions.${hard === 'deadly' ? ' This fight is beyond the party\'s budget: play the monsters with restraint, or give the heroes a way out.' : ''}`,
             };
           }

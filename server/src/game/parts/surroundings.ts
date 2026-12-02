@@ -1,5 +1,6 @@
 // Weather and light: what the party can see, on the map and in a fight.
 // Part of the Game class (see ../engine.ts): its methods are installed on Game.prototype there.
+import { noteFight } from '../aftermath';
 import { ITEMS } from '../../../../shared/content';
 
 import { formatTime, hexDistance } from '../../../../shared/hex';
@@ -327,6 +328,7 @@ export class SurroundingsPart {
       rewards.length ? this.t`The party finds ${rewards.join(', ')}.` : '',
       loc && stage && loc.cleared! >= loc.stages!.length ? this.t`${loc.name} is cleared.` : '',
     ].filter(Boolean).join(' '), { event: { type: 'victory' } });
+    noteFight(this, { foes: s.monsters.map((m) => m.name), reason: enc?.reason ?? '' });
     s.monsters = [];
     s.rows = [];
     const levels = new Map(s.characters.map((c) => [c.id, c.level]));

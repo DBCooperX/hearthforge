@@ -143,6 +143,8 @@ export interface EncounterState {
   source: 'wild' | 'dungeon' | 'story';
   locationId: string | null;
   boss: boolean;
+  /** Why the Dungeon Master started the fight. Only for fights it began itself. */
+  reason?: string;
 }
 
 /** A merchant's shop as the server keeps it. */
@@ -398,6 +400,7 @@ export class Game {
     this.s.memory.secrets ??= [];
     this.s.memory.facts ??= []; // saves from before settled facts
     this.s.memory.promises ??= [];
+    this.s.memory.fights ??= []; // saves from before the aftermath notes
     this.s.memory.handouts ??= []; // saves from before handouts
     this.s.achievements ??= [];
     // Quests whose summary or notes were saved as debris of a mangled tool call (just `")`).

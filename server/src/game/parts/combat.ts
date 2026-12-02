@@ -22,7 +22,8 @@ export class CombatPart {
     if (s.phase !== 'explore') throw new GameError(s.phase === 'combat' ? 'A fight is already under way' : 'The adventure is not under way');
     const heroes = s.characters.filter((c) => !c.dead);
     if (!this.consciousHeroes().length) throw new GameError(this.t`Nobody in the party can fight`);
-    const scale = Math.min(1, heroes.length / 4);
+    // Companions fight too: a hero with a companion meets more than one wolf.
+    const scale = Math.min(1, (heroes.length + s.companions.filter((c) => !c.dead).length) / 4);
     const chosen: MonsterDef[] = [];
     const specs: GroupSpec[] = [];
     for (const g of groups) {
@@ -76,7 +77,7 @@ export class CombatPart {
     });
     this.placeMonsters(midY);
     this.lightTheField(opts.light);
-    s.encounter = { source: opts.source, locationId: opts.locationId ?? null, boss };
+    s.encounter = { source: opts.source, locationId: opts.locationId ?? null, boss, ...(opts.source === 'story' && opts.context ? { reason: opts.context.slice(0, 200) } : {}) };
     this.spoilsOpen = false;
     const ambush = opts.watcher ? this.watchSurprise(heroes, opts.watcher) : this.surprise(heroes, opts.surprise, opts.opener);
     s.sneaks = {};
