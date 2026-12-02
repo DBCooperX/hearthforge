@@ -737,7 +737,7 @@ export class MapRenderer {
       const painted = base && c.figureId ? armedFigure(c.figureId, base, art, off) : null;
       const heroTexture = painted ? flatFigureTex(figKey, painted, 'pc') : heroTex(art);
       const e = place(c.id, 'pc', c.name, heroTexture, c.x, c.y, c.hp, c.maxHp);
-      e.nat = painted ? figureFacing(c.figureId) : 0;
+      e.nat = painted ? c.figureFacing ?? figureFacing(c.figureId) : 0;
       const down = c.hp <= 0;
       e.down = down;
       e.sprite.rotation = down ? Math.PI / 2 : 0;

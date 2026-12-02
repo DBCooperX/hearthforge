@@ -288,6 +288,6 @@ export class CompanionsPart {
     const npc = this.s.memory.npcs.find((n) => n.id === c.companion?.npcId);
     const subject = npc ? companionFigureSubject(npc, c.companion!.template) : null;
     const figureId = subject ? this.pictures?.figure?.(subject) ?? null : null;
-    return { ...c, companion: { ...c.companion!, portraitId: npc?.portraitId ?? null }, ...(figureId ? { figureId } : {}) };
+    return { ...c, companion: { ...c.companion!, portraitId: npc?.portraitId ?? null }, ...(figureId ? { figureId, figureFacing: 1 } : {}) };
   }
 }

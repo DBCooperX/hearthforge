@@ -261,6 +261,8 @@ export interface Character {
   portraitKey?: string;
   /** The painted battle figure (/pictures/<id>), made from the portrait. Only in the state sent to players. */
   figureId?: string | null;
+  /** Which way that figure looks: 1 to the right (painted turned that way), so the battle map can mirror it to face a foe. */
+  figureFacing?: number;
   appearance: string;
   backstory: string;
   /** Personality traits set by the player. Missing: none set (heroes from before). */
