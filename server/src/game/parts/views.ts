@@ -134,6 +134,6 @@ export class ViewsPart {
     const npcSubject = own ? npcFigureSubject(own, look) : null;
     // A named person with a portrait fights as themselves; until their figure is painted the kind's own one stands in.
     const id = (npcSubject && this.pictures?.figure?.(npcSubject)) || this.pictures?.figure?.(monsterFigureSubject(m.defId, look)) || null;
-    return id ? { ...look, imageId: id } : look;
+    return id ? { ...look, imageId: id, facing: 1 } : look;
   }
 }

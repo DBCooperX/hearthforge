@@ -192,6 +192,9 @@ export function heroFigureSubject(c: Pick<Character, 'id' | 'portraitId'>): stri
 export const HERO_FIGURE_VERSION = 'v3';
 
 /** How people's figures (heroes, companions, named foes) stand: turned to one side, so mirroring turns them. */
+/** The same for creatures: shown from the side at three-quarters, head toward the right (Chris, Dec 2: enemies turn too). */
+export const CREATURE_TURN = 'The body and head are turned three-quarters toward the viewer\'s right: the creature looks and faces toward the right edge of the picture, not at the viewer.';
+
 export const FIGURE_TURN = 'Body and face are turned three-quarters to the viewer\'s right: the figure looks toward the right edge of the picture, not at the viewer.';
 
 /** What the hero holds, wields or wears on the back, which the overlay draws and the painter must therefore leave out. */
@@ -299,7 +302,8 @@ export function monsterFigurePrompt(def: Pick<MonsterDef, 'id' | 'name' | 'type'
     key,
     prompt: [
       `Style: ${FIGURE_STYLE}`,
-      `Subject: a ${def.name} (${def.type}) from classic fantasy, drawn as ${describeFigure(def, l)}. Draw exactly this creature with the body shape described, and nothing else: no rider and no extra creatures, and carrying only what is named. Menacing and full of character, ready to attack, turned toward the viewer.`,
+      `Subject: a ${def.name} (${def.type}) from classic fantasy, drawn as ${describeFigure(def, l)}. Draw exactly this creature with the body shape described, and nothing else: no rider and no extra creatures, and carrying only what is named. Menacing and full of character, ready to attack.`,
+      CREATURE_TURN,
       figureBackdrop(key),
     ].join('\n\n'),
   };

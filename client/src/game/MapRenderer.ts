@@ -890,7 +890,7 @@ export class MapRenderer {
       const variant = monsterVariant(m.id);
       const flat = painted && m.look.imageId ? flatFigureTex(m.look.imageId, painted, 'monster') : pack ? tex(m.sprite) : monsterTex(m.look, variant);
       const e = place(m.id, 'monster', m.name, flat, m.x, m.y, m.hp, m.maxHp, m.tiles);
-      e.nat = painted ? figureFacing(m.look.imageId) : 0;
+      e.nat = painted ? m.look.facing ?? figureFacing(m.look.imageId) : 0;
       e.boss = e.boss || !!m.legendary || (state.bossFight && m.maxHp >= toughest);
       e.root.zIndex = 1;
       // In the dark, a monster nobody in the party can see is only a shape.

@@ -42,6 +42,8 @@ export interface MonsterLook {
   mutation: (typeof MUTATIONS)[number] | null;
   /** Reserved for the image phase: id of a cached generated token that replaces the drawn one. */
   imageId: string | null;
+  /** Which way that painted figure looks: 1 to the right (painted turned that way), so the battle map can mirror it. */
+  facing?: number;
 }
 
 export const baseLook = (body: Body, size: Size, color: Color, extra: Partial<MonsterLook> = {}): MonsterLook => ({
