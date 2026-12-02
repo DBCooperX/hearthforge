@@ -27,7 +27,12 @@
   @keyframes sb-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 
   /* ---- top bar: lettering over the room, no slab ---- */
-  .game.explore > .topbar { background: linear-gradient(rgba(8, 6, 4, 0.82), rgba(8, 6, 4, 0)); border-bottom: none; box-shadow: none; }
+  .game.explore > .topbar { background: linear-gradient(rgba(8, 6, 4, 0.82), rgba(8, 6, 4, 0.2)); border-bottom: none; box-shadow: none; }
+  /* Light lines that show where the bar, the side card and the choices begin, without boxing them in (Chris, Dec 2). */
+  .game.explore > .topbar::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(217, 168, 91, 0.38) 12%, rgba(217, 168, 91, 0.38) 88%, transparent);
+  }
 
   /* ---- party: a strip of portrait rings ---- */
   :is(.game.explore, .game.battle) > .party { z-index: 3; background: none; border: none; box-shadow: none; padding: 22px 0 16px; align-items: center; gap: 16px; overflow: visible; }
@@ -110,7 +115,8 @@
   .game.explore .story .earlier-story { color: #7b6950; }
 
   /* ---- what you can do next: numbered lines under the page ---- */
-  .game.explore .story > .chips { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 12px 0 6px; }
+  .game.explore .story > .chips { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 12px 0 6px; margin-top: 6px; border-top: 1px solid; border-image: linear-gradient(90deg, rgba(217, 168, 91, 0.45), rgba(217, 168, 91, 0.12) 70%, transparent) 1; }
+  .game.explore .story .chip-action + .chip-action { box-shadow: 0 -1px 0 rgba(217, 168, 91, 0.1); }
   .game.explore .story .chip-action {
     justify-content: flex-start; gap: 14px; padding: 6px 12px; background: none; border: none; border-radius: 4px; box-shadow: none;
     font-family: var(--font-story); font-size: var(--fs-lg); color: var(--text); text-align: left;
@@ -120,7 +126,12 @@
   .game.explore .story > .composer { margin-bottom: 18px; }
 
   /* ---- the place: a quiet card, no panel ---- */
-  .game.explore > .worldpanel { background: none; border: none; box-shadow: none; }
+  .game.explore > .worldpanel { background: linear-gradient(90deg, rgba(8, 6, 4, 0.35), rgba(8, 6, 4, 0.15)); border: none; box-shadow: none; }
+  .game.explore > .worldpanel::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; pointer-events: none;
+    background: linear-gradient(transparent, rgba(217, 168, 91, 0.3) 8%, rgba(217, 168, 91, 0.3) 90%, transparent);
+  }
+  .game.explore .worldpanel .wp-scroll h3 { border-top: 1px solid rgba(217, 168, 91, 0.16); padding-top: 10px; }
   .game.explore .worldpanel .where { display: grid; grid-template-columns: auto minmax(0, 1fr); background: none; border-bottom: none; padding: 16px 12px 8px; }
   .game.explore .worldpanel .where h2 { color: var(--gold-hi); }
   .game.explore .worldpanel .where .clock { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; text-align: left; }
@@ -132,6 +143,6 @@
   }
   .game.explore .worldpanel .here-list button:hover:not(:disabled) { color: var(--gold-hi); background: linear-gradient(90deg, rgba(217, 168, 91, 0.12), transparent); }
   .game.explore .worldpanel .quests li { background: none; padding-left: 10px; }
-  .game.explore .worldpanel .wp-actions { background: none; border-top: none; }
+  .game.explore .worldpanel .wp-actions { background: none; border-top: 1px solid rgba(217, 168, 91, 0.16); }
   .game.explore .worldpanel .wp-actions button { background: rgba(10, 8, 6, 0.55); border-color: rgba(217, 168, 91, 0.25); box-shadow: none; }
 }
