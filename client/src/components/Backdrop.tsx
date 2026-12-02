@@ -1,24 +1,18 @@
-import { useMemo } from 'react';
 import type { GameState } from '../../../shared/types';
+import sceneTavern from '../assets/scene-tavern.webp';
+// To use the sign-in tavern instead, import '../assets/tavern.webp' here and point SCENE_IMAGE at it.
 
-/** The newest finished scene picture in the story, or null while there is none. */
-export function newestScenePicture(state: GameState): string | null {
-  for (let i = state.log.length - 1; i >= 0; i--) {
-    const id = state.log[i].scene?.imageId;
-    if (id) return id;
-  }
-  return null;
-}
+/** The one picture behind the story page. */
+const SCENE_IMAGE: string = sceneTavern;
 
 /**
- * The room behind the story page: the newest scene picture, blurred and dimmed, under a vignette and one
- * warm light. Without a picture yet it is only the dark and the light. It never asks for a new picture.
+ * The room behind the story page: one fixed tavern painting, blurred and dimmed, under a vignette and one
+ * warm light. It does not change with the story.
  */
-export function SceneBackdrop({ state }: { state: GameState }) {
-  const id = useMemo(() => newestScenePicture(state), [state.log]); // eslint-disable-line react-hooks/exhaustive-deps -- the log is what changes
+export function SceneBackdrop(_props: { state: GameState }) {
   return (
     <div className="scene-backdrop" aria-hidden="true">
-      {id && <div key={id} className="sb-picture" style={{ backgroundImage: `url(/pictures/${id})` }} />}
+      <div className="sb-picture" style={{ backgroundImage: `url(${SCENE_IMAGE})` }} />
       <div className="sb-light" />
     </div>
   );
