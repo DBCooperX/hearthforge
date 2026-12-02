@@ -171,6 +171,25 @@ describe('companions', () => {
     expect(did.filter((d) => /attacks/.test(d))).toEqual([]);
   });
 
+  it('fights on in the dark: a companion without darkvision walks toward the foe and strikes it, never just "sees no enemy"', () => {
+    const g = started(5, ['fighter']);
+    g.companionTool({ action: 'join', name: 'Ottar', stats: 'guard', stance: 'fight', gear: 'kit' });
+    g.startEncounter([{ defId: 'wolf', count: 1 }], { source: 'story', context: 'night', light: 'dark' });
+    expect(g.s.ambient).toBe('dark');
+    // No lamps, no torches: only darkvision sees.
+    g.s.lights = [];
+    for (const h of g.party()) h.light = null;
+    (g as any).lightCache = null;
+    expect(g.heroSees(g.s.companions[0], g.s.monsters[0])).toBe(false);
+    const did: string[] = [];
+    fight(g, false, (d) => did.push(d));
+    expect(did.length).toBeGreaterThan(0);
+    expect(did).not.toContain('no enemy in sight');
+    expect(g.s.log.some((l) => /finds none in sight/.test(l.text))).toBe(false);
+    expect(did.some((d) => /attacks|moved|closes in/.test(d))).toBe(true);
+    expect(did.some((d) => /attacks/.test(d))).toBe(true);
+  });
+
   it('loses the fight when the heroes fall, whoever else still stands', () => {
     const g = started(2, ['wizard']);
     g.companionTool({ action: 'join', name: 'Kara', stats: 'knight', stance: 'back', gear: 'kit' });
