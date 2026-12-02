@@ -9,11 +9,12 @@ import { LOOK_HELP, applyLookTokens } from '../../../shared/monsterLook';
 import { ITEM_ICON_IDS } from '../../../shared/items';
 import { COMPASS, formatTime, timeOfDay, type Compass } from '../../../shared/hex';
 import { ABILITY_KEYS } from '../../../shared/rules';
-import { DISPOSITIONS, ITEM_CATEGORIES, LOCATION_KINDS, MAX_COMPANIONS, MOODS, RARITIES, type AbilityKey, type Disposition, type LocationKind, type Mood, type QuestStatus } from '../../../shared/types';
+import { DISPOSITIONS, ITEM_CATEGORIES, LOCATION_KINDS, MAX_COMPANIONS, MOODS, RARITIES, type Disposition, type LocationKind, type Mood, type QuestStatus } from '../../../shared/types';
 import { MONSTERS } from '../data/monsters';
 import { COMPANION_TEMPLATE_IDS } from '../../../shared/companions';
 import { difficulty, findMonsters, monsterLine, resolveMonster } from '../data/monsterSearch';
-import type { Beat, Game, Monster, MonsterIntent, Opening } from '../game/engine';
+import { abilityKey, cleanSkill, type Beat, type Game, type Monster, type MonsterIntent, type Opening } from '../game/engine';
+import { cleanToolInput, dropMetaTalk } from '../game/prose';
 import { DM_SYSTEM_PROMPT, describeBeats, describeCombat, describeTable, describeWorld, fightBudget, genderRoster, namesNote, transcriptLines } from './context';
 import { resolveModels, storyTier, tierForBeats, tierForMonsters, tierForReply, type ModelConfig, type Tier } from './models';
 import { defaultActions, scriptedScene } from './scripted';
@@ -467,14 +468,19 @@ export class ClaudeDM implements DungeonMaster {
   /** Executes the DM's world-changing tools against the engine. */
   private storyHandler(game: Game, onUpdate: () => Promise<void>, record?: TurnRecord) {
     return async (name: string, raw: unknown): Promise<unknown> => {
-      const i = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+      // Debris of a mangled argument (`")`, a stray brace) and the word "undefined" never reach a tool (PR 185 for quests, now all).
+      const i = cleanToolInput((raw && typeof raw === 'object' ? raw : {}) as Record<string, any>);
       record?.calls.push({ name, input: i });
       // A check may wait for the player to press Roll, so the result can be a promise.
       const result = await Promise.resolve(((): unknown => {
         switch (name) {
           case 'skill_check':
-            if (!ABILITY_KEYS.includes(i.ability)) throw new Error('Unknown ability');
-            return game.requestCheck(String(i.character_id), i.ability as AbilityKey, String(i.skill ?? ''), Math.max(1, Math.min(30, Math.round(i.dc))));
+            {
+            // Names as well as keys ("Strength", "STR", "Stärke"); a known skill brings its own ability.
+            const ability = abilityKey(i.ability, (k) => game.n(k)) ?? (cleanSkill(i.skill, (k) => game.n(k)) ? 'str' : null);
+            if (!ability) throw new Error(`Unknown ability "${i.ability}". Use one of: ${ABILITY_KEYS.join(', ')}.`);
+            return game.requestCheck(String(i.character_id), ability, String(i.skill ?? ''), Math.max(1, Math.min(30, Math.round(i.dc))));
+            }
           case 'remember_npc':
             return game.rememberNpc({ name: String(i.name), role: i.role, description: i.description, appearance: i.appearance, disposition: i.disposition as Disposition, locationId: i.location_id, note: i.note, formerly: i.formerly, status: i.status });
           case 'create_location':
@@ -593,13 +599,29 @@ export class ClaudeDM implements DungeonMaster {
     };
   }
 
+  /**
+   * A passage for the players without talk about tools, functions or prompts. PR 91 fixed this in three combat prompts;
+   * this catches every path: the sentence is cut before anyone sees it and the Dungeon Master is told next turn.
+   */
+  private unmeta(game: Game, text: string | null): string | null {
+    if (!text) return text;
+    const { text: clean, dropped } = dropMetaTalk(text);
+    if (dropped.length) {
+      console.warn(`[dm] talk about tools cut: ${dropped.join(' | ')}`);
+      game.guardLog.push({ kind: 'meta', text: dropped.join(' ').slice(0, 200) });
+      if (game.guardLog.length > 60) game.guardLog.shift();
+      game.metaNote = `Your last reply talked about tools or how you work ("${dropped[0].slice(0, 80)}"); it was cut before the players saw it. Never mention tools, functions or prompts: when something cannot be done here, say so in the world's words or point to the battle map.`;
+    }
+    return clean || null;
+  }
+
   private finish(game: Game, out: { text: string | null; scene: SceneInput | null }): Scene | null {
     const place = game.s.world ? game.place() : null;
     if (out.scene) {
       const s = out.scene;
       game.addJournal(String(s.journal_entry ?? ''));
       game.s.escalate = !!s.important;
-      const text = String(s.narration ?? '').trim();
+      const text = this.unmeta(game, String(s.narration ?? '').trim());
       if (!text) return null;
       return {
         title: String(s.title ?? '').trim() || place?.name || 'The wilds',
@@ -610,7 +632,8 @@ export class ClaudeDM implements DungeonMaster {
     }
     game.s.escalate = false;
     // Plain text instead of the scene tool still reaches the table.
-    return out.text ? { title: place?.name ?? 'The wilds', mood: 'calm', text: out.text, actions: defaultActions(game) } : null;
+    const plain = this.unmeta(game, out.text);
+    return plain ? { title: place?.name ?? 'The wilds', mood: 'calm', text: plain, actions: defaultActions(game) } : null;
   }
 
   /** The state of play right now, without what describeTable already says. */
@@ -639,7 +662,10 @@ export class ClaudeDM implements DungeonMaster {
       blocks[blocks.length - 1].cache_control = mark;
     } else blocks.push({ type: 'text', text: 'Recent play: (nothing yet)\n' });
     const names = namesNote(game);
-    blocks.push({ type: 'text', text: `\nCurrent state:\n${names ? `${names}\n\n` : ''}${opts.state ?? this.situation(game)}\n\n${ask}` });
+    // Told once, on whatever call comes next (a story turn, the monsters' turn or a question), then forgotten.
+    const meta = game.metaNote ? `Correction (do not mention it to the players): ${game.metaNote}\n\n` : '';
+    game.metaNote = null;
+    blocks.push({ type: 'text', text: `\nCurrent state:\n${names ? `${names}\n\n` : ''}${opts.state ?? this.situation(game)}\n\n${meta}${ask}` });
     return blocks;
   }
 
@@ -666,13 +692,13 @@ export class ClaudeDM implements DungeonMaster {
     try {
       const out = await this.converse(game, 'monsters', tierForMonsters(game, block), prompt, [MONSTER_TOOL], async (name, input) => {
         if (name !== 'monster_action') throw new Error(`Unknown tool ${name}`);
-        const i = input as { monster_id: string; target_id: string; attack: string; tactic: MonsterIntent['tactic'] };
+        const i = cleanToolInput(input) as { monster_id: string; target_id: string; attack: string; tactic: MonsterIntent['tactic'] };
         if (!block.some((m) => m.id === i.monster_id)) throw new Error(`It is not ${i.monster_id}'s turn. Monsters acting now: ${block.map((m) => m.id).join(', ')}.`);
         if (acted.has(i.monster_id)) throw new Error(`${i.monster_id} has already acted this round.`);
         if (game.s.phase !== 'combat') return { note: 'Combat is already over.' };
         return act(i.monster_id, { targetId: i.target_id, attack: i.attack, tactic: i.tactic });
       });
-      text = out.text;
+      text = this.unmeta(game, out.text);
     } catch (err) {
       this.report(err);
     }
@@ -727,7 +753,7 @@ export class ClaudeDM implements DungeonMaster {
     const prompt = this.turn(game, `OUT-OF-CHARACTER QUESTION from the player ${asked.player}${playerHeroes(game, asked.player)}: ${JSON.stringify(asked.text)}\n\nThey have stepped out of the story and ask you, the game master, directly. Nothing happens in the story: no scene, no roll, no time passes, and the world does not move on. Answer in one to four plain sentences, speaking as the Dungeon Master out of character, from what the state and the recent play show (rules, inventory, gold, quests, what the heroes know). Do not reveal secrets the heroes have not learned; if that is what they ask, say so kindly. If the question shows that the game state disagrees with the story (a missing coin or item, a forgotten reward, a wrong quest note), put it right with the matching tool and say what you changed. If you are not sure, say so. Reply in plain text, with no scene tool and no stage directions. You have no scene tool in this call and need none. Never mention tools; if something cannot be done from here (an attack, a spell, a move), say that it happens on the battle map.${game.s.phase === 'combat' ? ' A fight is on: nothing in the state changes from this answer, so just answer.' : ''}`);
     try {
       const out = await this.converse(game, 'question', 'standard', prompt, tools, this.storyHandler(game, onUpdate));
-      return out.text ?? out.scene?.narration?.trim() ?? null;
+      return this.unmeta(game, out.text ?? out.scene?.narration?.trim() ?? null);
     } catch (err) {
       this.report(err);
       return game.lang === 'de' ? 'Der Spielleiter kann gerade nicht antworten. Versuch es gleich noch einmal.' : 'The Dungeon Master cannot answer right now. Try again in a moment.';

@@ -649,6 +649,15 @@ const figures = new Map<string, HTMLCanvasElement>();
 export const monsterVariant = (id: string) => [...id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 3) >>> 0 & 3;
 
 /** The creature alone, on a transparent background. */
+/**
+ * Which way a drawn (not painted) monster looks: beasts, dragons, serpents and the other side views face left (-1); the
+ * rest are drawn from the front (0). The battle map mirrors drawn figures by this, so a wolf turns to the heroes too,
+ * not only painted figures (PR 182/188).
+ */
+export function drawnFacing(look: MonsterLook): number {
+  return SHAPES[look.body]?.side ? -1 : 0;
+}
+
 export function monsterFigure(look: MonsterLook, variant = 0): HTMLCanvasElement {
   const k = `${lookKey(look)}#${variant}`;
   let c = figures.get(k);

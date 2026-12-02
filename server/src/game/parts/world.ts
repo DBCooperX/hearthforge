@@ -8,7 +8,7 @@ import { isExplored, knownTerrain, reveal, trueTerrain, type LocationState, type
 import { logEvent } from '../timeline';
 import { enterPlace } from '../zone';
 
-import { GameError, InternalState, STORY_TRAVEL_HEXES, type Game } from '../engine';
+import { GameError, InternalState, STORY_TRAVEL_HEXES, findByRef, type Game } from '../engine';
 
 /** A walk the story tells inside one hex (to the tavern, across the village) takes a few minutes of the clock. */
 export const STORY_WALK_MINUTES = 5;
@@ -18,7 +18,10 @@ export class WorldPart {
 
   day(this: Game) { return Math.floor((this.s.world?.minutes ?? 0) / 1440) + 1; }
 
-  location(this: Game, id: string): LocationState | undefined { return this.s.world?.locations.find((l) => l.id === id); }
+  location(this: Game, id: string): LocationState | undefined {
+    const all = this.s.world?.locations ?? [];
+    return all.find((l) => l.id === id) ?? findByRef(all.filter((l) => l.discovered), id);
+  }
 
   /** The place the party is in, or null in the wilderness. */
   place(this: Game): LocationState | null {

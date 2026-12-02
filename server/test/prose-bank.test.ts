@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { castNames, npcTraits, speechPlan, type CastMember } from '../../shared/npcVoices';
 import { parseWhen, since } from '../src/game/timeline';
 import { replyLanguage } from '../src/dm/reconcile';
-import { cleanQuestText, departureStatus, looksNameless, usesGameName } from '../src/game/prose';
+import { cleanDmText, cleanQuestText, departureStatus, dropMetaTalk, looksNameless, storyNameProblem, usesGameName } from '../src/game/prose';
+import { DM_TEXT_CASES, META_CASES, STORY_NAME_CASES } from './prose-bank/dmtext';
 import { MOTIFS, isCommonName } from '../src/story/ledger';
 import { SPEAKER_CASES, SPEAKER_CAST, PLAN_CASES } from './prose-bank/speaker';
 import { NOW, WHEN_CASES, SINCE_CASES } from './prose-bank/time';
@@ -23,6 +24,8 @@ import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
 import { REPEAT_CASES, STALL_CASES } from './prose-bank/aftermath';
 import { repeatedFoes, stallSentences } from '../src/game/aftermath';
+import { isEcho } from '../src/game/echoes';
+import { ECHO_CASES } from './prose-bank/echoes';
 
 const stillBroken: string[] = [];
 
@@ -73,6 +76,22 @@ describe('prose bank: names a person is known by', () => {
 
 describe('prose bank: quest texts', () => {
   for (const c of QUEST_TEXT_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(cleanQuestText(c.text, c.min)).toBe(c.clean));
+});
+
+describe('prose bank: any text the DM writes through a tool', () => {
+  for (const c of DM_TEXT_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(cleanDmText(c.text, c.min)).toBe(c.clean));
+});
+
+describe('prose bank: names that are no names of the story world', () => {
+  for (const c of STORY_NAME_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(storyNameProblem(c.name, c.heroes)).toBe(c.problem));
+});
+
+describe('prose bank: the DM talking about its tools', () => {
+  for (const c of META_CASES) check(`${c.id}: ${c.note}`, c.known, () => expect(dropMetaTalk(c.text).dropped).toEqual(c.dropped));
+});
+
+describe('prose bank: a line said again', () => {
+  for (const c of ECHO_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(isEcho(c.earlier, c.later)).toBe(c.repeat));
 });
 
 describe('prose bank: how a person left', () => {

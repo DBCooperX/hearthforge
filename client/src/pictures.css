@@ -6,7 +6,8 @@
   background: #e9dfca; overflow: hidden; cursor: zoom-in; aspect-ratio: 3 / 2;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 6px 18px rgba(0, 0, 0, 0.35);
 }
-.scene-picture img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
+/* The whole picture, always (Chris, Dec 2): one that is not quite 3:2 gets a paper margin instead of losing its edges. */
+.scene-picture img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.2s ease; }
 .scene-picture.shown img { opacity: 1; }
 .scene-picture:hover, .scene-picture:focus-visible { border-color: var(--gold); }
 .scene-picture.painting {
@@ -67,7 +68,7 @@
 .gallery-grid.heroes .gallery-tile, .gallery-grid.people .gallery-tile { aspect-ratio: 1 / 1; }
 .gallery-grid.figures .gallery-tile { aspect-ratio: 2 / 3; }
 .gallery-tile:hover, .gallery-tile:focus-visible { border-color: var(--gold); }
-.gallery-tile img, .gallery-tile .picture-figure { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.gallery-tile img, .gallery-tile .picture-figure { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .gallery-tile.figure { background: radial-gradient(ellipse at 50% 85%, #3a3128 0%, #16120f 70%); }
 .gallery-tile.figure img, .gallery-tile.figure .picture-figure { object-fit: contain; object-position: center bottom; }
 .gallery-name, .gallery-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

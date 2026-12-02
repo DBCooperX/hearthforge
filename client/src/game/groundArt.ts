@@ -3,7 +3,7 @@
 // like the miniatures, on a flat key colour that the browser takes out. Painted once on the server and shared by every
 // table (see shared/groundLibrary.ts). While a kind of place has none yet, the board is painted in the browser as before.
 
-import { keyOut } from './chromaKey';
+import { MAGENTA, keyOut } from './chromaKey';
 import type { Biome } from '../../../shared/battlemap';
 import type { BoardPicture, BoardSet, GroundLayer, GroundThing } from '../../../shared/groundLibrary';
 
@@ -57,7 +57,8 @@ function cutThing(img: HTMLImageElement, rect?: GroundPicture['rect']): HTMLCanv
   const c = crop(img, rect);
   const g = c.getContext('2d', { willReadFrequently: true })!;
   const data = g.getImageData(0, 0, c.width, c.height);
-  const box = keyOut(data.data, c.width, c.height);
+  // Things sheets are always asked for on magenta (shared/groundLibrary.ts), like the icons.
+  const box = keyOut(data.data, c.width, c.height, MAGENTA);
   if (!box) return null;
   g.putImageData(data, 0, 0);
   const out = document.createElement('canvas');

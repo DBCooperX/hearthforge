@@ -1,6 +1,6 @@
 // Painted battle figures from the server (/pictures/<id>), with their key-colour background taken out and cropped to
 // the figure, ready for the battle map. Until one has loaded, and if it fails, the drawn figure stands in.
-import { keyOut } from './chromaKey';
+import { keyOut, likelyKey } from './chromaKey';
 
 /** The tallest a figure is kept at: plenty for the closest zoom, small enough to stay quick. */
 const MAX = 512;
@@ -59,7 +59,7 @@ export function cutOut(img: CanvasImageSource & { naturalWidth?: number; natural
   if (!g) return null;
   g.drawImage(img, 0, 0, w, h);
   const data = g.getImageData(0, 0, w, h);
-  const box = keyOut(data.data, w, h);
+  const box = keyOut(data.data, w, h, likelyKey(data.data, w, h));
   if (!box) return null;
   g.putImageData(data, 0, 0);
   const out = document.createElement('canvas');

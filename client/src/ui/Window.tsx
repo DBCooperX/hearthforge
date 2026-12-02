@@ -8,6 +8,7 @@ import { classLabel } from '../game/util';
 import { useT } from '../i18n';
 import { Icon, type IconName } from './icons';
 import { sfx } from './sound';
+import { Guard } from './Guard';
 
 /** A key cap, for showing which key does something. */
 export function Kbd({ children }: { children: ReactNode }) {
@@ -70,7 +71,7 @@ export function Window({ title, icon, hotkey, subtitle, size = 'medium', classNa
           <CloseButton onClose={close} />
         </header>
         {tabs && <div className="win-tabs">{tabs}</div>}
-        <div className="win-body">{children}</div>
+        <div className="win-body"><Guard where={`window ${title}`} onClose={onClose}>{children}</Guard></div>
         {footer && <footer className="win-foot">{footer}</footer>}
       </div>
     </div>

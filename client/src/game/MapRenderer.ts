@@ -14,7 +14,7 @@ import { ABILITIES } from '../../../shared/content';
 import { TILE, packSprites, spriteCanvas } from './sprites';
 import { tileWalkable } from '../../../shared/battlemap';
 import { inFootprint, lookKey, type MonsterLook } from '../../../shared/monsterLook';
-import { monsterCanvas, monsterFigure, monsterVariant } from './monsterArt';
+import { drawnFacing, monsterCanvas, monsterFigure, monsterVariant } from './monsterArt';
 import { armedFigure, artOfCharacter, baseBoxOf, heroCanvas, heroStanding, offWeaponOf } from './heroArt';
 import { figureFacing, onFigureLoaded, paintedFigure } from './paintedFigures';
 import { heroArtKey, type HeroArt } from '../../../shared/heroLook';
@@ -870,7 +870,8 @@ export class MapRenderer {
       const painted = base && c.figureId ? armedFigure(c.figureId, base, art, off) : null;
       const heroTexture = painted ? flatFigureTex(figKey, painted, 'pc') : heroTex(art);
       const e = place(c.id, 'pc', c.name, heroTexture, c.x, c.y, c.hp, c.maxHp);
-      e.nat = painted ? c.figureFacing ?? figureFacing(c.figureId) : 0;
+      // Drawn heroes are turned three-quarters to the right (heroArt.ts), so they turn to face the action as well.
+      e.nat = painted ? c.figureFacing ?? figureFacing(c.figureId) : 1;
       const down = c.hp <= 0;
       e.down = down;
       e.sprite.rotation = down ? Math.PI / 2 : 0;
@@ -890,7 +891,7 @@ export class MapRenderer {
       const variant = monsterVariant(m.id);
       const flat = painted && m.look.imageId ? flatFigureTex(m.look.imageId, painted, 'monster') : pack ? tex(m.sprite) : monsterTex(m.look, variant);
       const e = place(m.id, 'monster', m.name, flat, m.x, m.y, m.hp, m.maxHp, m.tiles);
-      e.nat = painted ? m.look.facing ?? figureFacing(m.look.imageId) : 0;
+      e.nat = painted ? m.look.facing ?? figureFacing(m.look.imageId) : pack ? 0 : drawnFacing(m.look);
       e.boss = e.boss || !!m.legendary || (state.bossFight && m.maxHp >= toughest);
       e.root.zIndex = 1;
       // In the dark, a monster nobody in the party can see is only a shape.

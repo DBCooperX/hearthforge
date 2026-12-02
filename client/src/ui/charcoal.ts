@@ -233,9 +233,9 @@ export class CharcoalReveal {
     const rng = seeded(seed);
     this.ctx = target.getContext('2d')!;
     this.paper = paper(w, h, rng);
-    // The picture, scaled like `object-fit: cover`.
+    // The picture, scaled like `object-fit: contain`, the way the finished picture shows: whole, never cut.
     this.art = canvas(w, h);
-    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
     const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
     const a = this.art.getContext('2d', { willReadFrequently: true })!;
     a.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);

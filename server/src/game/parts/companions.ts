@@ -215,7 +215,7 @@ export class CompanionsPart {
     const foes = () => this.s.monsters.filter((m) => m.alive && !this.mHas(m, 'banished') && !charmedBy(m));
     // In the dark a companion hears the fight even when they cannot see it: a foe is a known target when they or a
     // friend sees it, or when it is close enough to hear. Unknown ones are still walked toward, never ignored.
-    const known = (m: Monster) => this.heroSees(c, m) || this.mdist(m, c) <= 6 || this.party().some((h) => h !== c && this.conscious(h) && this.heroSees(h, m));
+    const known = (m: Monster, from: Pt = c) => this.heroSees(c, m) || this.mdist(m, from) <= 6 || this.party().some((h) => h !== c && this.conscious(h) && this.heroSees(h, m));
     const shot = this.weaponOf(c)?.weapon?.ranged;
     const reach = shot ? shot.normal : 5;
     const inReach = (m: Monster, from: Pt = c) => this.mdist(m, from) * 5 <= reach && this.los(from, this.mpoint(m, from));
@@ -239,7 +239,9 @@ export class CompanionsPart {
       const goal = stance === 'fight' ? foes() : foes().filter((m) => this.party().some((h) => h !== c && this.conscious(h) && this.mdist(m, h) <= 1));
       if (goal.length && combat.movementLeft > 0) {
         const canEnter = (p: Pt) => !this.monsterAt(p.x, p.y) && !this.charAt(p.x, p.y, c.id);
-        const path = this.bfs(c, (p) => goal.some((m) => inReach(m, p)) && (p.x === c.x && p.y === c.y || !this.charAt(p.x, p.y, c.id)), canEnter);
+        // In reach is not enough in the dark: a bow in range of a foe nobody sees or hears would wait there for ever, so
+        // the walk goes on until the foe is also known (close enough to hear). PR 184 did this for blades only.
+        const path = this.bfs(c, (p) => goal.some((m) => inReach(m, p) && known(m, p)) && (p.x === c.x && p.y === c.y || !this.charAt(p.x, p.y, c.id)), canEnter);
         const steps = path ? this.afford(path, combat.movementLeft).walked : [];
         // A guard does not leave the heroes' side for a fight further than one move away.
         if (steps.length && (stance === 'fight' || steps.length === path!.length)) {

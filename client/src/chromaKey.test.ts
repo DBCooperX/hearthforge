@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { borderColour, keyOut } from './game/chromaKey';
+import { GREEN, MAGENTA, borderColour, keyOut, likelyKey } from './game/chromaKey';
 
 /** A w×h picture of one colour with a rectangle of another in the middle. */
 function picture(w: number, h: number, bg: number[], fig: number[], box: { x: number; y: number; w: number; h: number }) {
@@ -106,5 +106,19 @@ describe('taking the key colour out of a painted figure', () => {
     expect(d[(30 * w + 50) * 4 + 3]).toBe(0);
     expect(d[(32 * w + 25) * 4 + 3]).toBe(255);
     expect(d[(32 * w + 30) * 4 + 3]).toBe(255);
+  });
+
+  it('guesses the key a battle figure was painted on, so framed figures get the same second pass as icons', () => {
+    const framed = picture(40, 40, [30, 24, 20], [250, 6, 246], { x: 4, y: 4, w: 32, h: 32 });
+    expect(likelyKey(framed, 40, 40)).toEqual(MAGENTA);
+    const green = picture(20, 20, [0, 255, 0], [230, 80, 200], { x: 4, y: 4, w: 12, h: 12 });
+    expect(likelyKey(green, 20, 20)).toEqual(GREEN);
+    // A pink figure on its green key keeps all of its pink with the guessed key.
+    expect(keyOut(green, 20, 20, likelyKey(green, 20, 20))).toEqual({ x: 4, y: 4, w: 12, h: 12 });
+    // A figure on magenta with a frame round it: the magenta inside the frame goes too.
+    for (let y = 15; y < 25; y++) for (let x = 15; x < 25; x++) framed.set([120, 120, 125, 255], (y * 40 + x) * 4);
+    keyOut(framed, 40, 40, likelyKey(framed, 40, 40));
+    expect(framed[(8 * 40 + 8) * 4 + 3]).toBe(0);
+    expect(framed[(20 * 40 + 20) * 4 + 3]).toBe(255);
   });
 });

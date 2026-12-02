@@ -226,7 +226,7 @@ export const PICTURE_GATES = {
 export type PictureGate = keyof typeof PICTURE_GATES;
 
 /** What came of a request for a picture, or of a scene that could have had one. */
-export type PictureAskOutcome = 'painting' | 'made_by_server' | 'dm_skipped' | 'not_first_arrival' | PictureGate;
+export type PictureAskOutcome = 'painting' | 'made_by_server' | 'dm_skipped' | 'not_first_arrival' | 'failed' | PictureGate;
 
 /** For the Innkeeper: why a picture was made, or was not. */
 export const PICTURE_OUTCOME_LABELS: Record<PictureAskOutcome, string> = {
@@ -240,6 +240,7 @@ export const PICTURE_OUTCOME_LABELS: Record<PictureAskOutcome, string> = {
   month: 'Not made: the monthly budget is spent',
   credit: 'Not made: a player at this table has no credit left',
   busy: 'Not made: another picture is being painted for this table',
+  failed: 'Not made: the picture service gave an error (see the server log)',
 };
 
 /** One line of the Innkeeper's log of picture requests. Repeats in a row are counted, not listed again. */
@@ -247,7 +248,8 @@ export interface PictureAskNote {
   at: number;
   table: string;
   title: string;
-  moment: PictureMoment | 'none';
+  /** A scene's moment, 'none' for a scene without one, or a portrait or battle figure (PR 103 listed scenes only). */
+  moment: PictureMoment | 'none' | 'portrait' | 'npc' | 'figure';
   outcome: PictureAskOutcome;
   count: number;
 }

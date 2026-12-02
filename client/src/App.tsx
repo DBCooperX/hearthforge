@@ -1,4 +1,5 @@
 import { weaponAttack } from '../../shared/build';
+import { Guard } from './ui/Guard';
 import { itemDef } from '../../shared/items';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onPortraitLoaded } from './game/heroArt';
@@ -462,7 +463,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           <MusicControl />
           <MenuButton on={overlay === 'menu' || FROM_MENU.has(overlay)} onClick={() => setOverlay((o) => (o === 'menu' ? null : 'menu'))} />
         </header>
-        <PartyPanel
+        <Guard where="party panel"><PartyPanel
           state={state}
           selectedId={selectedId}
           activeId={activeId}
@@ -472,7 +473,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
           onSheet={(c) => { setSelectedId(c.id); setOverlay('sheet'); }}
           onLevelUp={(c) => { setSelectedId(c.id); setOverlay('levelup'); }}
           onCompanion={(c) => { setGearOf(c.id); setOverlay('inventory'); }}
-        />
+        /></Guard>
         {combat || fightEnd ? (
           <>
             {/* One battle map from the first blow to the closing screen: it stays a moment after the
@@ -480,7 +481,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
             <main className={combat ? 'stage' : fightEnd!.leaving ? 'stage fight-over leaving' : 'stage fight-over'}>
               <TurnBar state={combat ? state : fightEnd!.frozen} unseen={view.unseenIds} onHover={combat ? setInitHover : undefined} />
               <Suspense fallback={<div className="map" />}>
-                <MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} />
+                <Guard where="battle map"><MapView state={combat ? state : fightEnd!.frozen} view={view} onTile={combat ? onTile : noTile} onMoved={conn.onMoved} aim={combat ? aim : null} onHoverTile={setHoverTile} moveTip={moveTip} /></Guard>
               </Suspense>
               {combat ? (
                 <>
@@ -494,7 +495,7 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
                 <FightEndBanner end={fightEnd!} onContinue={endFight} writing={state.dmBusy} />
               )}
             </main>
-            <StoryFeed state={state} conn={conn} compact battle={(combat ? state : fightEnd!.frozen).combat} />
+            <Guard where="story"><StoryFeed state={state} conn={conn} compact battle={(combat ? state : fightEnd!.frozen).combat} /></Guard>
           </>
         ) : (
           <>
@@ -507,9 +508,9 @@ function Game({ acct, profile }: { acct: AccountState; profile: Profile }) {
                     : <span className="muted">{t('The host can start a new adventure.')}</span>}
                 </div>
               )}
-              <StoryFeed state={state} conn={conn} afterFight={afterFight?.logId} />
+              <Guard where="story"><StoryFeed state={state} conn={conn} afterFight={afterFight?.logId} /></Guard>
             </main>
-            <WorldPanel {...travel} onExpand={() => setOverlay('map')} onJournal={() => setOverlay('journal')} onTrade={openTrade} />
+            <Guard where="place map"><WorldPanel {...travel} onExpand={() => setOverlay('map')} onJournal={() => setOverlay('journal')} onTrade={openTrade} /></Guard>
           </>
         )}
         {overlay === 'test' && state.testMode && <TestToolbox state={state} conn={conn} host={state.hostId === playerId} onClose={() => setOverlay(null)} />}

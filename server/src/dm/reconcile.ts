@@ -4,6 +4,7 @@
 // or drew something, the party rested, people left. The server applies each change through the
 // same checks as the DM's own tools, and anything it cannot place is skipped, not guessed.
 import { COMPASS, DAY_BANDS, HEX_MILES, dayCues, direction, formatTime, hexDistance, inBand } from '../../../shared/hex';
+import { cleanDmText } from '../game/prose';
 import { LOCATION_KINDS, SLOT_IDS, type LocationKind } from '../../../shared/types';
 import type { Game } from '../game/engine';
 import type { Compass } from '../../../shared/hex';
@@ -170,7 +171,8 @@ export function parseFindings(text: string | null): Findings | null {
   }
 }
 
-const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+// Debris of a mangled answer and the word "undefined" are no text (the same clean-up as every DM tool).
+const text = (v: unknown) => cleanDmText(v, 0);
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; };
 const GERMAN = /\b(der|die|das|und|ist|nicht|mit|ein|eine|zu|den|dem|sich|von|auf|für|wir|ihr|sie|es|im|an|als|wie|aber)\b/gi;
 const ENGLISH = /\b(the|and|is|not|with|you|your|of|to|in|that|it|are|was|they|their|on|as|but)\b/gi;

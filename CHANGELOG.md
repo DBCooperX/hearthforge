@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Fixes that cover every case, not just the one reported
+Thirteen earlier fixes (PRs 91 to 188) covered only the case that was found. Each now covers every case of its kind.
+- **Junk text.** Every text the Dungeon Master writes through a tool (people, places, items, handouts, facts, clues, promises, rumours, deeds) is cleaned like quest texts: debris such as `")` and the word "undefined" never reach the journal, and saved games are repaired on load.
+- **No-names.** A hero's name, a placeholder ("Unknown", "Unbekannt", "NSC 2") and the game's name are refused for new people and places.
+- **Names where ids belong.** Heroes, companions, monsters, places and abilities are found by name too ("Brann", "Stärke", "Brann [pc1]"), as skills already were.
+- **Talk about tools.** A sentence about missing tools, functions or prompts is cut from any reply before the players read it, and the Dungeon Master is told on its next call. PR 91 fixed this in three combat prompts only.
+- **Built-in labels follow the table language** (shop and faction names), also in saves made before a language switch.
+- **No more blank screen.** A crash inside a window, the story, the maps, the party panel or the hero creator now shows a short note with Try again, Close and Reload instead of blanking the app.
+- **Whole pictures.** Story pictures and the picture library show the whole picture; one that is not quite 3:2 gets a paper margin instead of losing its edges.
+- **Magenta.** Battle figures and battle board scenery get the frame-aware clean-up that icons got.
+- **Every figure turns.** Drawn figures (beasts and dragons seen from the side, drawn heroes) face the action like painted ones.
+- **Repeated lines.** Any sentence the Dungeon Master says again almost word for word (an arrival, a farewell, a catchphrase, a rest opening) is listed in its next turns with a note not to say it again. PR 186 caught only "just a scout" after fights.
+- **Bows in the dark.** A companion with a bow walks in until a foe nobody sees can be heard, instead of standing in range.
+- **Why no portrait or figure.** Innkeeper → Art → "Why pictures were or were not made" also lists portraits and battle figures (no credit, service error), and a failed scene picture.
+- A contrast check over every window, tooltip and handout found no pale text left on parchment.
+
 ### Battle turns take their time
 - **Each turn plays out.** After a companion's or a monster's turn the table waits for what it did: the walk, every die thrown and a short beat, before the next one begins. A multi-attack or an opportunity attack waits longer than a plain step. A beat also comes before a companion starts, so the hero's last blow can land.
 - **Every die is thrown.** When several rolls arrive together, the dice now come one after the other instead of only the last one showing.

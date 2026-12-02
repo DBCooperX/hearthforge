@@ -190,6 +190,33 @@ describe('companions', () => {
     expect(did.some((d) => /attacks/.test(d))).toBe(true);
   });
 
+  it('a bow in the dark walks in until the foe can be heard, instead of standing in range for ever', () => {
+    const g = started(5, ['fighter']);
+    g.companionTool({ action: 'join', name: 'Ilse', stats: 'scout', stance: 'fight', gear: 'kit' });
+    g.startEncounter([{ defId: 'wolf', count: 1 }], { source: 'story', context: 'night', light: 'dark' });
+    g.s.lights = [];
+    for (const h of g.party()) h.light = null;
+    (g as any).lightCache = null;
+    const ilse = g.s.companions[0];
+    expect(g.weaponOf(ilse)?.weapon?.ranged).toBeTruthy();
+    // The wolf is held fast far off: in bow range, too far to hear, and it cannot come to them.
+    const wolf = g.s.monsters[0];
+    wolf.conditions.push('paralyzed');
+    const spot = [...Array(30).keys()].map((d) => ({ x: ilse.x + 8 + (d % 6), y: ilse.y + Math.floor(d / 6) - 2 })).find((p) => g.walkable(p.x, p.y) && !g.charAt(p.x, p.y) && !g.monsterAt(p.x, p.y))
+      ?? [...Array(30).keys()].map((d) => ({ x: ilse.x - 8 - (d % 6), y: ilse.y + Math.floor(d / 6) - 2 })).find((p) => g.walkable(p.x, p.y) && !g.charAt(p.x, p.y) && !g.monsterAt(p.x, p.y))!;
+    wolf.x = spot.x; wolf.y = spot.y;
+    expect(g.mdist(wolf, ilse)).toBeGreaterThan(6);
+    // The heroes are blinded (a darkvision hero would otherwise spot the wolf for everyone).
+    for (const h of g.s.characters) h.conditions.push('blinded');
+    expect(g.party().some((h) => g.heroSees(h, wolf))).toBe(false);
+    // Ilse's own turn, straight away: she must walk in, not stand in bow range of a wolf nobody can see or hear.
+    const before = g.mdist(wolf, ilse);
+    g.s.combat!.movementLeft = 6;
+    const did = g.companionTurn(ilse, g.s.combat!);
+    expect(did).not.toBe('closes in');
+    expect(g.mdist(wolf, ilse)).toBeLessThan(before);
+  });
+
   it('loses the fight when the heroes fall, whoever else still stands', () => {
     const g = started(2, ['wizard']);
     g.companionTool({ action: 'join', name: 'Kara', stats: 'knight', stance: 'back', gear: 'kit' });
