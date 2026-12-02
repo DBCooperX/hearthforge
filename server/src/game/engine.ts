@@ -46,6 +46,7 @@ import { TradingPart } from './parts/trading';
 import { DmToolsPart } from './parts/dmTools';
 import { ViewsPart } from './parts/views';
 import { OddsPart } from './parts/odds';
+import { cleanQuestText } from './prose';
 
 export class GameError extends Error {}
 /** A refused seat. The message is one of JOIN_ERRORS, in English; the browser translates it. */
@@ -399,6 +400,11 @@ export class Game {
     this.s.memory.promises ??= [];
     this.s.memory.handouts ??= []; // saves from before handouts
     this.s.achievements ??= [];
+    // Quests whose summary or notes were saved as debris of a mangled tool call (just `")`).
+    for (const q of this.s.memory.quests) {
+      q.notes = (q.notes ?? []).map((n) => cleanQuestText(n, 3)).filter(Boolean);
+      if (q.summary?.trim()) q.summary = cleanQuestText(q.summary, 8) || q.notes[0] || '';
+    }
     this.s.stats = { ...emptyStats(), ...this.s.stats };
     this.s.factions ??= this.s.world ? makeFactions(this.s.setting?.seed ?? 'HEARTH', this.lang, !this.s.setting || this.s.setting.region === 'classic') : [];
     // Heroes saved before the character creator existed get the fields it added.

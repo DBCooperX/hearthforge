@@ -17,7 +17,7 @@ import { DM_PICTURE_MOMENTS } from '../../../../shared/illustrations';
 import { enterSpot, followHeader, zoneRoot } from '../zone';
 import { addRumour, changeStanding, checkTrophies, hearRumour, shiftStanding } from '../reputation';
 
-import { looksNameless, usesGameName } from '../prose';
+import { cleanQuestText, looksNameless, usesGameName } from '../prose';
 import { GameError, cleanSkill, skillAbility, Beat, slug, type Game } from '../engine';
 
 export class DmToolsPart {
@@ -450,8 +450,14 @@ export class DmToolsPart {
       this.log('system', this.t`New quest: ${q.title}.`, { event: { type: 'quest' } });
       if (this.s.world) logEvent(this, { what: `The party took on the quest "${q.title}".`, by: 'party' });
     }
-    if (input.summary?.trim()) q.summary = input.summary.trim().slice(0, 400);
-    if (input.note?.trim()) { q.notes.push(input.note.trim().slice(0, 200)); if (q.notes.length > 12) q.notes.shift(); }
+    // A mangled tool argument (just `")`) must never become the text the journal shows.
+    const summary = cleanQuestText(input.summary, 8).slice(0, 400);
+    const note = cleanQuestText(input.note, 3).slice(0, 200);
+    const badSummary = !!input.summary?.trim() && !summary;
+    if (summary) q.summary = summary;
+    if (note) { q.notes.push(note); if (q.notes.length > 12) q.notes.shift(); }
+    // A new quest keeps its first usable lead as the summary until the Dungeon Master writes a real one.
+    if (!q.summary && note) q.summary = note;
     if (input.status && input.status !== q.status) {
       const was = q.status;
       q.status = input.status;
@@ -466,6 +472,7 @@ export class DmToolsPart {
       } else if (was === 'active' && q.status === 'failed') shiftStanding(this, 'commons', -4, this.t`failed "${q.title}"`);
     }
     // A new quest without a first step leaves the journal saying "no leads yet".
+    if (!q.summary || badSummary) return { id: q.id, title: q.title, status: q.status, hint: 'The quest summary was empty or unreadable. Call update_quest again with a summary of one or two full sentences: what is asked and why.' };
     if (created && !q.notes.length) return { id: q.id, title: q.title, status: q.status, hint: 'Add a concrete first lead as a note: who to ask or where to look.' };
     return { id: q.id, title: q.title, status: q.status };
   }
