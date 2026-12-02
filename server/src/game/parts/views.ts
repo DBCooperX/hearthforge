@@ -118,7 +118,7 @@ export class ViewsPart {
   withFigure(this: Game, c: Character): Character {
     const subject = heroFigureSubject(c);
     const id = subject ? this.pictures?.figure?.(subject) ?? null : null;
-    return id ? { ...c, figureId: id } : c;
+    return id ? { ...c, figureId: id, figureFacing: 1 } : c;
   }
 
   /** The person the party met who this monster is, by name, when they have a painted portrait. */

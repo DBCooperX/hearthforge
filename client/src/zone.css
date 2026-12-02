@@ -39,6 +39,7 @@
 .zspot:not(.visited):not(.here) .zspot-icon { font-size: 4px; font-weight: 700; fill: #6b5536; }
 .zspot-name { font-size: 3.3px; font-weight: 700; text-anchor: middle; fill: #2d2216; paint-order: stroke; stroke: #efe3c4; stroke-width: 0.9; stroke-linejoin: round; }
 .zspot:not(.visited) .zspot-name { font-style: italic; font-weight: 400; fill: #5b4a35; }
+.zonemap.small .zspot-name { font-size: 4.3px; stroke-width: 1.1; }
 .zspot-name.hidden { display: none; }
 .zspot:hover .zspot-name.hidden { display: inline; }
 .zspot-name { pointer-events: none; }

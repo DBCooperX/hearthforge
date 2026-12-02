@@ -72,8 +72,7 @@
 }
 @media (min-width: 1001px) {
   /* The logo is the first thing on the main screen, so it gets room (Chris, Nov 29). */
-  .lobby.home .home-logo .brand-logo { width: 270px; margin: -10px -6px -6px -14px;
-    -webkit-mask-image: radial-gradient(ellipse 62% 60% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 62% 60% at 50% 50%, #000 62%, transparent 100%); }
+  .lobby.home .home-logo .brand-logo { width: auto; height: 184px; margin: 0 -4px -10px -10px; }
 }
 
 /* A window closed with its button or a click beside it fades out the way it came in. */

@@ -78,6 +78,8 @@ function pathD(a: ZoneSpot, b: ZoneSpot, seed: number): string {
 interface LabelSpot { text: string; x: number; y: number; anchor: 'middle' | 'start' | 'end'; hidden: boolean }
 const LABEL_MAX = 17;
 const CHAR_W = 1.8; // width of one letter at the label size, in map units
+/** The small map in the side panel writes its names this much larger (zone.css, .zonemap.small), so they can be read. */
+const SMALL_LABEL = 1.3;
 const shorten = (name: string, max = LABEL_MAX) => (name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name);
 
 /**
@@ -86,26 +88,28 @@ const shorten = (name: string, max = LABEL_MAX) => (name.length > max ? `${name.
  * fits nowhere is hidden until the pointer is over its spot (the full name is always in the hint bar).
  * The party's own spot and explored places choose first, so unexplored ones give way.
  */
-function placeLabels(spots: ZoneSpot[], at: string | null): Map<string, LabelSpot> {
+function placeLabels(spots: ZoneSpot[], at: string | null, k = 1, others: ZoneSpot[] = spots): Map<string, LabelSpot> {
   type Box = { x0: number; x1: number; y0: number; y1: number };
   const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-  const taken: Box[] = spots.map((s) => ({ x0: s.x - 5, x1: s.x + 5, y0: s.y - 5, y1: s.y + 5 }));
+  const taken: Box[] = others.map((s) => ({ x0: s.x - 5, x1: s.x + 5, y0: s.y - 5, y1: s.y + 5 }));
   const order = [...spots].sort((a, b) => Number(b.id === at) - Number(a.id === at) || Number(b.visited) - Number(a.visited));
   const out = new Map<string, LabelSpot>();
   for (const sp of order) {
     let placed: { text: string; c: { x: number; y: number; anchor: LabelSpot['anchor']; box: Box } } | null = null;
     // The whole name first, then a shorter one, before a name gives way altogether.
     for (const max of [LABEL_MAX, 11]) {
-      const text = shorten(sp.name, max), w = text.length * CHAR_W;
+      const text = shorten(sp.name, max), w = text.length * CHAR_W * k;
+      const fh = 3.8 * k, dn = sp.y + 4.6 + fh, up = sp.y - 6.2, side = 6.4, diag = 4.4;
+      const below = { y0: sp.y + 5.4, y1: sp.y + 5.4 + fh }, above = { y0: sp.y - 6 - fh, y1: sp.y - 6 }, mid = { y0: sp.y - fh / 2 - 0.2, y1: sp.y + fh / 2 + 0.2 };
       const tries: { x: number; y: number; anchor: LabelSpot['anchor']; box: Box }[] = [
-        { x: sp.x, y: sp.y + 8.4, anchor: 'middle', box: { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y + 5.4, y1: sp.y + 9.2 } },
-        { x: sp.x, y: sp.y - 6.2, anchor: 'middle', box: { x0: sp.x - w / 2, x1: sp.x + w / 2, y0: sp.y - 9.8, y1: sp.y - 6 } },
-        { x: sp.x + 6.4, y: sp.y + 1.2, anchor: 'start', box: { x0: sp.x + 6.4, x1: sp.x + 6.4 + w, y0: sp.y - 2, y1: sp.y + 2.4 } },
-        { x: sp.x - 6.4, y: sp.y + 1.2, anchor: 'end', box: { x0: sp.x - 6.4 - w, x1: sp.x - 6.4, y0: sp.y - 2, y1: sp.y + 2.4 } },
-        { x: sp.x + 4.4, y: sp.y + 8.4, anchor: 'start', box: { x0: sp.x + 4.4, x1: sp.x + 4.4 + w, y0: sp.y + 5.4, y1: sp.y + 9.2 } },
-        { x: sp.x - 4.4, y: sp.y + 8.4, anchor: 'end', box: { x0: sp.x - 4.4 - w, x1: sp.x - 4.4, y0: sp.y + 5.4, y1: sp.y + 9.2 } },
-        { x: sp.x + 4.4, y: sp.y - 6.2, anchor: 'start', box: { x0: sp.x + 4.4, x1: sp.x + 4.4 + w, y0: sp.y - 9.8, y1: sp.y - 6 } },
-        { x: sp.x - 4.4, y: sp.y - 6.2, anchor: 'end', box: { x0: sp.x - 4.4 - w, x1: sp.x - 4.4, y0: sp.y - 9.8, y1: sp.y - 6 } },
+        { x: sp.x, y: dn, anchor: 'middle', box: { x0: sp.x - w / 2, x1: sp.x + w / 2, ...below } },
+        { x: sp.x, y: up, anchor: 'middle', box: { x0: sp.x - w / 2, x1: sp.x + w / 2, ...above } },
+        { x: sp.x + side, y: sp.y + 1.2 * k, anchor: 'start', box: { x0: sp.x + side, x1: sp.x + side + w, ...mid } },
+        { x: sp.x - side, y: sp.y + 1.2 * k, anchor: 'end', box: { x0: sp.x - side - w, x1: sp.x - side, ...mid } },
+        { x: sp.x + diag, y: dn, anchor: 'start', box: { x0: sp.x + diag, x1: sp.x + diag + w, ...below } },
+        { x: sp.x - diag, y: dn, anchor: 'end', box: { x0: sp.x - diag - w, x1: sp.x - diag, ...below } },
+        { x: sp.x + diag, y: up, anchor: 'start', box: { x0: sp.x + diag, x1: sp.x + diag + w, ...above } },
+        { x: sp.x - diag, y: up, anchor: 'end', box: { x0: sp.x - diag - w, x1: sp.x - diag, ...above } },
       ];
       const free = tries.find((c) => !taken.some((o) => hit(c.box, o)));
       if (free) { placed = { text, c: free }; break; }
@@ -113,7 +117,7 @@ function placeLabels(spots: ZoneSpot[], at: string | null): Map<string, LabelSpo
     if (placed) taken.push(placed.c.box);
     const text = placed?.text ?? shorten(sp.name);
     const c = placed?.c;
-    out.set(sp.id, { text, x: (c?.x ?? sp.x) - sp.x, y: (c?.y ?? sp.y + 8.4) - sp.y, anchor: c?.anchor ?? 'middle', hidden: !placed && sp.id !== at });
+    out.set(sp.id, { text, x: (c?.x ?? sp.x) - sp.x, y: (c?.y ?? sp.y + 4.6 + 3.8 * k) - sp.y, anchor: c?.anchor ?? 'middle', hidden: !placed && sp.id !== at });
   }
   return out;
 }
@@ -126,7 +130,15 @@ export function ZoneMap({ zone, onGo, placeId, big, weather, minutes }: Props) {
   const t = useT();
   const [hover, setHover] = useState<ZoneSpot | null>(null);
   const decor = useMemo(() => decorFor(zone), [zone.seed, zone.style.ground, zone.style.terrain, zone.spots.length]);
-  const labels = useMemo(() => placeLabels(zone.spots, zone.at), [zone.spots, zone.at]);
+  // The small map in the side panel shows where the party stands and the spots one path away, with larger names;
+  // the whole place is in the large map (Chris, Dec 2: the small map was too busy to read).
+  const near = useMemo(() => {
+    const here = !big && zone.at ? zone.spots.find((s) => s.id === zone.at) : undefined;
+    if (!here) return zone.spots;
+    const ids = new Set([here.id, ...here.links, ...zone.spots.filter((s) => s.links.includes(here.id)).map((s) => s.id)]);
+    return zone.spots.filter((s) => ids.has(s.id));
+  }, [zone.spots, zone.at, big]);
+  const labels = useMemo(() => placeLabels(near, zone.at, big ? 1 : SMALL_LABEL, zone.spots), [near, zone.spots, zone.at, big]);
   const paths = zonePaths(zone);
   const under = zone.style.ground === 'underground';
   const visited = zone.spots.filter((s) => s.visited).length;
@@ -135,19 +147,19 @@ export function ZoneMap({ zone, onGo, placeId, big, weather, minutes }: Props) {
   const fogId = `zfog-${zone.seed}${big ? '-big' : ''}`;
   // Zoomed onto the spots the party knows, so a small place does not sit lost in an empty sheet.
   const viewBox = useMemo(() => {
-    const xs = zone.spots.map((s) => s.x), ys = zone.spots.map((s) => s.y);
-    const pad = 13;
-    let w = Math.max(big ? 70 : 58, Math.max(...xs) - Math.min(...xs) + pad * 2);
-    let h = Math.max(Math.max(...ys) - Math.min(...ys) + pad * 2, w * 0.7);
-    w = Math.min(ZONE_W, Math.max(w, h / 0.7)); h = Math.min(ZONE_H, w * 0.7);
+    const xs = near.map((s) => s.x), ys = near.map((s) => s.y);
+    const pad = 13, ratio = big ? 0.7 : 0.9; // the small map is a little taller, so it is not a thin strip
+    let w = Math.max(big ? 70 : 54, Math.max(...xs) - Math.min(...xs) + pad * 2);
+    let h = Math.max(Math.max(...ys) - Math.min(...ys) + pad * 2, w * ratio);
+    w = Math.min(ZONE_W, Math.max(w, h / ratio)); h = Math.min(ZONE_H, w * ratio);
     const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2 + 1.5;
     // Underground the rock goes on past the sheet, so the plan can sit in the middle; above ground the sheet ends.
     const x = under ? cx - w / 2 : Math.max(0, Math.min(ZONE_W - w, cx - w / 2)), y = under ? cy - h / 2 : Math.max(0, Math.min(ZONE_H - h, cy - h / 2));
     return `${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`;
-  }, [zone.spots, big, under]);
+  }, [near, big, under]);
 
   return (
-    <div className={`zonemap ${under ? 'under' : `t-${zone.style.terrain}`}${big ? ' big' : ''}`}>
+    <div className={`zonemap ${under ? 'under' : `t-${zone.style.terrain}`}${big ? ' big' : ' small'}`}>
       <div className="sky-box">
       <svg viewBox={viewBox} onMouseLeave={() => setHover(null)} role="img" aria-label={t('Map of this place')}>
         <defs>

@@ -13,7 +13,7 @@ import { tileWalkable } from '../../../shared/battlemap';
 import { inFootprint, lookKey, type MonsterLook } from '../../../shared/monsterLook';
 import { monsterCanvas, monsterFigure, monsterVariant } from './monsterArt';
 import { armedFigure, artOfCharacter, baseBoxOf, heroCanvas, heroStanding, offWeaponOf } from './heroArt';
-import { onFigureLoaded, paintedFigure } from './paintedFigures';
+import { figureFacing, onFigureLoaded, paintedFigure } from './paintedFigures';
 import { heroArtKey, type HeroArt } from '../../../shared/heroLook';
 import { battleTileName } from './battleTiles';
 import { paintedGround } from './paintedGround';
@@ -48,6 +48,8 @@ interface Stand {
   figKey: string;
   /** Height of the figure, in map pixels. */
   figH: number;
+  /** The figure's horizontal scale before any turn. */
+  sx: number;
 }
 
 interface Ent {
@@ -82,6 +84,12 @@ interface Ent {
   /** A boss: legendary, or the toughest creature of a boss fight. */
   boss: boolean;
   phase: number;
+  /** Which way the painting looks (1 right, -1 left, 0 at the viewer: never mirrored), the way the creature wants to
+   *  look now, the mirror it shows (turning smoothly between -1 and 1), and a target it keeps looking at for a while. */
+  nat: number;
+  want: number;
+  face: number;
+  look: { x: number; until: number } | null;
 }
 
 interface Floater {
@@ -694,7 +702,7 @@ export class MapRenderer {
         root.addChild(sp, bar);
         root.position.set(x * TILE, y * TILE);
         this.entLayer.addChild(root);
-        e = { id, root, sprite: sp, bar, path: [], x, y, hp, kind, size, plate: null, name, stand: null, tint: 0xffffff, unseen: false, down: false, flash: 0, shake: 0, incoming: 0, held: null, crit: false, boss: false, phase: Math.random() * 6 };
+        e = { id, root, sprite: sp, bar, path: [], x, y, hp, kind, size, plate: null, name, stand: null, tint: 0xffffff, unseen: false, down: false, flash: 0, shake: 0, incoming: 0, held: null, crit: false, boss: false, phase: Math.random() * 6, nat: 0, want: kind === 'pc' ? 1 : -1, face: 1, look: null };
         this.ents.set(id, e);
       } else if (e.sprite.texture !== texture) {
         // The gear changed, or a painted figure has arrived.
@@ -729,6 +737,7 @@ export class MapRenderer {
       const painted = base && c.figureId ? armedFigure(c.figureId, base, art, off) : null;
       const heroTexture = painted ? flatFigureTex(figKey, painted, 'pc') : heroTex(art);
       const e = place(c.id, 'pc', c.name, heroTexture, c.x, c.y, c.hp, c.maxHp);
+      e.nat = painted ? c.figureFacing ?? figureFacing(c.figureId) : 0;
       const down = c.hp <= 0;
       e.down = down;
       e.sprite.rotation = down ? Math.PI / 2 : 0;
@@ -748,6 +757,7 @@ export class MapRenderer {
       const variant = monsterVariant(m.id);
       const flat = painted && m.look.imageId ? flatFigureTex(m.look.imageId, painted, 'monster') : pack ? tex(m.sprite) : monsterTex(m.look, variant);
       const e = place(m.id, 'monster', m.name, flat, m.x, m.y, m.hp, m.maxHp, m.tiles);
+      e.nat = painted ? figureFacing(m.look.imageId) : 0;
       e.boss = e.boss || !!m.legendary || (state.bossFight && m.maxHp >= toughest);
       e.root.zIndex = 1;
       // In the dark, a monster nobody in the party can see is only a shape.
@@ -801,7 +811,7 @@ export class MapRenderer {
         const bar = new Graphics();
         root.addChild(shadow, base, fig, bar);
         this.standLayer.addChild(root);
-        s = { root, shadow, base, fig, bar, figKey: key, figH: TILE };
+        s = { root, shadow, base, fig, bar, figKey: key, figH: TILE, sx: 1 };
         e.stand = s;
       }
       s.fig.texture = t;
@@ -822,6 +832,7 @@ export class MapRenderer {
       }
       s.fig.width = (w / bw) * t.width;
       s.fig.height = (h / bh) * t.height;
+      s.sx = s.fig.scale.x;
       s.figH = h;
       s.fig.position.set(0, r * GROUND_SQUASH * 0.25);
       const rim = e.kind === 'pc' ? 0xc9a45c : 0xa5483a;
@@ -1067,8 +1078,48 @@ export class MapRenderer {
     if (t.incoming === 0 && t.held) { this.showHp(t, t.held.delta); t.held = null; }
   }
 
+  /**
+   * Figures face the action (Chris, Dec 2): a painted figure is mirrored, with a short turn, to look at the creature it
+   * attacks or is attacked by for a moment, the way it walks while it walks, and otherwise at the nearest foe it can see.
+   * A painting that looks straight at the viewer is never mirrored.
+   */
+  private turnFigures(dt: number) {
+    const ents = [...this.ents.values()];
+    const mid = (e: Ent) => e.x + e.size / 2;
+    for (const e of ents) {
+      if (e.down) continue;
+      let dx = 0;
+      if (e.look && e.look.until > this.pulse) dx = e.look.x - mid(e);
+      else if (e.path.length) dx = e.path[0].x - e.x;
+      else {
+        let best = Infinity;
+        for (const o of ents) {
+          if (o.kind === e.kind || o.down || (e.kind === 'pc' && o.unseen)) continue;
+          const d = Math.hypot(mid(o) - mid(e), o.y - e.y);
+          if (d < best) { best = d; dx = mid(o) - mid(e); }
+        }
+      }
+      if (Math.abs(dx) > 0.05) e.want = dx > 0 ? 1 : -1;
+      const target = e.nat ? e.want * e.nat : 1;
+      if (this.reduced) e.face = target;
+      else if (e.face !== target) e.face = target > e.face ? Math.min(target, e.face + dt / 0.11) : Math.max(target, e.face - dt / 0.11);
+      // Never quite edge-on in the middle of the turn, so the figure does not vanish.
+      const f = Math.sign(e.face || target) * Math.max(0.12, Math.abs(e.face));
+      if (e.stand) e.stand.fig.scale.x = e.stand.sx * f;
+      e.sprite.scale.x = Math.abs(e.sprite.scale.y) * f;
+    }
+  }
+
   private attack(actorId: string, targetId: string, hit: boolean, crit: boolean, type: string | undefined, counted?: Ent) {
     const from = this.chest(actorId), to = this.chest(targetId);
+    {
+      // Attacker and target look at each other while the blow lands.
+      const a = this.ents.get(actorId), b = this.ents.get(targetId);
+      if (a && b && a !== b) {
+        a.look = { x: b.x + b.size / 2, until: this.pulse + 1.6 };
+        b.look = { x: a.x + a.size / 2, until: this.pulse + 1.6 };
+      }
+    }
     // The creature as it was when the blow was struck: it may have fallen and left the board since.
     const t = counted ?? this.ents.get(targetId) ?? this.gone.get(targetId);
     const land = () => { if (counted) this.landed(counted); };
@@ -1150,6 +1201,7 @@ export class MapRenderer {
       }
       e.root.position.set(e.x * TILE, e.y * TILE);
     }
+    this.turnFigures(dt);
 
     // Queued effects: each waits for its attacker to finish walking.
     const head = this.queue[0];

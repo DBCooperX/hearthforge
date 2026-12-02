@@ -187,8 +187,12 @@ export function heroFigureSubject(c: Pick<Character, 'id' | 'portraitId'>): stri
 /**
  * Bumped whenever how a hero's figure is painted changes, so every figure painted the old way is replaced, once and
  * lazily, the next time its hero is on a battle map. v2: figures are painted unarmed, the overlay draws the gear.
+ * v3: turned three-quarters to the right, so the battle map can mirror them to face a foe (Chris, Dec 2).
  */
-export const HERO_FIGURE_VERSION = 'v2';
+export const HERO_FIGURE_VERSION = 'v3';
+
+/** How people's figures (heroes, companions, named foes) stand: turned to one side, so mirroring turns them. */
+export const FIGURE_TURN = 'Body and face are turned three-quarters to the viewer\'s right: the figure looks toward the right edge of the picture, not at the viewer.';
 
 /** What the hero holds, wields or wears on the back, which the overlay draws and the painter must therefore leave out. */
 function heldGear(c: Character): string[] {
@@ -201,7 +205,7 @@ function heldGear(c: Character): string[] {
  * the stance of a monster, armed as the fight's look says, so the drawn figure shows nothing on top of them.
  */
 export function npcFigureSubject(n: Pick<Npc, 'id' | 'portraitId'>, look: MonsterLook): string | null {
-  return n.portraitId ? `n:${n.id}|${n.portraitId}|${look.weapon ?? 'none'}|${look.armor ?? 'none'}|v1` : null;
+  return n.portraitId ? `n:${n.id}|${n.portraitId}|${look.weapon ?? 'none'}|${look.armor ?? 'none'}|v2` : null;
 }
 
 /**
@@ -227,7 +231,8 @@ export function npcFigurePrompt(n: NpcLook, look: MonsterLook): { prompt: string
     prompt: [
       `Style: ${FIGURE_STYLE}`,
       `Subject: ${n.name}${n.role ? `, ${clean(n.role, 80)}` : ''}. ${npcLooks(n)}`,
-      'The attached image is this person\'s painted portrait. Use it ONLY as a reference for the face, skin, hair, beard, build, colours and clothes. Paint the very same person, now standing at full length, upright on both feet, turned toward the viewer and ready for a fight.',
+      'The attached image is this person\'s painted portrait. Use it ONLY as a reference for the face, skin, hair, beard, build, colours and clothes. Paint the very same person, now standing at full length, upright on both feet and ready for a fight.',
+      FIGURE_TURN,
       carried.length ? `They carry only: ${carried.join(' and ')}. Nothing else is held or worn on the back.` : 'Both hands are empty. They hold and carry nothing.',
       figureBackdrop(key),
     ].join('\n\n'),
@@ -256,6 +261,7 @@ export function heroFigurePrompt(c: Character): { prompt: string; key: FigureKey
       `Style: ${FIGURE_STYLE}`,
       `Subject: ${describeHero(c).replace(/ \(fallen\)/, '')}`,
       'The attached image is this hero\'s painted portrait. Use it ONLY as a reference for the face, skin, hair, beard, build, colours and for the clothes and armour. Paint the very same person, now standing at full length, wearing their armour or robes, in a calm, ready stance upright on both feet.',
+      FIGURE_TURN,
       `Both hands must be EMPTY, open and relaxed at the sides, with nothing in or near them. Leave out every item a hero can hold or carry: no weapon of any kind (sword, axe, mace, dagger, spear, bow, crossbow, club, hammer), no shield, no quiver or arrows, no staff, wand, orb, torch, lantern, book, tool or any other held object, no weapon on the back or sheathed at the belt.${gear.length ? ` In particular, do not draw: ${gear.join(', ')}.` : ''} Even if the portrait shows such things, leave them out: they are added separately by the game. Only clothing and armour are painted.`,
       figureBackdrop(key),
     ].join('\n\n'),

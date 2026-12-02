@@ -10,7 +10,7 @@ import tavernPhoneUrl from '../assets/tavern-phone.webp';
 import tavernPhoneJpg from '../assets/tavern-phone.jpg';
 
 export function Logo() {
-  return <img className="brand-logo" src={logoUrl} alt="Hearthforge" width={1200} height={768} draggable={false} />;
+  return <img className="brand-logo" src={logoUrl} alt="Hearthforge" width={1014} height={751} draggable={false} />;
 }
 
 export function Emblem({ size = 200 }: { size?: number }) {

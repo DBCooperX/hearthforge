@@ -483,16 +483,19 @@ export function ActionBar({ state, actor, hero, targeting, setTargeting, conn, h
           {slots.map((ref, i) => {
             const en = ref ? entryOf(ref) : null;
             const key = i < HOTBAR_ROW ? String((i + 1) % 10) : undefined;
+            // In battle only the filled slots show; the second ten start a new row under the first (Chris, Dec 2).
+            const rowBreak = i === HOTBAR_ROW && slots.slice(0, HOTBAR_ROW).some(Boolean) && slots.slice(HOTBAR_ROW).some(Boolean)
+              ? <i key="row-break" className="hb-row-break" aria-hidden="true" /> : null;
             if (!en) {
-              return <div key={i} className="hb-slot empty" data-slot={i} onDragOver={(e) => e.preventDefault()} onDrop={drop(i)}>{key && <i className="hk">{key}</i>}</div>;
+              return [rowBreak, <div key={i} className="hb-slot empty" data-slot={i} onDragOver={(e) => e.preventDefault()} onDrop={drop(i)}>{key && <i className="hk">{key}</i>}</div>];
             }
-            return (
+            return [rowBreak,
               <Slot key={i} entry={en} hotkey={key} draggable
                 onDragStart={dragStart(ref!, i)}
                 onDragEnd={(e) => { setDragging(false); if (e.dataTransfer.dropEffect === 'none' && layout) setLayout(removeFromHotbar(layout, i)); }}
                 onDrop={drop(i)}
-                onContextMenu={(e) => { e.preventDefault(); if (layout) setLayout(removeFromHotbar(layout, i)); }} />
-            );
+                onContextMenu={(e) => { e.preventDefault(); if (layout) setLayout(removeFromHotbar(layout, i)); }} />,
+            ];
           })}
         </div>
         <div className="hb-end">

@@ -7,7 +7,7 @@
   flex-wrap: wrap;
 }
 .home-logo { margin: 0; font-size: 0; flex: none; align-self: center; }
-.home-logo .brand-logo { width: 170px; margin: -6px -10px -2px -12px; }
+.home-logo .brand-logo { width: auto; height: 130px; margin: 0 -6px -6px -10px; }
 .home-tabs { display: flex; gap: 4px; align-self: flex-end; flex: 1; min-width: 0; }
 .home-tab-btn {
   position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 22px 12px; min-width: 180px;
