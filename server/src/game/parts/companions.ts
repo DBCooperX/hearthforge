@@ -212,15 +212,15 @@ export class CompanionsPart {
   companionTurn(this: Game, c: Character, combat: CombatState): string {
     const stance = c.companion?.stance ?? 'guard';
     const charmedBy = (m: Monster) => (c.effects ?? []).some((e) => e.condition === 'charmed' && e.sourceId === m.id);
-    const foes = () => this.s.monsters.filter((m) => m.alive && !this.mHas(m, 'banished') && !charmedBy(m) && this.heroSees(c, m));
+    const foes = () => this.s.monsters.filter((m) => m.alive && !this.mHas(m, 'banished') && !charmedBy(m));
+    // In the dark a companion hears the fight even when they cannot see it: a foe is a known target when they or a
+    // friend sees it, or when it is close enough to hear. Unknown ones are still walked toward, never ignored.
+    const known = (m: Monster) => this.heroSees(c, m) || this.mdist(m, c) <= 6 || this.party().some((h) => h !== c && this.conscious(h) && this.heroSees(h, m));
     const shot = this.weaponOf(c)?.weapon?.ranged;
     const reach = shot ? shot.normal : 5;
     const inReach = (m: Monster, from: Pt = c) => this.mdist(m, from) * 5 <= reach && this.los(from, this.mpoint(m, from));
     const still = () => this.s.phase === 'combat' && this.current()?.id === c.id && this.conscious(c);
-    if (!foes().length) {
-      this.log('system', this.t`${c.name} looks for an enemy and finds none in sight.`);
-      return 'no enemy in sight';
-    }
+    if (!foes().length) return 'no enemy left';
     if (stance === 'back') {
       if (this.s.monsters.some((m) => m.alive && this.mdist(m, c) <= 1)) {
         combat.actionUsed = true;
@@ -233,7 +233,7 @@ export class CompanionsPart {
       if (still()) this.log('system', this.t`${c.name} stays back, out of harm's way.`);
       return 'keeps back';
     }
-    let targets = foes().filter((m) => inReach(m));
+    let targets = foes().filter((m) => inReach(m) && known(m));
     if (!targets.length) {
       // A guard only steps in for a hero under attack; a fighter goes for whoever is closest.
       const goal = stance === 'fight' ? foes() : foes().filter((m) => this.party().some((h) => h !== c && this.conscious(h) && this.mdist(m, h) <= 1));
@@ -248,13 +248,13 @@ export class CompanionsPart {
           if (!still()) return 'moved';
         }
       }
-      targets = foes().filter((m) => inReach(m));
+      targets = foes().filter((m) => inReach(m) && known(m));
     }
     if (!targets.length) {
       this.log('system', stance === 'guard' ? this.t`${c.name} stays by the heroes, on guard.` : this.t`${c.name} closes in.`);
       return stance === 'guard' ? 'guards' : 'closes in';
     }
-    const m = [...targets].sort((a, b) => a.hp - b.hp || this.mdist(a, c) - this.mdist(b, c))[0];
+    const m = [...targets].sort((a, b) => Number(this.heroSees(c, b)) - Number(this.heroSees(c, a)) || a.hp - b.hp || this.mdist(a, c) - this.mdist(b, c))[0];
     combat.actionUsed = true;
     combat.attacksLeft = 0;
     this.strike(c, m);
