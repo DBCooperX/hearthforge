@@ -10,12 +10,14 @@
 .scene-picture.shown img { opacity: 1; }
 .scene-picture:hover, .scene-picture:focus-visible { border-color: var(--gold); }
 .scene-picture.painting {
-  display: grid; place-items: center; cursor: default; color: #6b5536; font-family: var(--font-story); font-style: italic;
-  background: repeating-linear-gradient(135deg, #e9dfca 0 14px, #e3d6bc 14px 28px); background-size: 200% 200%;
-  animation: picture-wash 6s linear infinite;
+  /* Waiting for the picture: plain paper and one quiet line, no stripes (Chris, Dec 2). The picture is then drawn in
+     with the charcoal reveal once it has arrived. */
+  display: grid; place-items: center; cursor: default; color: #7b6950; font-family: var(--font-story); font-style: italic;
+  background: radial-gradient(ellipse 70% 65% at 50% 50%, #efe6d2, #e4d8bf);
 }
-@keyframes picture-wash { from { background-position: 0 0; } to { background-position: 100% 100%; } }
-@media (prefers-reduced-motion: reduce) { .scene-picture.painting { animation: none; } .scene-picture img { transition: none; } }
+.scene-picture.painting span { animation: picture-wait 3.2s ease-in-out infinite; }
+@keyframes picture-wait { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .scene-picture.painting span { animation: none; opacity: 0.7; } .scene-picture img { transition: none; } }
 
 .picture-lightbox { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(8, 6, 4, 0.82); cursor: zoom-out; }
 .picture-lightbox figure { margin: 0; display: grid; gap: 10px; max-width: min(1400px, 96vw); }
