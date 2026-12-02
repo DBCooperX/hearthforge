@@ -2960,5 +2960,6 @@ export const DE: Record<string, string> = {
   'German man, weary': 'Deutscher Mann, müde',
   'German man, amused': 'Deutscher Mann, belustigt',
   'ElevenLabs voice': 'ElevenLabs-Stimme',
+  'Not made: the picture service gave an error (see the server log)': 'Nicht gemacht: Der Bilddienst hat einen Fehler gemeldet (siehe Server-Log)',
   'Something went wrong here. The rest of the game is fine.': 'Hier ist etwas schiefgegangen. Der Rest des Spiels läuft weiter.',
 };

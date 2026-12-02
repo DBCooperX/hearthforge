@@ -46,6 +46,7 @@ import { LivePlay } from './admin/liveplay';
 import { resolveModels } from './dm/models';
 import { Credits, type CostKind } from './credits';
 import { Illustrator } from './illustrations';
+import type { PictureAskOutcome } from '../../shared/illustrations';
 import { companionFigureSubject, companionLook, heroFigurePrompt, heroFigureSubject, monsterFigurePrompt, monsterFigureSubject, npcFigurePrompt, npcFigureSubject, npcPortraitKey, portraitKey, tallFigure } from './game/pictures';
 import { HeroRefs } from './heroRefs';
 import { cleanSpec, isAccountId } from '../../shared/accounts';
@@ -299,30 +300,36 @@ const hooks: RoomHooks = {
       const scene = room.game.s.log.find((l) => l.id === entryId)?.scene;
       illustrator.paint({ table: room.name, tableTitle: room.game.s.table.title, entry: entryId, ask, where: scene?.where, time: scene?.time }, (usd) => bill(room.name, usd, 'images'))
         .then((p) => { if (room.game.setPicture(entryId, p.id)) room.flush(); })
-        .catch(() => { if (room.game.setPicture(entryId, null)) room.flush(); });
+        .catch((err) => {
+          console.warn(`[pictures] ${room.name}: scene picture failed: ${err instanceof Error ? err.message : String(err)}`);
+          illustrator.noteAsk({ table: room.name, title: room.game.s.table.title, moment: ask.moment, outcome: 'failed' });
+          if (room.game.setPicture(entryId, null)) room.flush();
+        });
     },
     portrait: (room, hero) => {
       // Paid by the player whose hero it is; seats from before accounts get the drawn bust.
       const owner = creditAccount(hero.ownerId);
-      if (!owner || !credits.mayPlay(owner) || illustrator.portraitGate(room.name, hero)) return;
+      if (!owner || illustrator.portraitGate(room.name, hero)) return;
+      if (!credits.mayPlay(owner)) { pictureNote(room, 'portrait', 'credit'); return; }
       illustrator.paintPortrait({ table: room.name, tableTitle: room.game.s.table.title, account: owner.id, hero, reference: hero.refId ? heroRefs.read(owner.id, hero.refId) : null }, (usd) => { usage.recordExtra(room.name, 'images', usd); tellCredits(credits.charge([owner.id], usd, 'images', { id: room.name, title: room.game.s.table.title })); })
         .then((p) => {
           const now = room.game.s.characters.find((c) => c.id === hero.id);
           // The look may have changed while it was painted; then the next flush asks for another.
           if (now && portraitKey(now) === p.key) { now.portraitId = p.id; now.portraitKey = p.key; room.flush(); }
         })
-        .catch(() => {});
+        .catch((err) => pictureFailed(room, 'portrait', hero.name, err));
     },
     npcPortrait: (room, npc) => {
       // Paid by the table, like the pictures of the story. Nothing is started for players whose credit is used up.
-      if (illustrator.npcPortraitGate(room.name, npc) || payersAt(room.name).some((id) => { const a = creditAccount(id); return a && !credits.mayPlay(a); })) return;
+      if (illustrator.npcPortraitGate(room.name, npc)) return;
+      if (payersAt(room.name).some((id) => { const a = creditAccount(id); return a && !credits.mayPlay(a); })) { pictureNote(room, 'npc', 'credit'); return; }
       illustrator.paintNpcPortrait({ table: room.name, tableTitle: room.game.s.table.title, npc }, (usd) => bill(room.name, usd, 'images'))
         .then((p) => {
           const now = room.game.s.memory.npcs.find((n) => n.id === npc.id);
           // Their looks may have changed while it was painted; then the next flush asks for another.
           if (now && npcPortraitKey(now) === p.key) { now.portraitId = p.id; now.portraitKey = p.key; room.flush(); }
         })
-        .catch(() => {});
+        .catch((err) => pictureFailed(room, 'npc', npc.name, err));
     },
     figure: (subject) => illustrator.figure(subject),
     figures: (room) => paintFigures(room),
@@ -371,6 +378,15 @@ function figureArrived(subject: string) {
   }
 }
 
+/** A portrait or battle figure that was not made goes on the Innkeeper's list of reasons, like a scene (PR 103). */
+function pictureNote(room: Room, moment: 'portrait' | 'npc' | 'figure', outcome: PictureAskOutcome) {
+  illustrator.noteAsk({ table: room.name, title: room.game.s.table.title, moment, outcome });
+}
+function pictureFailed(room: Room, moment: 'portrait' | 'npc' | 'figure', what: string, err: unknown) {
+  console.warn(`[pictures] ${room.name}: ${moment} for ${what} failed: ${err instanceof Error ? err.message : String(err)}`);
+  pictureNote(room, moment, 'failed');
+}
+
 /**
  * Paint what this table's battle map still lacks: a figure for each hero with a portrait, paid by the player whose
  * hero it is, and one for each kind of monster on the map, paid by the table. Once painted, a figure is kept for good.
@@ -381,11 +397,12 @@ function paintFigures(room: Room) {
     const subject = heroFigureSubject(c);
     if (!subject || c.dead || illustrator.figureGate(subject)) continue;
     const owner = creditAccount(c.ownerId);
-    if (!owner || !credits.mayPlay(owner)) continue;
+    if (!owner) continue;
+    if (!credits.mayPlay(owner)) { pictureNote(room, 'figure', 'credit'); continue; }
     const { prompt, key } = heroFigurePrompt(c);
     illustrator.paintFigure({ table: room.name, tableTitle: s.table.title, subject, caption: c.name, prompt, key, tall: true, portraitId: c.portraitId!, account: owner.id },
       (usd) => { usage.recordExtra(room.name, 'images', usd); tellCredits(credits.charge([owner.id], usd, 'images', { id: room.name, title: room.game.s.table.title })); })
-      .then(() => figureArrived(subject)).catch(() => {});
+      .then(() => figureArrived(subject)).catch((err) => pictureFailed(room, 'figure', subject, err));
   }
   const broke = () => payersAt(room.name).some((id) => { const a = creditAccount(id); return a && !credits.mayPlay(a); });
   const asked = new Set<string>();
@@ -395,10 +412,10 @@ function paintFigures(room: Room) {
     const subject = companionSubjectOf(room, c);
     if (c.dead || !npc || !subject || asked.has(subject) || illustrator.figureGate(subject)) continue;
     asked.add(subject);
-    if (broke()) return;
+    if (broke()) { pictureNote(room, 'figure', 'credit'); return; }
     const { prompt, key } = npcFigurePrompt(npc, companionLook(c.companion!.template));
     illustrator.paintFigure({ table: room.name, tableTitle: s.table.title, subject, caption: npc.name, prompt, key, tall: true, portraitId: npc.portraitId! }, (usd) => bill(room.name, usd, 'images'))
-      .then(() => figureArrived(subject)).catch(() => {});
+      .then(() => figureArrived(subject)).catch((err) => pictureFailed(room, 'figure', subject, err));
   }
   for (const m of s.monsters) {
     if (!m.alive) continue;
@@ -411,19 +428,19 @@ function paintFigures(room: Room) {
     if (person && personSubject) {
       if (asked.has(personSubject) || illustrator.figureGate(personSubject)) continue;
       asked.add(personSubject);
-      if (broke()) return;
+      if (broke()) { pictureNote(room, 'figure', 'credit'); return; }
       const { prompt, key } = npcFigurePrompt(person, look);
       illustrator.paintFigure({ table: room.name, tableTitle: s.table.title, subject: personSubject, caption: person.name, prompt, key, tall: true, portraitId: person.portraitId! }, (usd) => bill(room.name, usd, 'images'))
-        .then(() => figureArrived(personSubject)).catch(() => {});
+        .then(() => figureArrived(personSubject)).catch((err) => pictureFailed(room, 'figure', personSubject, err));
       continue;
     }
     const subject = monsterFigureSubject(m.defId, look);
     if (asked.has(subject) || illustrator.figureGate(subject)) continue;
     asked.add(subject);
-    if (broke()) return;
+    if (broke()) { pictureNote(room, 'figure', 'credit'); return; }
     const { prompt, key } = monsterFigurePrompt(def, look);
     illustrator.paintFigure({ table: room.name, tableTitle: s.table.title, subject, caption: def.name, prompt, key, tall: tallFigure(def, look) }, (usd) => bill(room.name, usd, 'images'))
-      .then(() => figureArrived(subject)).catch(() => {});
+      .then(() => figureArrived(subject)).catch((err) => pictureFailed(room, 'figure', subject, err));
   }
 }
 

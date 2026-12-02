@@ -16,6 +16,7 @@ import { tierOf } from '../../../shared/reputation';
 import { attitude, factionOfNpc, rumoursHere } from '../game/reputation';
 import { describeFacts } from '../game/facts';
 import { describeAftermath } from '../game/aftermath';
+import { describeEchoes } from '../game/echoes';
 import { describeHandouts } from '../game/handouts';
 import { describeCamp } from '../game/camp';
 import { SETTING_NAME, SETTING_PREMISE } from '../data/world';
@@ -473,7 +474,7 @@ export function describeWorld(game: Game, opts: { live?: boolean } = {}): string
     for (const n of others) lines.push(`- ${n.name} (${n.role || 'no known role'}, ${feels(game, n)}), last seen at ${game.location(n.locationId ?? '')?.name ?? 'an unknown place'}.${n.notes.length ? ` Notes: ${n.notes.slice(-3).join(' / ')}` : ''}`);
   }
   if (mem.promises?.length) lines.push('Open promises, debts and deadlines (keep them in mind; people remember what they were promised):', ...mem.promises.map((x) => `- ${x.who}: ${x.what} (day ${x.day})`));
-  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeAftermath(game), ...describeHandouts(game), ...describeCamp(game));
+  lines.push(...describeFacts(game, present.map((n) => n.id)), ...describeAftermath(game), ...describeEchoes(game), ...describeHandouts(game), ...describeCamp(game));
   if (mem.quests.length) {
     lines.push('Quests:');
     for (const q of mem.quests) lines.push(`- [${q.status}] ${q.title}: ${q.summary}${q.notes.length ? ` Notes: ${q.notes.slice(-4).join(' / ')}` : ''}`);

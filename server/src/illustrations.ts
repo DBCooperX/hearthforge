@@ -157,8 +157,10 @@ export class Illustrator {
 
   /** Remember a request, or a scene that could have had a picture, for the Innkeeper's list. A repeat in a row is counted. */
   noteAsk(note: Omit<PictureAskNote, 'at' | 'count'>) {
-    const last = this.asks[this.asks.length - 1];
-    if (last && last.table === note.table && last.moment === note.moment && last.outcome === note.outcome) { last.count++; last.at = this.now(); }
+    // Portraits and figures are asked for on every update of a table, so a repeat among the last few lines is counted
+    // too, and a credit refusal does not push the scenes off the list.
+    const last = this.asks.slice(-6).reverse().find((a) => a.table === note.table && a.moment === note.moment && a.outcome === note.outcome && (a === this.asks[this.asks.length - 1] || ['portrait', 'npc', 'figure'].includes(a.moment)));
+    if (last) { last.count++; last.at = this.now(); }
     else {
       this.asks.push({ ...note, at: this.now(), count: 1 });
       if (this.asks.length > 40) this.asks.shift();

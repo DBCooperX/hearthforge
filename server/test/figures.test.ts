@@ -172,3 +172,17 @@ it('the state players get carries the painted figures, and the room asks for the
   expect(brann.figureId).toBeUndefined();
   expect(MONSTERS.goblin.look.imageId).toBeNull();
 });
+
+describe('reasons for portraits and figures that were not made', () => {
+  it('lists them for the Innkeeper like scenes, and counts repeats among the last lines instead of flooding the list', () => {
+    const ill = new Illustrator(mkdtempSync(join(tmpdir(), 'hf-asks-')), () => '', (async () => new Response('')) as unknown as typeof fetch);
+    ill.noteAsk({ table: 't1', title: 'Table', moment: 'none', outcome: 'dm_skipped' });
+    for (let i = 0; i < 5; i++) {
+      ill.noteAsk({ table: 't1', title: 'Table', moment: 'portrait', outcome: 'credit' });
+      ill.noteAsk({ table: 't1', title: 'Table', moment: 'figure', outcome: 'credit' });
+    }
+    ill.noteAsk({ table: 't1', title: 'Table', moment: 'figure', outcome: 'failed' });
+    const asks = (ill as unknown as { asks: { moment: string; outcome: string; count: number }[] }).asks;
+    expect(asks.map((a) => `${a.moment}:${a.outcome}:${a.count}`)).toEqual(['none:dm_skipped:1', 'portrait:credit:5', 'figure:credit:5', 'figure:failed:1']);
+  });
+});

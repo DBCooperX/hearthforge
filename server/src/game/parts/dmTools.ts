@@ -1,6 +1,7 @@
 // What the Dungeon Master's tools do to the game: memory, quests, story items, reputation and rumours.
 // Part of the Game class (see ../engine.ts): its methods are installed on Game.prototype there.
 import { noteScene } from '../aftermath';
+import { noteEchoes } from '../echoes';
 import { parseActionTag } from '../../../../shared/skillTag';
 import { ABILITIES, ABILITY_NAMES, ITEMS } from '../../../../shared/content';
 import { inspirationDie } from '../../../../shared/classes';
@@ -147,6 +148,7 @@ export class DmToolsPart {
     if (ask && this.pictures) meta.painting = true;
     // The opening and the end of a fight, and answers during one, are big moments.
     noteScene(this, scene.text);
+    noteEchoes(this, scene.text);
     this.log('dm', scene.text.trim(), { scene: meta, ...(opts.battle || this.s.phase === 'combat' ? { battle: 'key' as const } : {}) });
     if (ask && this.pictures) this.pictures.paint(this.s.logSeq, ask);
   }

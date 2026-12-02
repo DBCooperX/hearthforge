@@ -24,6 +24,8 @@ import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
 import { REPEAT_CASES, STALL_CASES } from './prose-bank/aftermath';
 import { repeatedFoes, stallSentences } from '../src/game/aftermath';
+import { isEcho } from '../src/game/echoes';
+import { ECHO_CASES } from './prose-bank/echoes';
 
 const stillBroken: string[] = [];
 
@@ -86,6 +88,10 @@ describe('prose bank: names that are no names of the story world', () => {
 
 describe('prose bank: the DM talking about its tools', () => {
   for (const c of META_CASES) check(`${c.id}: ${c.note}`, c.known, () => expect(dropMetaTalk(c.text).dropped).toEqual(c.dropped));
+});
+
+describe('prose bank: a line said again', () => {
+  for (const c of ECHO_CASES) check(`${c.id}: ${c.note}`, undefined, () => expect(isEcho(c.earlier, c.later)).toBe(c.repeat));
 });
 
 describe('prose bank: how a person left', () => {
