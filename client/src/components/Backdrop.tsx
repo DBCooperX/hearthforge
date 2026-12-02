@@ -1,9 +1,8 @@
 import type { GameState } from '../../../shared/types';
-import sceneTavern from '../assets/scene-tavern.webp';
-// To use the sign-in tavern instead, import '../assets/tavern.webp' here and point SCENE_IMAGE at it.
+import tavern from '../assets/tavern.webp'; // the sign-in tavern; swap this import for another picture
 
 /** The one picture behind the story page. */
-const SCENE_IMAGE: string = sceneTavern;
+const SCENE_IMAGE: string = tavern;
 
 /**
  * The room behind the story page: one fixed tavern painting, blurred and dimmed, under a vignette and one
