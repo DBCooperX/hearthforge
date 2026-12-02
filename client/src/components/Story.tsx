@@ -4,7 +4,8 @@ import { CampfireScreen } from './Campfire';
 import { itemArtUrl } from '../game/itemArt';
 import { GOOD_REASONS } from '../../../shared/odds';
 import { reasonText } from './Odds';
-import { npcBustUrl } from '../game/faces';
+import { monsterFace, npcBustUrl } from '../game/faces';
+import { onFigureLoaded } from '../game/paintedFigures';
 import { skillBonus } from '../../../shared/skillTag';
 import { Glyph, PlaceGlyph, SkillGlyph, UiGlyph } from '../ui/Glyph';
 import { glyphKeys } from '../../../shared/glyphs';
@@ -16,7 +17,6 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, u
 import { CLASS_INFO, ITEMS } from '../../../shared/content';
 import { HEX_MILES, direction, formatHours, hexDistance } from '../../../shared/hex';
 import type { CombatState, GameState, LogEntry, RollInfo, SceneMeta } from '../../../shared/types';
-import { monsterUrl, monsterVariant } from '../game/monsterArt';
 import { artOfCharacter, heroPortraitUrl, onPortraitLoaded, paintedPortraitUrl } from '../game/heroArt';
 import { getPrefs, usePrefs } from '../ui/prefs';
 import { DICE_MS } from '../dice/geometry';
@@ -92,7 +92,7 @@ function buildEntities(state: GameState, t: Translate): Entity[] {
       if (m.senses?.darkvision) facts.push(t('Darkvision {n} ft', { n: m.senses.darkvision }));
       if (m.senses?.blindsight) facts.push(t('Blindsight {n} ft', { n: m.senses.blindsight }));
       if (m.light) facts.push(t('Carries a light'));
-      out.push({ name: m.name, kind: 'monster', icon: <UiGlyph id="monster" />, image: monsterUrl(m.look, monsterVariant(m.id)), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
+      out.push({ name: m.name, kind: 'monster', icon: <UiGlyph id="monster" />, image: monsterFace(m), subtitle: `${sizes[m.look.size]} · ${kinds[m.kind]}`, description: m.description, facts });
     }
   }
   // Story items first: where a name is shared, the DM's own creation is the one the story means.
@@ -140,7 +140,10 @@ export function EntityProvider({ state, children }: { state: GameState; children
   // A German table's story needs the German dictionaries even when this player's screen is in English.
   useEffect(() => { if (state.language === 'de') void loadGerman().catch(() => {}); }, [state.language]);
   const [card, setCard] = useState<{ entity: Entity; x: number; y: number; below: boolean; extra?: ReactNode } | null>(null);
-  const entities = useMemo(() => buildEntities(state, t), [state.memory, state.items, state.world?.locations, state.world?.party, state.characters, state.monsters, state.phase, state.players, state.language, t]);
+  // A monster's card shows the head of its painted battle figure once that has loaded (Chris, Dec 2).
+  const [figures, setFigures] = useState(0);
+  useEffect(() => onFigureLoaded(() => setFigures((n) => n + 1)), []);
+  const entities = useMemo(() => buildEntities(state, t), [state.memory, state.items, state.world?.locations, state.world?.party, state.characters, state.monsters, state.phase, state.players, state.language, t, figures]); // eslint-disable-line react-hooks/exhaustive-deps -- figures: a painted figure arrived
   const pattern = useMemo(() => {
     const names = [...new Set(entities.map((e) => e.name))].filter((n) => n.length > 2).sort((a, b) => b.length - a.length);
     if (!names.length) return null;
