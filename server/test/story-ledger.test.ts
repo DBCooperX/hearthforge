@@ -88,7 +88,9 @@ describe('story ledger', () => {
     expect(ledger.summary().tables).toBe(0);
   });
 
-  it('adds nothing when no ledger runs', () => {
-    expect(played('x').s.setting?.avoid).toBeUndefined();
+  it('adds no memory of other tables when no ledger runs', () => {
+    const avoid = played('x').s.setting?.avoid ?? '';
+    expect(avoid).not.toContain('other tables');
+    expect(avoid).toContain('Names to draw from');
   });
 });

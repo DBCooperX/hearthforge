@@ -12,6 +12,7 @@ import { CLASSES } from '../../data/classes';
 import { roll } from '../dice';
 import { campaignShelf } from '../../campaign/registry';
 import { storyLedger } from '../../story/ledger';
+import { nameSeedNote } from '../../data/nameSeeds';
 import { generateWorld } from '../world';
 import { emptyStats } from '../../../../shared/achievements';
 import { makeFactions } from '../reputation';
@@ -353,7 +354,12 @@ export class SetupPart {
     s.world = world;
     s.memory = memory;
     s.setting = setting;
-    if (!setting.campaign) { const avoid = storyLedger()?.note(s.room); if (avoid) setting.avoid = avoid; }
+    if (!setting.campaign) {
+      // Fresh candidate names for this table, other than names already used elsewhere, by a hero or in the opening cast.
+      const taken = [...(storyLedger()?.summary(s.room).npcs ?? []), ...s.characters.map((c) => c.name), ...memory.npcs.map((n) => n.name)];
+      const avoid = [storyLedger()?.note(s.room), nameSeedNote(this.lang, Math.random, taken)].filter(Boolean).join('\n');
+      if (avoid) setting.avoid = avoid;
+    }
     // A campaign book brings its own powers and people; the rolled guild, temple and watch would be inventions of ours.
     s.factions = setting.campaign ? [] : makeFactions(setting.seed, this.lang, setting.region === 'classic');
     s.achievements = [];

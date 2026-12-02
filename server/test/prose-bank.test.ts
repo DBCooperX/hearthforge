@@ -16,7 +16,8 @@ import { LANGUAGE_CASES } from './prose-bank/language';
 import { MOTIF_CASES } from './prose-bank/motifs';
 import { EVENING_CASES } from './prose-bank/cues';
 import { eveningCues } from '../src/admin/liveplayCues';
-import { CAST_CASES, COMMON_CASES, GAME_NAME_CASES } from './prose-bank/names';
+import { CAST_CASES, COMMON_CASES, GAME_NAME_CASES, TAKEN_CASES } from './prose-bank/names';
+import { nameWords } from '../src/data/nameSeeds';
 import { BAND_CASES, CUE_CASES } from './prose-bank/daylight';
 import { dayCues, inBand } from '../../shared/hex';
 
@@ -63,6 +64,7 @@ describe('prose bank: names a person is known by', () => {
   }
   for (const c of GAME_NAME_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(usesGameName(c.name)).toBe(c.uses));
   for (const c of COMMON_CASES) check(`${c.id}: "${c.name}"`, undefined, () => expect(isCommonName(c.name)).toBe(c.common));
+  for (const c of TAKEN_CASES) check(`${c.id}: ${JSON.stringify(c.names)}`, undefined, () => expect([...nameWords(c.names)].sort()).toEqual([...c.words].sort()));
   for (const c of NAMELESS_CASES) check(`${c.id}: "${c.name}"`, c.known, () => expect(looksNameless(c.name)).toBe(c.nameless));
 });
 
