@@ -1037,6 +1037,8 @@ export type ClientMessage =
   | { t: 'set_code'; locked: boolean }
   | { t: 'chat'; text: string; to?: string }
   | { t: 'typing'; where: TypingWhere | null }
+  /** The player's Battle speed setting: the table waits as long as the slowest player wants. */
+  | { t: 'battle_speed'; speed: 'normal' | 'fast' }
   | { t: 'add_character'; classId: ClassId; name: string }
   | { t: 'create_character'; spec: CharacterSpec; /** Also keep the hero in My heroes. */ keep?: boolean }
   | { t: 'add_premade'; premadeId: string; name: string }

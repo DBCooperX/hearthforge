@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Battle turns take their time
+- **Each turn plays out.** After a companion's or a monster's turn the table waits for what it did: the walk, every die thrown and a short beat, before the next one begins. A multi-attack or an opportunity attack waits longer than a plain step. A beat also comes before a companion starts, so the hero's last blow can land.
+- **Every die is thrown.** When several rolls arrive together, the dice now come one after the other instead of only the last one showing.
+- **Battle speed.** Settings → Game → Battle speed, Normal or Fast (about half the wait). With several players the slowest choice counts. English and German.
+
 ### The live playtest runs every step
 - **Short walk.** The "walking by typing" step only goes to a building in town or a place on the next hex, never a trip across the region.
 - **Back to exploring.** Before each step the script ends a fight nobody asked for, revives a fallen party, waits out travel and walks the party home, so one ambush no longer skips the rest.

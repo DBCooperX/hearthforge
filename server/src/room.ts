@@ -6,6 +6,7 @@ import { storyLedger } from './story/ledger';
 import type { DungeonMaster, MonsterActor, PlayerLine } from './dm/types';
 import { SKILLS } from '../../shared/content';
 import { battleLineFor, highlightOf } from '../../shared/battleNarration';
+import { isBattleSpeed, leadInMs, tableSpeed, turnPauseMs, type BattleSpeed } from '../../shared/battlePace';
 import type { NpcState } from './game/world';
 import { Game, GameError, type Beat, type MonsterActResult, type InternalState } from './game/engine';
 import { monsterCatalog, playtest } from './game/playtest';
@@ -132,6 +133,8 @@ export class Room {
   private lastSummary = '';
   private hostTimer: NodeJS.Timeout | null = null;
   private typing = new Map<string, { where: TypingWhere; at: number }>();
+  /** Each seated player's Battle speed; the table plays server turns at the slowest one. */
+  private speeds = new Map<string, BattleSpeed>();
   /** What players said to the Dungeon Master that has not been answered yet. */
   private pending: (PlayerLine & { playerId: string; logId: number })[] = [];
   /** The wait before the next answer is only the short moment to take an action back, not a wait for other players. */
@@ -380,6 +383,7 @@ export class Room {
       this.hooks.detached?.(ws, this);
     }
     this.presence(playerId, false);
+    this.speeds.delete(playerId);
     this.setTyping(playerId, null);
     this.pending = this.pending.filter((l) => l.playerId !== playerId);
   }
@@ -557,6 +561,7 @@ export class Room {
       case 'trip': return this.trip(ws, playerId, !!msg.go);
       case 'travel': return this.travel(ws, Math.round(Number(msg.q)), Math.round(Number(msg.r)));
       case 'chat': return this.chat(ws, playerId, String(msg.text ?? ''), msg.to ? String(msg.to) : undefined);
+      case 'battle_speed': return void (isBattleSpeed(msg.speed) && this.speeds.set(playerId, msg.speed));
       case 'typing': return this.setTyping(playerId, msg.where === 'story' || msg.where === 'chat' ? msg.where : null);
       case 'leave_table': return this.quit(ws, playerId);
       case 'kick': {
@@ -729,9 +734,12 @@ export class Room {
         await this.narration;
         if (epoch !== this.epoch) return;
         if (!g.isAllyTurn()) continue;
+        await this.pace(leadInMs(this.battleSpeed()));
+        if (epoch !== this.epoch || !g.isAllyTurn()) continue;
+        const before = this.turnMark();
         g.companionAct();
         this.flush();
-        await sleep(this.timing.actionDelayMs);
+        await this.pace(this.turnPause(before));
         if (epoch !== this.epoch) return;
         this.narrateLater(g.takeBeats());
         continue;
@@ -766,6 +774,7 @@ export class Room {
   private monsterActor(epoch: number, seen?: (r: MonsterActResult) => void): MonsterActor {
     const g = this.game;
     return async (id, intent) => {
+      const before = this.turnMark();
       let result = g.monsterAct(id, intent);
       while (result.waiting && g.reactionPrompt() && epoch === this.epoch && !this.closed) {
         this.flush();
@@ -777,9 +786,40 @@ export class Room {
       }
       seen?.(result);
       this.flush();
-      await sleep(this.timing.actionDelayMs);
+      await this.pace(this.turnPause(before));
       return result;
     };
+  }
+
+  /** The table's Battle speed: Fast only when every player at the table chose it. */
+  private battleSpeed(): BattleSpeed {
+    return tableSpeed([...new Set(this.sockets.values())].map((id) => this.speeds.get(id)));
+  }
+
+  /** Where everyone stands and how far the log has run, so the pause can tell what a played turn did. */
+  private turnMark() {
+    const g = this.game;
+    const at = new Map<string, { x: number; y: number }>();
+    for (const e of [...g.s.characters, ...g.s.companions, ...g.s.monsters]) at.set(e.id, { x: e.x, y: e.y });
+    return { at, logSeq: g.s.logSeq };
+  }
+
+  /** How long to wait after a played turn: its walk, its dice and a beat, at the table's Battle speed. */
+  private turnPause(before: ReturnType<Room['turnMark']>): number {
+    if (this.timing.actionDelayMs <= 0) return 0;
+    const g = this.game;
+    let tiles = 0;
+    for (const e of [...g.s.characters, ...g.s.companions, ...g.s.monsters]) {
+      const was = before.at.get(e.id);
+      if (was) tiles += Math.max(Math.abs(e.x - was.x), Math.abs(e.y - was.y));
+    }
+    const rolls = g.s.log.filter((l) => l.id > before.logSeq && l.roll && !l.roll.checkId).length;
+    return turnPauseMs({ tiles, rolls }, this.battleSpeed());
+  }
+
+  /** A pause that tests and the live playtest switch off through the timing's action delay. */
+  private pace(ms: number) {
+    return this.timing.actionDelayMs > 0 && ms > 0 ? sleep(ms) : Promise.resolve();
   }
 
   /** Resolves when the hero's player presses Roll, leaves, or the time runs out (then the game rolls). */
