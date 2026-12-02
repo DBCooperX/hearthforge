@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { Guard } from './ui/Guard';
 import { LangProvider, stored } from './i18n';
 import { loadGerman } from '../../shared/i18n';
 import { loadArtPack } from './game/sprites';
@@ -44,5 +45,5 @@ import './ui/prefs';
 // A German player gets the German dictionaries before the first screen, so nothing shows in English first.
 const german = stored() === 'de' ? loadGerman().catch(() => {}) : Promise.resolve();
 void Promise.all([Promise.race([loadArtPack(), new Promise((r) => setTimeout(r, 4000))]), german]).then(() => {
-  createRoot(document.getElementById('root')!).render(<LangProvider><App /></LangProvider>);
+  createRoot(document.getElementById('root')!).render(<LangProvider><Guard where="app" page><App /></Guard></LangProvider>);
 });

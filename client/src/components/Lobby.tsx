@@ -1,4 +1,5 @@
 import { UiGlyph } from '../ui/Glyph';
+import { Guard } from '../ui/Guard';
 import { fmtAmount, type CreditView } from '../../../shared/credits';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
@@ -593,8 +594,8 @@ export function PartySetup({ state, conn, onMenu }: { state: GameState; conn: Co
           <button className="link" onClick={() => conn.leave()} title={t('Your seat and your heroes at this table are given up')}>{t('Leave the table')}</button>
         </footer>
       </div>
-      {creating && <Creator state={state} conn={conn} initial={creating} onClose={() => setCreating(null)} />}
-      {editing && <Creator state={state} conn={conn} initial={editing.spec} template={editing} onClose={() => setEditing(null)} />}
+      {creating && <Guard where="hero creator" page onClose={() => setCreating(null)}><Creator state={state} conn={conn} initial={creating} onClose={() => setCreating(null)} /></Guard>}
+      {editing && <Guard where="hero creator" page onClose={() => setEditing(null)}><Creator state={state} conn={conn} initial={editing.spec} template={editing} onClose={() => setEditing(null)} /></Guard>}
     </div>
   );
 }

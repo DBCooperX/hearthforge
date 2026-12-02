@@ -12,6 +12,18 @@ const ENCLOSED = 40;
 export type RGB = [number, number, number];
 /** The key colour the server asks the image model for on icon sheets. */
 export const MAGENTA: RGB = [255, 0, 255];
+/** The key colour for figures that are pink or purple themselves. */
+export const GREEN: RGB = [0, 255, 0];
+
+/**
+ * The key colour a painted figure was asked for, when the caller cannot know: green when the border is clearly green,
+ * otherwise magenta, which the server asks for unless the figure is pink or purple itself. Lets the frame-aware second
+ * pass (PR 166, first only for icons) clean battle figures too.
+ */
+export function likelyKey(d: Uint8ClampedArray, w: number, h: number): RGB {
+  const b = borderColour(d, w, h);
+  return b && b[1] > b[0] + 40 && b[1] > b[2] + 40 ? GREEN : MAGENTA;
+}
 
 /**
  * How much of the key colour's cast a pixel has: red and blue together above green for magenta, green above red and

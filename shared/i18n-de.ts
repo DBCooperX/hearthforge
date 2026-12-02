@@ -2960,4 +2960,5 @@ export const DE: Record<string, string> = {
   'German man, weary': 'Deutscher Mann, müde',
   'German man, amused': 'Deutscher Mann, belustigt',
   'ElevenLabs voice': 'ElevenLabs-Stimme',
+  'Something went wrong here. The rest of the game is fine.': 'Hier ist etwas schiefgegangen. Der Rest des Spiels läuft weiter.',
 };

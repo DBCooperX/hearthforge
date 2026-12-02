@@ -778,3 +778,8 @@
 .pt-progress .is-review .pt-state { color: #8fb7d9; }
 .pt-progress .is-warn .pt-state { color: #ee8f3c; }
 .pt-progress .is-fail .pt-state { color: #e08a7c; }
+
+/* A part of the screen that crashed (ui/Guard.tsx): a short note with a way out instead of a blank page. */
+.snag { display: grid; gap: 10px; justify-items: center; padding: 24px 16px; text-align: center; color: var(--text); font-family: var(--font-story); }
+.snag-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.snag-page { position: fixed; inset: 0; z-index: 200; align-content: center; background: var(--slabs), var(--iron-grain), #121110; }

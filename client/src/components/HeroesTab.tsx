@@ -1,5 +1,6 @@
 // The Heroes tab of the main screen: every hero this account keeps, as portrait cards, with the details of
 // one hero in a side panel. From here a hero is made, changed, copied, deleted or taken to a table.
+import { Guard } from '../ui/Guard';
 import { UiGlyph } from '../ui/Glyph';
 import { useEffect, useMemo, useState } from 'react';
 import { ABILITIES, CLASS_INFO } from '../../../shared/content';
@@ -155,7 +156,7 @@ export function HeroesTab({ heroes, loaded, tables, ready, onSit, onOpen }: Prop
             onClose={() => setPicked(null)} onEdit={() => setCreating(hero)} onCopy={() => void copy(hero)} onDelete={() => void remove(hero)} onSit={onSit} onOpen={onOpen} />}
         </div>
       )}
-      {creating && <Creator initial={creating === true ? {} : creating.spec} template={creating === true ? undefined : creating} onClose={() => setCreating(null)} />}
+      {creating && <Guard where="hero creator" page onClose={() => setCreating(null)}><Creator initial={creating === true ? {} : creating.spec} template={creating === true ? undefined : creating} onClose={() => setCreating(null)} /></Guard>}
     </div>
   );
 }
