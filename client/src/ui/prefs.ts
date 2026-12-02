@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import type { InvFilter, InvSort } from '../../../shared/inventory';
 
+import { DEFAULT_BATTLE_SPEED, isBattleSpeed, type BattleSpeed } from '../../../shared/battlePace';
 import { DEFAULT_BATTLE_NARRATION, type BattleNarrationMode } from '../../../shared/battleNarration';
 import type { TextSize } from './labels';
 import { isSkin, type DiceSkin } from '../dice/skins';
@@ -46,18 +47,21 @@ interface Prefs {
   diceSkin: DiceSkin;
   /** A short buzz on a phone that supports it (Android) when your hero is hurt or lands a critical hit. */
   vibrate: boolean;
+  /** How long the table waits after a companion's or monster's turn: Normal lets the steps and dice play out. */
+  battleSpeed: BattleSpeed;
   /** The campfire screen that opens after a long rest in the open. Off keeps the camp as a card in the story. */
   campfire: boolean;
 }
 
 const KEY = 'hearthforge.prefs';
-const DEFAULTS: Prefs = { sounds: true, soundVolume: 0.5, master: 1, masterMuted: false, mixerOpen: false, textSize: 'normal', invSort: 'manual', invFilter: 'all', creatorDetailed: false, edgeScroll: true, turnReminder: 20, chatChime: true, chatChimeVolume: 0.5, battleNarration: DEFAULT_BATTLE_NARRATION, storyPortraits: 'large', battleGround: 'painted', weatherFx: true, dice3d: true, diceSkin: 'ivory', vibrate: true, campfire: true };
+const DEFAULTS: Prefs = { sounds: true, soundVolume: 0.5, master: 1, masterMuted: false, mixerOpen: false, textSize: 'normal', invSort: 'manual', invFilter: 'all', creatorDetailed: false, edgeScroll: true, turnReminder: 20, chatChime: true, chatChimeVolume: 0.5, battleNarration: DEFAULT_BATTLE_NARRATION, storyPortraits: 'large', battleGround: 'painted', weatherFx: true, dice3d: true, diceSkin: 'ivory', vibrate: true, battleSpeed: DEFAULT_BATTLE_SPEED, campfire: true };
 const SCALE: Record<TextSize, string> = { normal: '1', large: '1.12', larger: '1.25' };
 
 function load(): Prefs {
   try {
     const p = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>) };
     if (!isSkin(p.diceSkin)) p.diceSkin = DEFAULTS.diceSkin;
+    if (!isBattleSpeed(p.battleSpeed)) p.battleSpeed = DEFAULT_BATTLE_SPEED;
     return p;
   } catch { return { ...DEFAULTS }; }
 }

@@ -4,9 +4,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameState, RollInfo } from '../../../shared/types';
 import { usePrefs } from '../ui/prefs';
+import { dieHoldMs } from '../../../shared/battlePace';
 import { Die3D } from './Die3D';
 
-const STAY_MS = 1500;
+/** Throws waiting behind the one on the table are cut short at this many, so a long fight never lags behind. */
+const MAX_WAITING = 6;
 
 interface Throw { id: number; roll: RollInfo; landed: boolean }
 
@@ -14,6 +16,8 @@ export function DiceTray({ state }: { state: GameState }) {
   const prefs = usePrefs();
   const seen = useRef(state.log[state.log.length - 1]?.id ?? 0);
   const [thrown, setThrown] = useState<Throw | null>(null);
+  // Every roll of a turn is thrown in order; a multi-attack or a push of rolls is not reduced to its last die.
+  const [waiting, setWaiting] = useState<Throw[]>([]);
 
   const last = state.log[state.log.length - 1]?.id ?? 0;
   useEffect(() => {
@@ -21,15 +25,22 @@ export function DiceTray({ state }: { state: GameState }) {
     const fresh = state.log.filter((e) => e.id > seen.current && e.roll && !e.roll.checkId);
     seen.current = last;
     if (!prefs.dice3d || !fresh.length || document.hidden) return;
-    const e = fresh[fresh.length - 1];
-    setThrown({ id: e.id, roll: e.roll!, landed: false });
+    const throws = fresh.map((e) => ({ id: e.id, roll: e.roll!, landed: false }));
+    setWaiting((w) => [...w, ...throws].slice(-MAX_WAITING));
   }, [last]);
+
+  // The next die comes out as soon as the table is clear.
+  useEffect(() => {
+    if (thrown || !waiting.length) return;
+    setThrown(waiting[0]);
+    setWaiting(waiting.slice(1));
+  }, [thrown, waiting]);
 
   useEffect(() => {
     if (!thrown?.landed) return;
-    const timer = window.setTimeout(() => setThrown((cur) => (cur?.id === thrown.id ? null : cur)), STAY_MS);
+    const timer = window.setTimeout(() => setThrown((cur) => (cur?.id === thrown.id ? null : cur)), dieHoldMs(prefs.battleSpeed, waiting.length > 0));
     return () => window.clearTimeout(timer);
-  }, [thrown?.landed, thrown?.id]);
+  }, [thrown?.landed, thrown?.id, waiting.length > 0, prefs.battleSpeed]);
 
   if (!thrown || !prefs.dice3d) return null;
   const { roll } = thrown;
