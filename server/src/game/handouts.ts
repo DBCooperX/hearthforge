@@ -2,9 +2,10 @@
 // The Dungeon Master sends plain strings; everything is checked and cut to size here. The browser draws the prop.
 import { HANDOUT_KINDS, HANDOUT_LIMITS, hashText, handoutKind, type Handout } from '../../../shared/handouts';
 import { GameError, type Game } from './engine';
+import { cleanDmText } from './prose';
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, max);
-const one = (v: unknown, max: number) => clean(v, max).replace(/\s*\n\s*/g, ' ');
+const one = (v: unknown, max: number) => cleanDmText(clean(v, 2000), 1).slice(0, max);
 const same = (a: string, b: string) => a.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() === b.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**

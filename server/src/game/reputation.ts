@@ -4,6 +4,7 @@
 // stays the owner of the numbers.
 
 import { TROPHIES, type TrophyContext, type TrophyView } from '../../../shared/achievements';
+import { cleanDmText } from './prose';
 import { hexDistance, type Hex } from '../../../shared/hex';
 import { tagged, tr, type Lang } from '../../../shared/i18n';
 import {
@@ -11,6 +12,7 @@ import {
   type FactionId, type FactionView, type RumourView,
 } from '../../../shared/reputation';
 import { seedStream } from '../../../shared/start';
+import { SHOP_NAMES, type ShopKind } from '../../../shared/trade';
 import type { Disposition } from '../../../shared/types';
 import { GameError, type Game } from './engine';
 import type { NpcState, RumourState } from './world';
@@ -35,6 +37,26 @@ export function makeFactions(seed: string, lang: Lang, classic: boolean): Factio
     const [en, de] = def.names[classic ? 0 : Math.floor(roll * def.names.length) % def.names.length];
     return { id: def.id, name: lang === 'de' ? de : en, blurb: tr(lang, def.blurb), standing: 0, history: [] };
   });
+}
+
+/**
+ * Built-in labels the server stored in the language the table had then: shop names and faction names and blurbs. When
+ * the language changes (or a save comes back), they follow it; names the story gave stay as written. PR 175 translated
+ * the shop tabs in the browser only.
+ */
+export function relabel(g: Game) {
+  const lang = g.lang;
+  for (const shop of Object.values(g.s.shops ?? {})) {
+    const en = SHOP_NAMES[shop.kind as ShopKind];
+    if (en && (shop.name === en || shop.name === tr('de', en))) shop.name = tr(lang, en);
+  }
+  for (const f of g.s.factions ?? []) {
+    const def = FACTIONS.find((d) => d.id === f.id);
+    if (!def) continue;
+    const pair = def.names.find(([en, de]) => f.name === en || f.name === de);
+    if (pair) f.name = lang === 'de' ? pair[1] : pair[0];
+    if (f.blurb === def.blurb || f.blurb === tr('de', def.blurb)) f.blurb = tr(lang, def.blurb);
+  }
 }
 
 function factionBy(g: Game, ref: string): FactionState | undefined {
@@ -105,7 +127,7 @@ export function guildFactor(g: Game): number {
 
 /** Start a rumour where the party stands. People spread it to the places around, a few hexes a day. */
 export function addRumour(g: Game, input: { text: string; aboutParty?: boolean }): RumourState {
-  const text = input.text.trim().replace(/\s+/g, ' ').slice(0, 220);
+  const text = cleanDmText(input.text, 6).slice(0, 220);
   if (!text) throw new GameError('A rumour needs some words.');
   const mem = g.s.memory;
   const same = mem.rumours.find((r) => r.text.toLowerCase() === text.toLowerCase());

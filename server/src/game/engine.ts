@@ -25,7 +25,7 @@ import { type Mood as HaggleMood, type ShopKind, type ShopStock } from '../../..
 import { emptyStats, type Stats } from '../../../shared/achievements';
 import { type SoundHooks } from './sounds';
 import { type PictureAsk, type PictureHooks } from './pictures';
-import { makeFactions, type FactionState } from './reputation';
+import { makeFactions, relabel, type FactionState } from './reputation';
 import { DEFAULT_STYLE, cleanStyle, type DmStyle } from '../../../shared/style';
 import { type LightKindId, type LightLevel, type LightSource } from '../../../shared/light';
 import { type Weather } from '../../../shared/weather';
@@ -46,7 +46,7 @@ import { TradingPart } from './parts/trading';
 import { DmToolsPart } from './parts/dmTools';
 import { ViewsPart } from './parts/views';
 import { OddsPart } from './parts/odds';
-import { cleanQuestText } from './prose';
+import { cleanDmText, cleanQuestText } from './prose';
 
 export class GameError extends Error {}
 /** A refused seat. The message is one of JOIN_ERRORS, in English; the browser translates it. */
@@ -66,6 +66,48 @@ export function cleanSkill(raw: unknown, german?: (key: string) => string): stri
   const known = Object.keys(SKILLS);
   if (german) { const hit = known.find((k) => german(k).toLowerCase() === name); if (hit) return hit; }
   return known.find((k) => k.replace(/ /g, '') === name.replace(/ /g, '')) ?? '';
+}
+/** Every way the Dungeon Master names an ability: the key, the English and German names and abbreviations. */
+const ABILITY_WORDS: Record<string, AbilityKey> = {
+  str: 'str', strength: 'str', st: 'str', stä: 'str', stärke: 'str', staerke: 'str',
+  dex: 'dex', dexterity: 'dex', ge: 'dex', ges: 'dex', geschicklichkeit: 'dex', geschick: 'dex',
+  con: 'con', constitution: 'con', ko: 'con', kon: 'con', konstitution: 'con',
+  int: 'int', intelligence: 'int', in: 'int', intelligenz: 'int',
+  wis: 'wis', wisdom: 'wis', we: 'wis', wei: 'wis', weisheit: 'wis',
+  cha: 'cha', charisma: 'cha', ch: 'cha',
+};
+
+/**
+ * The ability the Dungeon Master means, from a key, a name or an abbreviation in English or German ("Strength", "STR",
+ * "Stärke", "Weisheit (Wahrnehmung)"); null when it names none. Skills got the same treatment in PR 169.
+ */
+export function abilityKey(raw: unknown, german?: (key: string) => string): AbilityKey | null {
+  const name = String(raw ?? '').toLowerCase().replace(/\(.*$/, '').replace(/[^\p{L} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  if (ABILITY_WORDS[name]) return ABILITY_WORDS[name];
+  if (german) for (const [key, label] of Object.entries(ABILITY_LABEL)) if (german(label).toLowerCase() === name) return key as AbilityKey;
+  return null;
+}
+const ABILITY_LABEL: Record<AbilityKey, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+
+/**
+ * One of a list by its id, or by the name the Dungeon Master wrote instead: "Brann", "brann eisenbart", "Brann [pc1]",
+ * "the goblin 2". Only a name that fits exactly one entry counts, so nobody is mixed up. Skills and abilities got the
+ * same treatment; this is the rest of what tools look up (heroes, companions, monsters, places).
+ */
+export function findByRef<T extends { id: string; name: string }>(list: readonly T[], ref: unknown): T | undefined {
+  const r = String(ref ?? '').trim();
+  if (!r) return undefined;
+  const exact = list.find((x) => x.id === r);
+  if (exact) return exact;
+  const bracket = /\[([^\]]+)\]/.exec(r)?.[1]?.trim();
+  if (bracket) { const hit = list.find((x) => x.id === bracket); if (hit) return hit; }
+  const low = r.replace(/\[[^\]]*\]/g, '').toLocaleLowerCase().replace(/^(?:the|der|die|das)\s+/, '').replace(/\s+/g, ' ').trim();
+  if (!low) return undefined;
+  const one = (hits: T[]) => (hits.length === 1 ? hits[0] : undefined);
+  return one(list.filter((x) => x.id.toLowerCase() === low))
+    ?? one(list.filter((x) => x.name.toLocaleLowerCase() === low))
+    ?? one(list.filter((x) => x.name.toLocaleLowerCase().split(/\s+/)[0] === low));
 }
 export const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 export const MAX_CHAT = 200;
@@ -408,8 +450,24 @@ export class Game {
       q.notes = (q.notes ?? []).map((n) => cleanQuestText(n, 3)).filter(Boolean);
       if (q.summary?.trim()) q.summary = cleanQuestText(q.summary, 8) || q.notes[0] || '';
     }
+    // The same debris in everything else the Dungeon Master wrote: people, places, deeds, clues, facts, promises.
+    {
+      const mem = this.s.memory;
+      const fix = (v: string | undefined, min: number) => (v?.trim() ? cleanDmText(v, min) : v ?? '');
+      for (const n of mem.npcs) {
+        n.role = fix(n.role, 3); n.description = fix(n.description, 8);
+        n.notes = (n.notes ?? []).map((x) => cleanDmText(x, 3)).filter(Boolean);
+      }
+      for (const l of this.s.world?.locations ?? []) if (l.origin === 'dm') l.description = fix(l.description, 8);
+      mem.deeds = (mem.deeds ?? []).filter((d) => (d.text = cleanDmText(d.text, 4)));
+      for (const m of mem.mysteries) m.clues = (m.clues ?? []).filter((c) => (c.text = cleanDmText(c.text, 4)));
+      for (const f of mem.facts) { f.truth = fix(f.truth, 2); f.told = f.told.filter((t) => (t.text = cleanDmText(t.text, 2))); }
+      mem.promises = (mem.promises ?? []).filter((x) => (x.what = cleanDmText(x.what, 3)));
+      for (const def of Object.values(this.s.items)) if (def.story) def.story.notes = def.story.notes.filter((x) => (x.text = cleanDmText(x.text, 3)));
+    }
     this.s.stats = { ...emptyStats(), ...this.s.stats };
     this.s.factions ??= this.s.world ? makeFactions(this.s.setting?.seed ?? 'HEARTH', this.lang, !this.s.setting || this.s.setting.region === 'classic') : [];
+    relabel(this); // built-in labels in the table's language, also for saves made before a language switch
     // Heroes saved before the character creator existed get the fields it added.
     for (const c of this.s.characters) {
       c.speciesId ??= 'human';
@@ -493,6 +551,7 @@ export class Game {
     if (!isLang(lang)) throw new GameError(this.t`Unknown language`);
     if (this.s.hostId !== playerId) throw new GameError(this.t`Only the host can change the language`);
     this.s.language = lang;
+    relabel(this);
   }
 
   /** The host chooses where and how the adventure begins. An empty seed asks for a fresh one. */
@@ -592,13 +651,13 @@ export class Game {
   coverBonus(from: Pt, to: Pt) { return cheb(from, to) > 1 && hasCover(this.s.rows, from, to) ? COVER_BONUS : 0; }
 
   char(id: string): Character {
-    const c = this.s.characters.find((c) => c.id === id) ?? this.s.companions.find((c) => c.id === id);
+    const c = this.s.characters.find((c) => c.id === id) ?? this.s.companions.find((c) => c.id === id) ?? findByRef([...this.s.characters, ...this.s.companions], id);
     if (!c) throw new GameError(this.t`Unknown character`);
     return c;
   }
 
   monster(id: string): Monster {
-    const m = this.s.monsters.find((m) => m.id === id);
+    const m = this.s.monsters.find((m) => m.id === id) ?? findByRef(this.s.monsters.filter((x) => x.alive), id);
     if (!m) throw new GameError(this.t`Unknown monster`);
     return m;
   }
@@ -700,7 +759,9 @@ export class Game {
   /** Gold given to the party on the current day, for the check on reward inflation. Not saved. */
   goldToday?: { day: number; total: number };
   /** Everything the guardrail check flagged since the game was loaded, for the playtest. Not saved. */
-  guardLog: { kind: 'agency' | 'unrolled' | 'numbers' | 'time' | 'unmentioned' | 'language' | 'reward'; text: string }[] = [];
+  guardLog: { kind: 'agency' | 'unrolled' | 'numbers' | 'time' | 'unmentioned' | 'language' | 'reward' | 'meta'; text: string }[] = [];
+  /** Set when a reply talked about tools and had a sentence cut; told to the Dungeon Master on its next call. */
+  metaNote: string | null = null;
   // Everything below is called by the DM. The DM proposes; these methods
   // validate, clamp and apply, so the server stays the owner of the state.
 

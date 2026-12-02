@@ -5,7 +5,11 @@
 // chose on purpose, and the first person repeats what they said before instead of a new version.
 // A settled truth is never replaced: the story moves on, it does not rewrite itself.
 import { GameError, type Game } from './engine';
-import { oneLine as clean } from '../text';
+import { oneLine } from '../text';
+import { cleanDmText } from './prose';
+
+/** One tidy line, with the debris of a mangled tool argument cut off (PR 185, now for every text the DM writes). */
+const clean = (v: unknown, max: number) => cleanDmText(oneLine(v, 2000), 2).slice(0, max);
 
 /** One thing someone said to the party about a settled question, true or not. */
 interface Statement {

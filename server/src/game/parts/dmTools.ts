@@ -18,7 +18,7 @@ import { DM_PICTURE_MOMENTS } from '../../../../shared/illustrations';
 import { enterSpot, followHeader, zoneRoot } from '../zone';
 import { addRumour, changeStanding, checkTrophies, hearRumour, shiftStanding } from '../reputation';
 
-import { cleanQuestText, looksNameless, usesGameName } from '../prose';
+import { cleanDmText, cleanQuestText, looksNameless, storyNameProblem, usesGameName } from '../prose';
 import { GameError, cleanSkill, skillAbility, Beat, slug, type Game } from '../engine';
 
 export class DmToolsPart {
@@ -246,8 +246,8 @@ export class DmToolsPart {
    */
   noteClue(this: Game, input: { question?: string; clue?: string; source?: string; solved?: boolean }) {
     const mem = this.s.memory;
-    const question = (input.question ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-    const text = (input.clue ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const question = cleanDmText(input.question, 4).slice(0, 120);
+    const text = cleanDmText(input.clue, 4).slice(0, 300);
     if (!question) throw new GameError(this.t`Name the question this clue belongs to`);
     const key = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     let m = mem.mysteries.find((x) => x.id === question || key(x.question) === key(question));
@@ -296,6 +296,17 @@ export class DmToolsPart {
     return id;
   }
 
+  /**
+   * Refuses a new name that is no name of the story world: the game's own name (PR 178), a hero's name, which would mix
+   * the person up with the hero in the log and the voices, and a placeholder such as "Unknown" or "NSC 2".
+   */
+  checkStoryName(this: Game, name: string) {
+    const problem = storyNameProblem(name, this.s.characters.map((c) => c.name));
+    if (problem === 'game') throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
+    if (problem === 'hero') throw new GameError(`"${name}" is the name of a hero at this table (${this.s.characters.map((c) => c.name).join(', ')}). Give this person or place a name of their own.`);
+    if (problem === 'placeholder') throw new GameError(`"${name}" is not a name. Give a real name, or save them by how the party sees them (the hooded woman, der hagere Fremde).`);
+  }
+
   /** Create or update someone the party has met. */
   rememberNpc(this: Game, input: { name: string; role?: string; description?: string; appearance?: string; disposition?: Disposition; locationId?: string; note?: string; formerly?: string; status?: string }) {
     const name = input.name.trim().slice(0, 60);
@@ -310,6 +321,7 @@ export class DmToolsPart {
       // No guess when `formerly` is missing: a name the party heard may belong to somebody else (the man who sends the
       // thief, the victim, a rival), and renaming whoever stands in the room would hand them a stranger's name.
       if (known) {
+        this.checkStoryName(name);
         const keepPortrait = !!known.portraitId && known.portraitKey === npcPortraitKey(known);
         renamedFrom = known.name;
         known.notes.push(`Earlier known as ${known.name}.`.slice(0, 200));
@@ -321,7 +333,7 @@ export class DmToolsPart {
     }
     const created = !npc;
     if (!npc) {
-      if (usesGameName(name)) throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
+      this.checkStoryName(name);
       if (mem.npcs.length >= 150) throw new GameError(this.t`The cast is full; reuse an existing character`);
       npc = { id: this.uniqueId('npc', name, (id) => mem.npcs.some((n) => n.id === id)), name, role: '', description: '', disposition: 'neutral', locationId: null, notes: [], origin: 'dm', visual: { description: '', imageId: null }, met: true };
       mem.npcs.push(npc);
@@ -335,20 +347,22 @@ export class DmToolsPart {
     if (wanted === 'dead' || wanted === 'gone') this.setNpcStatus(npc, wanted);
     else if ((wanted === 'alive' || wanted === 'here') && npc.status) {
       // Back from the dead or from far away needs a reason the story gives, kept as a note.
-      if (!input.note?.trim()) throw new GameError(`${npc.name} is ${npc.status === 'dead' ? 'dead' : 'gone'}. To bring them back, give the reason in note (how they survived, who raised them, why they returned).`);
+      if (!cleanDmText(input.note, 3)) throw new GameError(`${npc.name} is ${npc.status === 'dead' ? 'dead' : 'gone'}. To bring them back, give the reason in note (how they survived, who raised them, why they returned).`);
       npc.status = undefined;
       statusNote = 'Back in the story.';
     }
     npc.met = true;
-    if (input.role?.trim()) npc.role = input.role.trim().slice(0, 80);
-    if (input.description?.trim()) npc.description = input.description.trim().slice(0, 400);
+    // Every text is cleaned like quest texts (PR 185): debris of a mangled argument never reaches the journal.
+    const role = cleanDmText(input.role, 3), description = cleanDmText(input.description, 8), appearance = cleanDmText(input.appearance, 8), note = cleanDmText(input.note, 3);
+    if (role) npc.role = role.slice(0, 80);
+    if (description) npc.description = description.slice(0, 400);
     // The look is fixed once written, so later pictures of this person stay consistent.
-    if (input.appearance?.trim() && !npc.visual.description) npc.visual.description = input.appearance.trim().slice(0, 400);
+    if (appearance && !npc.visual.description) npc.visual.description = appearance.slice(0, 400);
     if (input.disposition) npc.disposition = input.disposition;
     const loc = input.locationId?.trim();
     if (loc && this.location(loc)) npc.locationId = loc;
     else if (created || loc === '') npc.locationId = this.s.world?.placeId ?? npc.locationId;
-    if (input.note?.trim()) { npc.notes.push(input.note.trim().slice(0, 200)); if (npc.notes.length > 12) npc.notes.shift(); }
+    if (note) { npc.notes.push(note.slice(0, 200)); if (npc.notes.length > 12) npc.notes.shift(); }
     return { id: npc.id, name: npc.name, created, location_id: npc.locationId, ...(renamedFrom ? { renamed_from: renamedFrom, note: 'Same person as before: portrait and memory are kept.' } : {}), ...(npc.status ? { status: npc.status } : {}), ...(statusNote ? { note: statusNote } : {}), ...(unnamed.length ? { check: `A new person was saved. If ${name} is in fact ${unnamed.map((n) => `"${n.name}"`).join(' or ')} (they just said their own name), call remember_npc again with formerly set to that name. If ${name} is somebody they only spoke of, nothing more to do.` } : {}) };
   }
 
@@ -394,7 +408,7 @@ export class DmToolsPart {
     const w = this.world;
     const name = input.name.trim().slice(0, 60);
     if (!name) throw new GameError(this.t`A location needs a name`);
-    if (usesGameName(name) && !w.locations.some((l) => l.name.toLowerCase() === name.toLowerCase())) throw new GameError(this.t`Hearthforge is the name of the game, not a name in the story. Choose another name`);
+    if (!w.locations.some((l) => l.name.toLowerCase() === name.toLowerCase())) this.checkStoryName(name);
     const existing = w.locations.find((l) => l.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       existing.discovered = true;
@@ -425,7 +439,7 @@ export class DmToolsPart {
     }
     const loc: LocationState = {
       id: this.uniqueId('loc', name, (id) => w.locations.some((l) => l.id === id)), name, kind: input.kind, q: at.q, r: at.r, parentId,
-      description: input.description.trim().slice(0, 500), visited: false, origin: 'dm', visual: { description: (input.appearance ?? '').trim().slice(0, 400), imageId: null }, zone: null, discovered: true,
+      description: cleanDmText(input.description, 8).slice(0, 500), visited: false, origin: 'dm', visual: { description: cleanDmText(input.appearance, 8).slice(0, 400), imageId: null }, zone: null, discovered: true,
     };
     w.locations.push(loc);
     this.log('system', parentId || sameHex(at, w.party) ? this.t`New place: ${loc.name}.` : this.t`${loc.name} is marked on the map, ${hexDistance(w.party, at) * HEX_MILES} miles to the ${this.n(direction(w.party, at))}.`, { event: { type: 'place' } });
@@ -479,7 +493,7 @@ export class DmToolsPart {
   }
 
   recordDeed(this: Game, text: string) {
-    const clean = text.trim().slice(0, 240);
+    const clean = cleanDmText(text, 4).slice(0, 240);
     if (!clean) throw new GameError(this.t`Describe the deed`);
     const deeds = this.s.memory.deeds;
     deeds.push({ id: this.uid('deed'), day: this.day(), text: clean });
@@ -591,7 +605,7 @@ export class DmToolsPart {
   }
 
   addItemNote(this: Game, def: ItemDef, note?: string) {
-    const clean = (note ?? '').trim().slice(0, 240);
+    const clean = cleanDmText(note, 3).slice(0, 240);
     if (!clean || !def.story || def.story.notes.some((n) => n.text === clean)) return;
     def.story.notes.push({ day: this.day(), text: clean });
     if (def.story.notes.length > 8) def.story.notes.splice(0, def.story.notes.length - 8);
@@ -621,7 +635,7 @@ export class DmToolsPart {
       const category: ItemCategory = ITEM_CATEGORIES.includes(input.category as ItemCategory)
         ? input.category!
         : base?.weapon ? 'weapon' : base?.armor || base?.kind === 'shield' ? 'armor' : base?.consumable ? 'consumable' : 'trinket';
-      const description = (input.description ?? '').trim().slice(0, 400);
+      const description = cleanDmText(input.description, 8).slice(0, 400);
       const rarity = input.rarity === 'uncommon' || input.rarity === 'rare' ? input.rarity : base?.rarity;
       def = {
         id: this.uniqueId('story', name, (id) => !!this.def(id)),
@@ -675,7 +689,7 @@ export class DmToolsPart {
       if (clash && clash !== def) throw new GameError(`Another item is already called "${name}"`);
       def.name = name;
     }
-    const description = (input.description ?? '').trim().slice(0, 400);
+    const description = cleanDmText(input.description, 8).slice(0, 400);
     if (description) def.description = description;
     if (typeof input.quest === 'boolean') def.story.quest = input.quest;
     this.addItemNote(def, input.note);
