@@ -279,6 +279,8 @@ export interface UsageTotals {
   voice?: number;
   /** Sounds and music made for the library. */
   sound?: number;
+  /** The part of the cost that is the Dungeon Master's own tokens (Claude), in US dollars. Null when a model's price is not known. */
+  claude?: number | null;
 }
 
 /** Costs that are not the Dungeon Master's tokens. */

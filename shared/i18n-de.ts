@@ -793,6 +793,7 @@ export const DE: Record<string, string> = {
   'remove': 'entfernen',
   'Begin the adventure': 'Das Abenteuer beginnen',
   'Dungeon Master': 'Spielleiter',
+  'Claude': 'Claude',
   'scripted fallback. Set ANTHROPIC_API_KEY on the server for the AI Dungeon Master.': 'Skript-Ersatz. Setze ANTHROPIC_API_KEY auf dem Server, um den KI-Spielleiter zu nutzen.',
   'Round {n}': 'Runde {n}',
   'Initiative': 'Initiative',

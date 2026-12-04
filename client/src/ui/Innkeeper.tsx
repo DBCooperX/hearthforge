@@ -739,11 +739,11 @@ function UsageRows<T extends UsageTotals>({ rows, name, head }: { rows: T[]; nam
   const most = Math.max(1e-9, ...rows.map((r) => r.cost ?? 0));
   return (
     <table className="inn-table">
-      <thead><tr><th>{head}</th><th className="num">{t('Calls')}</th><th className="num">{t('Input')}</th><th className="num">{t('Output')}</th><th className="num">{t('From cache')}</th><th className="num">{t('Pictures')}</th><th className="num">{t('Voice')}</th><th className="num">{t('Sounds')}</th><th className="num">{t('Costs')}</th><th /></tr></thead>
+      <thead><tr><th>{head}</th><th className="num">{t('Calls')}</th><th className="num">{t('Input')}</th><th className="num">{t('Output')}</th><th className="num">{t('From cache')}</th><th className="num">{t('Dungeon Master')}</th><th className="num">{t('Pictures')}</th><th className="num">{t('Voice')}</th><th className="num">{t('Sounds')}</th><th className="num">{t('Costs')}</th><th /></tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={name(r)}>
-            <td>{name(r)}</td><td className="num">{r.calls}</td><td className="num">{tokens(r.input + r.cacheWrite)}</td><td className="num">{tokens(r.output)}</td><td className="num">{tokens(r.cacheRead)}</td><td className="num">{r.images ? money(r.images) : ''}</td><td className="num">{r.voice ? money(r.voice) : ''}</td><td className="num">{r.sound ? money(r.sound) : ''}</td><td className="num">{money(r.cost)}</td>
+            <td>{name(r)}</td><td className="num">{r.calls}</td><td className="num">{tokens(r.input + r.cacheWrite)}</td><td className="num">{tokens(r.output)}</td><td className="num">{tokens(r.cacheRead)}</td><td className="num">{r.claude === undefined || !(r.input + r.output + r.cacheRead + r.cacheWrite) ? '' : money(r.claude)}</td><td className="num">{r.images ? money(r.images) : ''}</td><td className="num">{r.voice ? money(r.voice) : ''}</td><td className="num">{r.sound ? money(r.sound) : ''}</td><td className="num">{money(r.cost)}</td>
             <td className="inn-bar"><i style={{ width: `${Math.round(((r.cost ?? 0) / most) * 100)}%` }} /></td>
           </tr>
         ))}
@@ -862,6 +862,7 @@ function UsagePane({ fail }: PaneProps) {
         <Stat label={t('Input')} value={tokens(r.total.input + r.total.cacheWrite)} sub={t('tokens')} />
         <Stat label={t('Output')} value={tokens(r.total.output)} sub={t('tokens')} />
         <Stat label={t('From cache')} value={tokens(r.total.cacheRead)} sub={t('tokens')} />
+        <Stat label={t('Dungeon Master')} value={money(r.total.claude ?? null)} sub={t('Claude')} />
         <Stat label={t('Pictures')} value={money(r.total.images ?? 0)} sub={t('image service')} />
         <Stat label={t('Voice')} value={money(r.total.voice ?? 0)} sub={t('narrator')} />
         {!!r.total.sound && <Stat label={t('Sounds')} value={money(r.total.sound)} sub={t('library')} />}

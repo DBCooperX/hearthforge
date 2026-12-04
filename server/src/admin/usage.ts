@@ -52,7 +52,7 @@ export function sampleCost(u: UsageSample): number | null {
   return costOf(u.model, [1, u.input || 0, u.output || 0, u.cacheRead || 0, u.cacheWrite || 0, u.cacheWrite1h || 0]);
 }
 
-const zero = (): UsageTotals => ({ calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, images: 0, voice: 0, sound: 0 });
+const zero = (): UsageTotals => ({ calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, images: 0, voice: 0, sound: 0, claude: 0 });
 
 /** Pictures and voice: counted as calls, with their dollars in their own field and in the cost. */
 function addExtra(into: UsageTotals, kind: ExtraKind, c: [number, number]) {
@@ -68,6 +68,7 @@ function add(into: UsageTotals, model: string, c: Counts) {
   into.calls += c[0]; into.input += c[1]; into.output += c[2]; into.cacheRead += c[3]; into.cacheWrite += c[4];
   const cost = costOf(model, c);
   into.cost = cost === null || into.cost === null ? null : into.cost + cost;
+  into.claude = cost === null || into.claude == null ? null : into.claude + cost;
 }
 
 export { dayOf } from '../day';
