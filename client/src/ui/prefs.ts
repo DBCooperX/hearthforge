@@ -49,7 +49,7 @@ interface Prefs {
   vibrate: boolean;
   /** How long the table waits after a companion's or monster's turn: Normal lets the steps and dice play out. */
   battleSpeed: BattleSpeed;
-  /** The campfire screen that opens after a long rest in the open. Off keeps the camp as a card in the story. */
+  /** The rest scene that opens after every rest. Off keeps it as a card in the story. */
   campfire: boolean;
 }
 

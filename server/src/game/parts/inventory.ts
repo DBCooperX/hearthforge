@@ -273,8 +273,10 @@ export class InventoryPart {
   shortRest(this: Game) {
     this.needExplore();
     if (this.s.shortRestsLeft <= 0) throw new GameError(this.t`The party needs a long rest before another short one helps`);
+    const camp = buildCamp(this, undefined, 'short');
     this.advanceTime(60);
-    this.log('system', this.t`The party rests for an hour. ${this.recoverShort()}`, { event: { type: 'rest' } });
+    this.log('system', this.t`The party rests for an hour. ${this.recoverShort()}`, { event: { type: 'rest', camp } });
+    if (camp.talks.length) this.campAsk = this.s.logSeq;
   }
 
   /**
@@ -296,11 +298,12 @@ export class InventoryPart {
       this.startEncounter(table[Math.floor(this.rng() * table.length)], { source: 'wild', context: 'The party made camp in the wild and is attacked in the middle of the night.', ...(watcher ? { watcher } : {}) });
       return;
     }
-    const camp = wild ? buildCamp(this, plan) : undefined;
+    // Every rest has its scene: the campfire in the open, the hearth of a room at the inn in a safe place.
+    const camp = buildCamp(this, plan, 'long');
     const from = w.minutes;
     this.advanceTime(8 * 60);
-    this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest', ...(camp ? { camp } : {}) } });
-    if (camp?.talks.length) this.campAsk = this.s.logSeq;
+    this.log('system', this.t`The party sleeps for eight hours and wakes restored. ${formatTime(w.minutes, this.lang)}. ${this.recoverLong()}`, { event: { type: 'rest', camp } });
+    if (camp.talks.length) this.campAsk = this.s.logSeq;
     this.beats.push({ kind: 'rest', long: true, from, to: w.minutes });
     campMood(this);
   }
@@ -322,11 +325,13 @@ export class InventoryPart {
     if (!long && this.s.shortRestsLeft <= 0) {
       return { rested: false, note: 'The party has had both its short rests since the last long rest; nothing is restored until it sleeps.' };
     }
+    // The scene shows the hour the party sat down, not the hour it got up.
+    const camp = buildCamp(this, watchPlan(this), long ? 'long' : 'short');
+    camp.minutes = Math.max(0, w.minutes - Math.max(0, passed));
     this.advanceTime(Math.max(0, (long ? 8 * 60 : 60) - Math.max(0, passed)));
     const restored = long ? this.recoverLong() : this.recoverShort();
-    const camp = long && !this.isSafe() ? buildCamp(this, watchPlan(this)) : undefined;
-    this.log('system', long ? this.t`Long rest. ${restored}` : this.t`Short rest. ${restored}`, { event: { type: 'rest', ...(camp ? { camp } : {}) } });
-    if (camp?.talks.length) this.campAsk = this.s.logSeq;
+    this.log('system', long ? this.t`Long rest. ${restored}` : this.t`Short rest. ${restored}`, { event: { type: 'rest', camp } });
+    if (camp.talks.length) this.campAsk = this.s.logSeq;
     if (long) campMood(this);
     return { rested: true, kind: long ? 'long' : 'short', restored, ...(kind === 'long' && !long ? { note: 'Too soon after the last long rest, so it counts as a short rest.' } : {}) };
   }
@@ -338,8 +343,12 @@ export class InventoryPart {
   campAfterMove(this: Game, sinceSeq: number) {
     if (this.isSafe()) return;
     const rest = [...this.s.log].reverse().find((e) => e.id > sinceSeq && e.event?.type === 'rest');
-    if (!rest || !rest.event || (rest.event as { camp?: unknown }).camp || !/^Long rest/.test(rest.text)) return;
-    const camp = buildCamp(this, watchPlan(this));
+    const had = rest?.event?.camp;
+    // Only a rest that was set in a safe place (the inn room, or no scene at all) moves out into the open.
+    if (!rest || !rest.event || (had && (had.watch.length || had.spot !== 'tavern'))) return;
+    const long = had ? had.rest !== 'short' : /^(Long rest|Lange Rast)/.test(rest.text);
+    const camp = buildCamp(this, watchPlan(this), long ? 'long' : 'short');
+    if (had) { camp.minutes = had.minutes; camp.talks = had.talks; }
     rest.event = { type: 'rest', camp } as typeof rest.event;
     if (camp.talks.length) this.campAsk = rest.id;
   }

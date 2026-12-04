@@ -1,5 +1,6 @@
 // The Innkeeper's picture library: one even grid per kind of picture, a table filter, and a large view
 // with Repaint and Delete. Every tile has the same shape for its kind, so a big battle figure never spills over its neighbours.
+import { StoryPeek } from '../components/StoryPeek';
 import { useEffect, useMemo, useState } from 'react';
 import { PICTURE_MOMENT_LABELS, type PictureInfo } from '../../../shared/illustrations';
 import { useLang, useT } from '../i18n';
@@ -132,6 +133,7 @@ export function PictureGallery({ pictures, canRepaint, busy, act }: {
               </span>
             </figcaption>
           </figure>
+          <StoryPeek onBack={() => setOpenId(null)} />
         </div>
       )}
     </div>

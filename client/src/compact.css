@@ -240,4 +240,5 @@
 .board-part img, .board-empty { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #ff00ff22; }
 .board-empty { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted, #998); font-size: var(--fs-sm); border: 1px dashed rgba(201, 168, 106, 0.35); background: none; }
 .board-part figcaption { font-size: var(--fs-sm); }
+.rest-list .board-part img, .rest-list .board-empty { aspect-ratio: 3 / 2; }
 .board-hint { width: 100%; font-size: var(--fs-sm); }

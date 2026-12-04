@@ -31,7 +31,8 @@ import type { CampaignDigest } from '../campaign/library';
 import { askPicture, pictureState, placePictureHint } from '../game/pictures';
 import { giveHandout } from '../game/handouts';
 import { recapDigest } from '../game/recap';
-import type { CampTalk } from '../../../shared/camp';
+import { campSpot, type CampScene, type CampTalk } from '../../../shared/camp';
+import { isIndoorRest } from '../../../shared/restScenes';
 import { WEATHER_TEXT } from '../../../shared/weather';
 import { findSound, moodSound, orderSound, playSound, soundState } from '../game/sounds';
 
@@ -789,13 +790,22 @@ ${recapDigest(game)}
     }
   }
 
-  async campTalk(game: Game, plain: CampTalk[]): Promise<CampTalk[] | null> {
+  async campTalk(game: Game, plain: CampTalk[], camp?: CampScene): Promise<CampTalk[] | null> {
     const along = game.s.companions.filter((c) => game.conscious(c));
     if (!along.length || !plain.length) return null;
     const lang = game.lang === 'de' ? 'German (Swiss spelling: ss instead of ß; address a single person as "du")' : 'English';
     const heroes = game.s.characters.filter((c) => !c.dead).map((c) => `${c.name} (${c.className}${c.hp * 2 < c.maxHp ? ', hurt' : ''})`).join(', ');
     const who = along.map((c) => `${c.name} (${c.companion?.role || c.companion?.kind || 'companion'})`).join(', ');
-    const prompt = `The party has made camp and sits round the fire before sleeping eight hours. They lay down at ${formatTime(game.world.minutes - 8 * 60)} (${timeOfDay(game.world.minutes - 8 * 60)}). Write the small talk at the fire, from these notes.
+    // The hour the party sat down, kept on the scene; older callers without one rested eight hours.
+    const short = camp?.rest === 'short';
+    const sat = camp ? camp.minutes : game.world.minutes - 8 * 60;
+    const indoor = camp ? isIndoorRest(campSpot(camp)) : false;
+    const setting = short
+      ? `The party takes an hour's rest${indoor ? ' indoors' : ''} and sits round the ${indoor && campSpot(camp!) === 'tavern' ? 'hearth' : 'fire'}. They sat down at ${formatTime(sat)} (${timeOfDay(sat)}).`
+      : indoor && campSpot(camp!) === 'tavern'
+        ? `The party has taken a room at the inn and sits round the hearth before sleeping eight hours. They lay down at ${formatTime(sat)} (${timeOfDay(sat)}).`
+        : `The party has made camp and sits round the fire before sleeping eight hours. They lay down at ${formatTime(sat)} (${timeOfDay(sat)}).`;
+    const prompt = `${setting} Write the small talk at the fire, from these notes.
 
 Heroes: ${heroes}.
 Companions at the fire: ${who}.

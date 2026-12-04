@@ -95,7 +95,7 @@ function draw(a: HeroArt, S: number, weight: number, view?: (head: { r: number; 
   const vr = seeded(hashStr(`${a.name ?? ''}|${a.speciesId}|${a.classId}`));
   const v = { jaw: 0.86 + vr() * 0.26, nose: 0.3 + vr() * 0.16, brow: 0.8 + vr() * 0.5, eye: 0.85 + vr() * 0.3, tall: 0.97 + vr() * 0.05, scar: vr(), freckles: vr(), mouth: vr() };
   const female = a.gender === 'female';
-  const stance = gear.weapon === 'staff' && STANCE[a.classId] !== 'caster' ? 'plain' : STANCE[a.classId] ?? 'plain';
+  const stance = a.atEase || (gear.weapon === 'staff' && STANCE[a.classId] !== 'caster') ? 'plain' : STANCE[a.classId] ?? 'plain';
   const wide = b.wide - (female ? 0.018 : 0);
   const waist = wide * (female ? 0.7 : 0.8);
   const tall = b.tall * v.tall;

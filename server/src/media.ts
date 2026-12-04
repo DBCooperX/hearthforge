@@ -122,6 +122,18 @@ export function mediaRoutes(d: MediaDeps) {
         return json(200, { ...icons.boardView(), money: moneyNow() });
       }
       if (req.method !== 'POST') return json(405, { error: 'bad_request' });
+      if (url.pathname === '/api/icons/rests') {
+        // Rest scenes: the empty spot round the fire of each kind of place, by day and by night.
+        if (req.method === 'POST') {
+          const body = JSON.parse((await readBody(req, 16 * 1024)).toString('utf8') || '{}') as Record<string, unknown>;
+          const payer = { account: accounts.account(req.headers[SESSION_HEADER])?.id };
+          if (body.do === 'make') icons.makeRests(payer);
+          else if (body.do === 'repaint') icons.paintRest(body.subject, body.hint, payer);
+          else if (body.do === 'enable') icons.setRestEnabled(body.subject, body.on !== false);
+          else throw new IconError('bad_request');
+        } else if (req.method !== 'GET') return json(405, { error: 'bad_request' });
+        return json(200, { ...icons.restView(), money: moneyNow() });
+      }
       if (url.pathname === '/api/icons/restore') {
         const restored = icons.restoreZip(new Uint8Array(await readBody(req, ZIP_MAX)));
         return json(200, { ...icons.view(), money: moneyNow(), restored });

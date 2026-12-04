@@ -31,6 +31,7 @@ import { LibraryPane } from './LibraryPane';
 import { PlaytestPane } from './Playtest';
 import { IconPane } from './IconPane';
 import { BoardPane } from './BoardPane';
+import { RestPane } from './RestPane';
 import { TabBar, Window } from './Window';
 import { ask } from './Confirm';
 
@@ -178,7 +179,7 @@ function ArtPane(pane: PaneProps & { go: (tab: Tab) => void }) {
   const [sub, setSub] = useState<keyof typeof ART_TABS>('icons');
   return (
     <SubTabs tabs={ART_TABS} value={sub} onChange={setSub}>
-      {(tab) => tab === 'icons' ? <IconPane /> : tab === 'boards' ? <BoardPane /> : tab === 'pictures' ? <PictureLibrary onKeys={() => setSub('settings')} /> : <div className="inn-sub"><SettingsBlock {...pane} sections={ART_SECTIONS} /></div>}
+      {(tab) => tab === 'icons' ? <IconPane /> : tab === 'boards' ? <BoardPane /> : tab === 'rests' ? <RestPane /> : tab === 'pictures' ? <PictureLibrary onKeys={() => setSub('settings')} /> : <div className="inn-sub"><SettingsBlock {...pane} sections={ART_SECTIONS} /></div>}
     </SubTabs>
   );
 }

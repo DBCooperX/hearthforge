@@ -92,6 +92,8 @@ export interface RoomHooks {
     figure?(subject: string): string | null;
     /** Paint the battle figures this table still lacks, if the server may. */
     figures?(room: Room): void;
+    /** Paint the backdrop of the place of this table's newest rest scene, the first time anyone rests in such a place. */
+    backdrops?(room: Room): void;
   };
   /** The server's sound library, for the Dungeon Master's find_sound, play_sound and order_sound. */
   sounds?: {
@@ -481,6 +483,7 @@ export class Room {
       for (const n of this.game.s.memory.npcs) { const look = npcPortraitKey(n); if (look && n.met && n.portraitKey !== look && (n.origin === 'dm' || n.locationId === here || along.has(n.id))) npcPortrait(this, n); }
     }
     this.hooks.pictures?.figures?.(this);
+    this.hooks.pictures?.backdrops?.(this);
     this.game.checkTrophies();
     this.creditGold();
     this.askCampTalk();
@@ -874,11 +877,12 @@ export class Room {
     if (id == null) return;
     g.campAsk = null;
     if (!this.dm.campTalk || g.s.testMode) return;
-    const plain = g.s.log.find((l) => l.id === id)?.event?.camp?.talks;
-    if (!plain?.length) return;
+    const camp = g.s.log.find((l) => l.id === id)?.event?.camp;
+    const plain = camp?.talks;
+    if (!camp || !plain?.length) return;
     const epoch = this.epoch;
     this.background(async () => {
-      const wrote = await this.dm.campTalk?.(g, plain);
+      const wrote = await this.dm.campTalk?.(g, plain, camp);
       if (epoch !== this.epoch || this.closed || !wrote) return;
       setCampTalks(g, id, wrote);
     });

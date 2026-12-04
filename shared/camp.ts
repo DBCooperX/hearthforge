@@ -1,6 +1,9 @@
-// Camp: what a long rest outside a safe place looks like. The party sits round a fire, someone keeps each watch of the
-// night, and a companion or two may say something short. The server makes the scene and keeps it in the story log; the
-// browser draws the fire, the sky and the people. Nothing here is rules text except the watch order.
+// The rest scene: what every rest looks like, long or short, in the open or in a room at the inn. The party sits round a
+// fire, in the open someone keeps each watch of the night, and a companion or two may say something short. The server
+// makes the scene and keeps it in the story log; the browser shows the painted backdrop of the place (shared/
+// restScenes.ts) with everyone's painted figure round the fire. Nothing here is rules text except the watch order.
+import type { Biome } from './battlemap';
+import { restLightAt, restSubject } from './restScenes';
 import type { Weather } from './weather';
 
 /** The night is cut into this many watches at most, one hero each. */
@@ -38,7 +41,16 @@ export interface CampScene {
   talks: CampTalk[];
   /** Fixes the flicker and the stars, so the picture is the same when it is opened again. */
   seed: number;
+  /** A long rest (the night's sleep) or a short one (an hour's break). Scenes from before this was kept are long. */
+  rest?: 'long' | 'short';
+  /** The kind of place the party rests in, for the painted backdrop. Scenes from before this was kept are a camp in the open. */
+  spot?: Biome;
 }
+
+/** The kind of place of a rest scene, also for scenes kept before it was. */
+export const campSpot = (camp: Pick<CampScene, 'spot'>): Biome => camp.spot ?? 'camp';
+/** The painted backdrop a rest scene shows (see shared/restScenes.ts). */
+export const campBackdrop = (camp: Pick<CampScene, 'spot' | 'minutes'>): string => restSubject(campSpot(camp), restLightAt(campSpot(camp), camp.minutes));
 
 /** The night's watches as a list of hero ids, checked against who may keep watch. Unknown and repeated ids are dropped. */
 export function cleanWatch(raw: unknown, able: readonly string[]): string[] {

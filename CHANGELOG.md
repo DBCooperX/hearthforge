@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Painted rest scenes
+- **Every rest has its scene**: long and short rests, in the open round a campfire and in town by the hearth of a room at the inn. Only a long rest in the open has watches. Old saves keep their scenes.
+- **Painted place.** The picture service paints the empty spot round the fire once per kind of place (forest, plains, hills, mountains, swamp, road, bridge, ruins, camp: by day and by night; inn room, dungeon, cave: once). It is painted the first time a table rests there, paid by that table, only while story pictures are on and within the monthly budget; until then the drawn scene stands in (now with a daylight sky and an indoor room). Innkeeper → Art → Rest scenes lists them, paints the missing ones, repaints one with a wish, or switches one off.
+- **Everyone round the fire as their whole figure**, your own hero too: the painted battle figures (the drawn ones until painted), turned to face the fire, in warm flickering firelight with rising embers. The first watch carries a lantern.
+- **The story stays in view.** What the Dungeon Master and the players say while the scene is open shows in the scene's talk panel, with a box to say something at the fire. A handout or a picture shown large gets a strip when the story moves on behind it, with a way back.
+
 ### README rewritten
 - The README is written again from scratch for the current build, with new screenshots (story, dungeon and forest fights, character sheet, inventory, journal, map, table room and lobby, in English and German, and on a phone).
 

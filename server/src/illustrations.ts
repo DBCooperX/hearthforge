@@ -142,10 +142,23 @@ export class Illustrator {
    * The picture service the Innkeeper chose, for the server's own icons, or null without a key. Icons are painted
    * when the Innkeeper presses the button, so they do not wait for story illustrations to be switched on.
    */
-  iconPainter(): { label: string; usd: number; paint(prompt: string): Promise<{ data: Buffer; mime: string }> } | null {
+  iconPainter(): { label: string; usd: number; paint(prompt: string, shape?: 'square' | 'wide'): Promise<{ data: Buffer; mime: string }> } | null {
     const cfg = this.config, provider = cfg.provider, model = this.model, key = this.key(provider);
     if (!key) return null;
-    return { label: `${provider} ${model}`, usd: pictureUsd(cfg, provider, model), paint: (prompt) => PAINTERS[provider](this.fetchFn, model, key, { prompt, refs: [], square: true }) };
+    return { label: `${provider} ${model}`, usd: pictureUsd(cfg, provider, model), paint: (prompt, shape = 'square') => PAINTERS[provider](this.fetchFn, model, key, { prompt, refs: [], square: shape === 'square' }) };
+  }
+
+  /**
+   * Why a table's rest may not have its place's backdrop painted now, or null. Unlike the icons, which the Innkeeper
+   * paints by hand, these are asked for by play, so they follow the story pictures' switch and the monthly budget.
+   * Credits are checked by whoever bills.
+   */
+  backdropGate(): PictureGate | null {
+    const cfg = this.config;
+    if (!cfg.on) return 'off';
+    if (!this.key(cfg.provider)) return 'no_key';
+    if (cfg.monthUsd > 0 && this.spent(monthOf).usd + pictureUsd(cfg, cfg.provider, this.model) > cfg.monthUsd) return 'month';
+    return null;
   }
 
   /** Dollars and pictures since the start of the month, or of the day. */
@@ -159,7 +172,7 @@ export class Illustrator {
   noteAsk(note: Omit<PictureAskNote, 'at' | 'count'>) {
     // Portraits and figures are asked for on every update of a table, so a repeat among the last few lines is counted
     // too, and a credit refusal does not push the scenes off the list.
-    const last = this.asks.slice(-6).reverse().find((a) => a.table === note.table && a.moment === note.moment && a.outcome === note.outcome && (a === this.asks[this.asks.length - 1] || ['portrait', 'npc', 'figure'].includes(a.moment)));
+    const last = this.asks.slice(-6).reverse().find((a) => a.table === note.table && a.moment === note.moment && a.outcome === note.outcome && (a === this.asks[this.asks.length - 1] || ['portrait', 'npc', 'figure', 'rest'].includes(a.moment)));
     if (last) { last.count++; last.at = this.now(); }
     else {
       this.asks.push({ ...note, at: this.now(), count: 1 });

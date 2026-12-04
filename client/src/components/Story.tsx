@@ -1,6 +1,7 @@
 import { castNames, paragraphSpeaker, type CastMember } from '../../../shared/npcVoices';
 import { EventCard } from './EventCard';
 import { CampfireScreen } from './Campfire';
+import { StoryPeek } from './StoryPeek';
 import { itemArtUrl } from '../game/itemArt';
 import { GOOD_REASONS } from '../../../shared/odds';
 import { reasonText } from './Odds';
@@ -489,6 +490,7 @@ function ScenePicture({ scene }: { scene: SceneMeta }) {
       {large && (
         <div className="picture-lightbox" role="dialog" aria-label={scene.title} onClick={() => setLarge(false)}>
           <figure><img src={src} alt={scene.title} /><figcaption>{scene.title}</figcaption></figure>
+          <StoryPeek onBack={() => setLarge(false)} />
         </div>
       )}
     </>
@@ -549,7 +551,7 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
   // Entries already on screen when the feed mounts appear instantly; later ones animate in.
   const seen = useRef(state.log[state.log.length - 1]?.id ?? 0);
   const last = state.log[state.log.length - 1];
-  // A camp that is made while the feed is open sits the party down by the fire, unless the player switched that off.
+  // A rest that is taken while the feed is open sits the party down by the fire, unless the player switched that off.
   const prefs = usePrefs();
   const [camp, setCamp] = useState<number | null>(null);
   useEffect(() => { if (last?.event?.camp && last.id > seen.current && prefs.campfire && !reducedMotion()) setCamp(last.id); }, [last?.id]);
@@ -649,7 +651,8 @@ export function StoryFeed({ state, conn, compact, afterFight, battle }: FeedProp
         <button type="button" className="ooc-toggle" aria-pressed={asking} disabled={!ooc && parseOoc(text) !== null} title={t('Out-of-character question: answered as a note, the story does not move on')} onClick={() => setOoc(!ooc)}>{t('Ask the DM')}</button>
         <button className="primary" disabled={!text.trim()} title={t('Enter')}>{t('Send')}</button>
       </form>
-      {camp !== null && <CampfireScreen state={state} entryId={camp} conn={conn} onClose={() => setCamp(null)} />}
+      {camp !== null && <CampfireScreen state={state} entryId={camp} conn={conn} onClose={() => setCamp(null)}
+        renderEntry={(l) => <Entry items={state.items} handouts={state.memory.handouts} entry={l} table={state.room} lang={state.language} animate={l.id > seen.current} hero={l.kind === 'chat' ? heroOf(l.speaker) : undefined} />} />}
     </section>
   );
 }

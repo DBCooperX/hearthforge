@@ -1,23 +1,46 @@
-/* The campfire screen of a long rest in the open, and the watch dialog. Fire, stars and hills are drawn in the browser. */
+/* The rest scene (every rest: campfire in the open, hearth at the inn) and the watch dialog. The place is a painted picture, or drawn in the browser until it is painted. */
 .camp-viewer { position: fixed; inset: 0; z-index: 95; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #05070f; animation: camp-in 600ms ease-out both; }
-.camp-stage { position: relative; overflow: hidden; min-height: 0; }
-.camp-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.camp-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.camp-stage { position: relative; overflow: hidden; min-height: 0; container-type: size; }
+/* The place is a 3:2 picture that covers the stage, held so that its fire sits where the stage's fire is (66% down, centred). */
+.camp-scene { position: absolute; left: 50%; top: 66%; width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; transform: translate(-50%, -66%); }
+.camp-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.camp-painted { object-fit: cover; animation: camp-breathe 2.6s ease-in-out infinite alternate; }
+.camp-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.camp-tint { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.light-dusk .camp-tint { background: linear-gradient(180deg, rgba(90, 50, 120, 0.28), rgba(200, 100, 50, 0.12) 70%, transparent); mix-blend-mode: soft-light; }
+.light-dawn .camp-tint { background: linear-gradient(180deg, rgba(120, 140, 200, 0.22), rgba(255, 190, 140, 0.14)); mix-blend-mode: soft-light; }
+.camp-glow { position: absolute; left: 50%; width: 90cqmin; height: 60cqmin; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 2;
+  background: radial-gradient(closest-side, rgba(255, 170, 70, 0.32), rgba(255, 120, 40, 0.1) 55%, transparent); mix-blend-mode: screen; animation: camp-glow 1.3s ease-in-out infinite alternate; }
+.light-day .camp-glow { opacity: 0.35; }
 .camp-star { fill: #fff8e0; opacity: 0.8; animation: camp-twinkle 3.6s ease-in-out infinite; }
-.camp-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: linear-gradient(180deg, rgba(4, 6, 14, 0.7), transparent); color: var(--text); font-family: var(--font-head); letter-spacing: 0.04em; }
-.camp-fire { position: absolute; left: 50%; top: 56%; width: 150px; height: 130px; transform: translate(-50%, -50%); pointer-events: none; }
+.camp-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 200; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: linear-gradient(180deg, rgba(4, 6, 14, 0.75), transparent); color: #f3e7cc; font-family: var(--font-head); letter-spacing: 0.04em; text-shadow: 0 1px 3px #000; }
+.camp-fire-at { position: absolute; left: 50%; width: 0; height: 0; z-index: 3; pointer-events: none; }
+.camp-fire { position: absolute; left: 0; top: 0; width: 150px; height: 130px; transform: translate(-50%, -78%); }
 .camp-fire svg { display: block; overflow: visible; filter: drop-shadow(0 0 28px rgba(255, 140, 40, 0.65)); }
 .camp-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: camp-flicker 0.9s ease-in-out infinite alternate; }
 .camp-flame.f2 { animation-duration: 0.7s; animation-delay: -0.3s; } .camp-flame.f3 { animation-duration: 0.55s; animation-delay: -0.15s; }
-.camp-ember { position: absolute; bottom: 70px; width: 3px; height: 3px; border-radius: 50%; background: #ffbe5a; opacity: 0; animation: camp-ember 3s ease-in infinite; }
-.camp-person { position: absolute; margin: 0; width: 84px; transform: translate(-50%, -50%); text-align: center; display: grid; justify-items: center; gap: 3px; color: var(--text); font-size: 0.82em; text-shadow: 0 1px 3px #000; }
+.camp-embers { position: absolute; left: 0; top: -20px; }
+.camp-ember { position: absolute; bottom: 0; width: 3px; height: 3px; border-radius: 50%; background: #ffbe5a; box-shadow: 0 0 4px #ff9a3a; opacity: 0; animation: camp-ember 3s ease-in infinite; }
+/* Someone at the fire: the whole figure, feet on the ground at the spot, lit warm from the fire's side, flickering with it. */
+.camp-person { position: absolute; margin: 0; transform: translate(-50%, -100%); display: grid; justify-items: center; color: #f3e7cc; font-size: 0.82em; text-shadow: 0 1px 3px #000, 0 0 6px #000; pointer-events: none; }
+.camp-figure { display: block; height: calc(min(58cqh, 34cqw) * var(--depth, 1)); width: auto; max-width: none; object-fit: contain;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55)) sepia(0.18) saturate(1.1) brightness(0.92); animation: camp-lit 1.3s ease-in-out infinite alternate; }
+.light-night .camp-figure, .light-indoor .camp-figure { filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6)) sepia(0.35) saturate(1.15) brightness(0.78); }
+.camp-figure.flip { transform: scaleX(-1); }
+.camp-person figcaption { margin-top: -2px; padding: 1px 8px; border-radius: 10px; background: rgba(8, 6, 4, 0.55); text-align: center; line-height: 1.25; white-space: nowrap; }
+.camp-person small { display: block; color: #f6d27a; font-size: 0.82em; letter-spacing: 0.08em; text-transform: uppercase; }
+.camp-person.watching .camp-figure { filter: drop-shadow(0 0 10px rgba(255, 210, 120, 0.55)) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55)) sepia(0.2) brightness(0.95); }
+.camp-lantern { position: absolute; left: 70%; top: 48%; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff2b8, #ffbd4a 45%, rgba(255, 170, 60, 0) 72%); box-shadow: 0 0 22px 10px rgba(255, 200, 100, 0.35); animation: camp-glow 1.1s ease-in-out infinite alternate; }
 .camp-face { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; overflow: hidden; background: #1c1a16; box-shadow: 0 0 0 2px rgba(230, 183, 101, 0.55), 0 0 18px rgba(255, 150, 60, 0.35); }
 .camp-face.small { width: 44px; height: 44px; flex: none; }
 .camp-face img { width: 100%; height: 100%; object-fit: cover; }
-.camp-person.along .camp-face { box-shadow: 0 0 0 2px rgba(140, 170, 200, 0.55), 0 0 18px rgba(255, 150, 60, 0.3); }
-.camp-person.watching .camp-face { box-shadow: 0 0 0 3px #f6d27a, 0 0 26px rgba(255, 210, 120, 0.7); }
-.camp-person small { display: block; color: #f6d27a; font-size: 0.82em; letter-spacing: 0.08em; text-transform: uppercase; }
-.camp-foot { display: grid; gap: 10px; padding: 12px 16px 16px; background: rgba(8, 7, 5, 0.94); border-top: 1px solid rgba(230, 183, 101, 0.35); max-height: 42vh; overflow: auto; }
+.camp-foot { display: grid; gap: 10px; padding: 12px 16px 16px; background: rgba(8, 7, 5, 0.94); border-top: 1px solid rgba(230, 183, 101, 0.35); max-height: 44vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.camp-convo { overflow: auto; min-height: 0; display: grid; gap: 10px; align-content: start; }
+.camp-story.story.compact { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(230, 183, 101, 0.18); grid-area: auto; }
+.camp-story .line:not(.scene *) { color: #d9cbb0; }
+.camp-story .feed, .camp-story > div { min-width: 0; }
+.camp-actions { display: flex; gap: 10px; align-items: center; }
+.camp-say { flex: 1; display: flex; gap: 8px; min-width: 0; } .camp-say input { flex: 1; min-width: 0; }
 .camp-watch { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 0.9em; }
 .camp-watch b { color: var(--gold); font-family: var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.9em; }
 .camp-talks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -25,7 +48,7 @@
 .camp-talk b { color: var(--gold); } .camp-talk b i { margin-left: 8px; font-weight: 400; color: var(--muted); }
 .camp-talk p { margin: 2px 0 0; font-family: var(--font-story); font-style: italic; }
 .camp-answer { display: flex; gap: 8px; margin-top: 6px; } .camp-answer input { flex: 1; min-width: 0; }
-.camp-go { justify-self: end; padding: 8px 22px; }
+.camp-go { margin-left: auto; padding: 8px 22px; flex: none; }
 .camp-plan { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .camp-plan li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; }
 .camp-plan li.on { border-color: rgba(230, 183, 101, 0.5); }
@@ -35,6 +58,17 @@
 @keyframes camp-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes camp-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes camp-flicker { from { transform: scale(1, 0.92) skewX(-2deg); } to { transform: scale(1.04, 1.06) skewX(2deg); } }
-@keyframes camp-ember { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translate(14px, -120px); opacity: 0; } }
-@media (max-width: 640px) { .camp-person { width: 66px; font-size: 0.74em; } .camp-face { width: 48px; height: 48px; } .camp-foot { max-height: 50vh; } }
-@media (prefers-reduced-motion: reduce) { .camp-viewer { animation: none; } .camp-flame, .camp-star, .camp-ember { animation: none; } .camp-ember { display: none; } }
+@keyframes camp-ember { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translate(14px, -140px); opacity: 0; } }
+@keyframes camp-glow { from { opacity: 0.75; transform: translate(-50%, -50%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.03); } }
+@keyframes camp-lit { from { opacity: 0.94; } to { opacity: 1; } }
+@keyframes camp-breathe { from { filter: brightness(0.96); } to { filter: brightness(1.03); } }
+@media (max-width: 640px) { .camp-person { font-size: 0.72em; } .camp-figure { height: calc(min(40cqh, 40cqw) * var(--depth, 1)); } .camp-face { width: 48px; height: 48px; } .camp-foot { max-height: 52vh; padding: 10px 12px 12px; } .camp-actions { flex-wrap: wrap; } .camp-say { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .camp-viewer { animation: none; } .camp-flame, .camp-star, .camp-ember, .camp-glow, .camp-figure, .camp-painted, .camp-lantern { animation: none; } .camp-ember { display: none; } }
+
+/* The strip that shows the story moving on behind a handout or a picture shown large (StoryPeek.tsx). */
+.story-peek { position: fixed; left: 50%; bottom: 16px; z-index: 120; transform: translateX(-50%); width: min(720px, calc(100vw - 32px)); display: flex; gap: 12px; align-items: center;
+  padding: 10px 14px; border-radius: 10px; background: rgba(12, 9, 6, 0.94); border: 1px solid rgba(230, 183, 101, 0.45); color: #f3e7cc; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); animation: camp-in 300ms ease-out both; }
+.story-peek span { flex: 1; min-width: 0; font-family: var(--font-story); font-size: 0.92em; }
+.story-peek b { color: var(--gold); font-family: var(--font-head); letter-spacing: 0.04em; margin-right: 6px; }
+.story-peek button { flex: none; }
+@media (max-width: 640px) { .story-peek { flex-direction: column; align-items: stretch; bottom: 10px; } }

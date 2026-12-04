@@ -208,7 +208,7 @@ export function PictureLibrary({ onKeys }: { onKeys: () => void }) {
               {lib.asks.slice(0, allAsks ? 60 : 8).map((a, i) => (
                 <li key={i} className={`pa ${ASK_GOOD.has(a.outcome) ? 'pa-good' : a.outcome === 'dm_skipped' || a.outcome === 'not_first_arrival' ? 'pa-maybe' : 'pa-skip'}`}>
                   <span className="pa-time muted small">{new Date(a.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>
-                  <span className="pa-what"><b>{a.title}</b><small className="muted"> · {a.moment === 'none' ? t('Scene') : a.moment === 'portrait' ? t('Hero portrait') : a.moment === 'npc' ? t('Portrait of a person') : a.moment === 'figure' ? t('Battle figure') : t(PICTURE_MOMENT_LABELS[a.moment])}{a.count > 1 ? ` (×${a.count})` : ''}</small></span>
+                  <span className="pa-what"><b>{a.title}</b><small className="muted"> · {a.moment === 'none' ? t('Scene') : a.moment === 'portrait' ? t('Hero portrait') : a.moment === 'npc' ? t('Portrait of a person') : a.moment === 'figure' ? t('Battle figure') : a.moment === 'rest' ? t('Rest scene') : t(PICTURE_MOMENT_LABELS[a.moment])}{a.count > 1 ? ` (×${a.count})` : ''}</small></span>
                   <span className="pa-why small">{t(PICTURE_OUTCOME_LABELS[a.outcome])}</span>
                 </li>
               ))}

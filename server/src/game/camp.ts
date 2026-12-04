@@ -1,9 +1,13 @@
-// The campfire: what a long rest outside a safe place looks like. The server picks who keeps which watch and what the
-// companions say; the browser draws the fire, the sky and the people. The small talk is written here from plain lines
+// The rest scene: what every rest looks like, long or short, round a campfire in the open or the hearth of a room at the
+// inn. The server picks who keeps which watch (only a long rest in the open has watches) and what the companions say;
+// the browser shows the painted place and the people. The small talk is written here from plain lines
 // (English with a German version), and a cheap model may replace it with lines that fit the story (see DungeonMaster.campTalk).
 // A companion only talks, or asks a hero a question the player may answer; nobody ever speaks for a hero.
 import { CampScene, CampTalk, MAX_WATCHES, TALKS_MAX, TALK_MAX, campSeed, cleanWatch } from '../../../shared/camp';
 import { tr } from '../../../shared/i18n';
+import { chooseBiome } from '../../../shared/battlemap';
+import { isIndoorRest, restPlaceOf } from '../../../shared/restScenes';
+import { trueTerrain } from './world';
 import type { Character } from '../../../shared/types';
 import type { Game } from './engine';
 
@@ -68,7 +72,7 @@ export function watchPlan(g: Game, raw?: unknown): string[] {
 }
 
 /** Plain camp talk for the companions at the fire, as many lines as a camp may have. */
-export function plainTalks(g: Game, seed: number): CampTalk[] {
+export function plainTalks(g: Game, seed: number, indoor = false): CampTalk[] {
   const lang = g.lang;
   const rng = rngOf(seed);
   const pick = <T,>(xs: T[]) => xs[Math.floor(rng() * xs.length)];
@@ -84,7 +88,8 @@ export function plainTalks(g: Game, seed: number): CampTalk[] {
   });
   const say = (c: Character) => {
     const kind = KIND[c.companion?.template ?? ''] ?? 'civil';
-    const pool = [...SAY.any, ...SAY[kind], ...(WEATHER_SAY[weather] ? [WEATHER_SAY[weather], WEATHER_SAY[weather]] : [])];
+    // Under a roof the lines about the open sky, the tracks outside and the rain on the cloth do not fit.
+    const pool = indoor ? [...SAY.any, ...SAY.faith] : [...SAY.any, ...SAY[kind], ...(WEATHER_SAY[weather] ? [WEATHER_SAY[weather], WEATHER_SAY[weather]] : [])];
     return line(c, pick(pool));
   };
   const ask = (c: Character) => {
@@ -98,10 +103,22 @@ export function plainTalks(g: Game, seed: number): CampTalk[] {
   return talks.slice(0, TALKS_MAX);
 }
 
-/** The scene of a long rest in the open, ready to be kept in the story log. */
-export function buildCamp(g: Game, raw?: unknown): CampScene {
+/** The kind of place the party rests in now: the inn room in a safe place, else the kind of place it stands in. */
+export function restSpot(g: Game) {
+  const place = g.place();
+  const biome = chooseBiome({ placeKind: place?.kind, terrain: trueTerrain(g.world, g.world.party) });
+  return restPlaceOf(biome, g.isSafe());
+}
+
+/**
+ * The scene of a rest, ready to be kept in the story log. Only a long rest in the open has watches; `raw` is the watch
+ * order the players chose. Built when the rest begins, so the hour is the hour the party sat down.
+ */
+export function buildCamp(g: Game, raw?: unknown, rest: 'long' | 'short' = 'long'): CampScene {
   const w = g.world;
-  const plan = watchPlan(g, raw);
+  const spot = restSpot(g);
+  const wild = rest === 'long' && !g.isSafe();
+  const plan = wild ? watchPlan(g, raw) : [];
   const seed = campSeed(`${g.s.room}|${w.minutes}|${g.s.characters.map((c) => c.id).join(',')}`);
   const heroes = g.s.characters.filter((c) => !c.dead);
   const along = g.s.companions.filter((c) => !c.dead);
@@ -109,12 +126,14 @@ export function buildCamp(g: Game, raw?: unknown): CampScene {
     place: g.stage().where,
     minutes: w.minutes,
     weather: g.weather(),
+    rest,
+    spot,
     watch: plan.map((id) => ({ heroId: id, name: g.nameOf(id) })),
     around: [
       ...heroes.map((c) => ({ id: c.id, name: c.name })),
       ...along.map((c) => ({ id: c.id, name: c.name, companion: true, npcId: c.companion?.npcId ?? null })),
     ],
-    talks: plainTalks(g, seed),
+    talks: plainTalks(g, seed, isIndoorRest(spot)),
     seed,
   };
 }
