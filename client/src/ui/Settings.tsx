@@ -89,7 +89,7 @@ export function Settings({ onClose }: Props) {
               </div>
             )}
             <div className="setting">
-              <span>{t('Campfire screen')} <Info text={t('After a long rest in the open, a campfire scene shows who kept watch and what your companions say. Off keeps it as a card in the story.')} /></span>
+              <span>{t('Campfire screen')} <Info text={t('After every rest, a scene by the fire shows your party, who keeps watch and what your companions say, and what the story says meanwhile. Off keeps it as a card in the story.')} /></span>
               <button type="button" role="switch" aria-checked={prefs.campfire} className={prefs.campfire ? 'switch on' : 'switch'}
                 onClick={() => { setPrefs({ campfire: !prefs.campfire }); sfx('tab'); }}>{prefs.campfire ? t('On') : t('Off')}</button>
             </div>

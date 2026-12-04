@@ -160,10 +160,13 @@ describe('a march the story tells', () => {
     const t = { ...turn(g), calls: [{ name: 'rest', input: { kind: 'long' } }] };
     g.storyRest('long', 0, true);
     const rest = () => [...g.s.log].reverse().find((e) => e.event?.type === 'rest')!;
-    expect((rest().event as { camp?: unknown }).camp).toBeUndefined();
+    // In town the rest is a room at the inn: a scene by the hearth, with no watches.
+    expect(rest().event?.camp?.spot).toBe('tavern');
+    expect(rest().event?.camp?.watch).toEqual([]);
     applyFindings(g, { new_place: { name: 'Der erste Waystone', kind: 'landmark', direction: 'south', hours: 2 } }, t);
     expect(g.isSafe()).toBe(false);
-    expect((rest().event as { camp?: unknown }).camp).toBeTruthy();
+    expect(rest().event?.camp?.spot).not.toBe('tavern');
+    expect(rest().event?.camp?.watch.length).toBeGreaterThan(0);
   });
 
   it('does not invent a place for a name that is already on the map or a bad direction', () => {

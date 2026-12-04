@@ -47,6 +47,7 @@ import { resolveModels } from './dm/models';
 import { Credits, type CostKind } from './credits';
 import { Illustrator } from './illustrations';
 import type { PictureAskOutcome } from '../../shared/illustrations';
+import { campBackdrop } from '../../shared/camp';
 import { companionFigureSubject, companionLook, heroFigurePrompt, heroFigureSubject, monsterFigurePrompt, monsterFigureSubject, npcFigurePrompt, npcFigureSubject, npcPortraitKey, portraitKey, tallFigure } from './game/pictures';
 import { HeroRefs } from './heroRefs';
 import { cleanSpec, isAccountId } from '../../shared/accounts';

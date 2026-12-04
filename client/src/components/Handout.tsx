@@ -1,6 +1,7 @@
 // Handouts as props: a letter with a wax seal, a hand-drawn map, a wanted poster nailed up, a torn scrap. Everything is
 // drawn here in the browser (paper, ink, seal, nails, the map's coast and roads), the same every time it is opened,
 // so no picture is bought or downloaded. The Dungeon Master's words are the only content.
+import { StoryPeek } from './StoryPeek';
 import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { HANDOUT_LABELS, seeded, type Handout } from '../../../shared/handouts';
 import { useT } from '../i18n';
@@ -167,6 +168,7 @@ export function HandoutViewer({ handout, onClose }: { handout: Handout; onClose:
         <div className="handout-bar"><span>{t(HANDOUT_LABELS[handout.kind])}</span><CloseButton onClose={onClose} /></div>
         <HandoutProp handout={handout} large />
       </div>
+      <StoryPeek onBack={onClose} />
     </div>
   );
 }
