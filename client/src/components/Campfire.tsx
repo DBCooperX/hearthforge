@@ -13,7 +13,7 @@ import { MAX_WATCHES, campBackdrop, campSpot, type CampScene, type CampTalk } fr
 import { isIndoorRest, REST_FIRE_Y } from '../../../shared/restScenes';
 import type { Character, GameState, LogEntry } from '../../../shared/types';
 import type { Connection } from '../net';
-import { armedFigure, artOfCharacter, companionFace, heroUrl, offWeaponOf } from '../game/heroArt';
+import { artOfCharacter, companionFace, heroUrl } from '../game/heroArt';
 import { figureFacing, onFigureLoaded, paintedFigure } from '../game/paintedFigures';
 import { onRestArt, restArt } from '../game/restArt';
 import { useT } from '../i18n';
@@ -103,34 +103,36 @@ function Embers({ seed }: { seed: number }) {
 }
 
 /** Where someone stands round the fire, in shares of the stage: an arc behind and beside the fire, never in front of it. */
-export function campSpots(n: number): { x: number; y: number; depth: number; side: -1 | 0 | 1 }[] {
-  const out: { x: number; y: number; depth: number; side: -1 | 0 | 1 }[] = [];
+export function campSpots(n: number): { x: number; y: number; depth: number; side: -1 | 1 }[] {
+  const out: { x: number; y: number; depth: number; side: -1 | 1 }[] = [];
   for (let i = 0; i < n; i++) {
     // From the left front, round the back, to the right front. Nobody stands right in front, hiding the fire.
     const f = n === 1 ? 0.18 : i / (n - 1);
     const a = Math.PI * (0.88 + 1.24 * f);
     const x = 0.5 + Math.cos(a) * 0.3, y = REST_FIRE_Y + Math.sin(a) * 0.1;
     const depth = 0.75 + (y - (REST_FIRE_Y - 0.1)) / 0.2 * 0.35;
-    out.push({ x, y, depth, side: x < 0.47 ? -1 : x > 0.53 ? 1 : 0 });
+    // Everyone looks at the fire, also those right behind it: they turn to the side they stand on.
+    out.push({ x, y, depth, side: x < 0.5 ? -1 : 1 });
   }
   return out;
 }
 
-/** The whole figure of someone at the fire: the painted battle figure, armed as they are, or the drawn one until it is painted. */
+/**
+ * The whole figure of someone at the fire, at rest: the painted battle figure without the weapons the battle map draws
+ * into its hands (hero figures are painted empty-handed), or the drawn one with its weapon and shield put away.
+ * Both look to the right unless their painting says otherwise, like on the battle map, so they can be turned to the fire.
+ */
 function useFigure(c: Character | null, items: GameState['items']): { src: string; facing: number; painted: boolean } | null {
   const [, bump] = useState(0);
   useEffect(() => onFigureLoaded(() => bump((n) => n + 1)), []);
   const base = c ? paintedFigure(c.figureId) : null;
   return useMemo(() => {
     if (!c) return null;
-    const art = artOfCharacter(c, items);
     if (base && c.figureId) {
-      try {
-        const armed = armedFigure(c.figureId, base, art, offWeaponOf(c, items));
-        return { src: armed.toDataURL(), facing: c.figureFacing ?? figureFacing(c.figureId), painted: true };
-      } catch { /* unreadable: the drawn one */ }
+      try { return { src: base.toDataURL(), facing: c.figureFacing ?? (figureFacing(c.figureId) || 1), painted: true }; } catch { /* unreadable: the drawn one */ }
     }
-    return { src: heroUrl(art), facing: 0, painted: false };
+    const art = artOfCharacter(c, items);
+    return { src: heroUrl({ ...art, atEase: true, gear: { ...art.gear, weapon: 'none', shield: false } }), facing: 1, painted: false };
   }, [c?.id, c?.figureId, base, items]);
 }
 
@@ -143,7 +145,7 @@ function Person({ state, p, first, spot }: { state: GameState; p: CampScene['aro
   const c = personOf(state, p.id, p.name);
   const fig = useFigure(c, state.items);
   // Everyone looks at the fire: a figure on the left that looks left (or one on the right that looks right) is turned.
-  const flip = fig && fig.facing !== 0 && spot.side !== 0 && fig.facing !== -spot.side;
+  const flip = !!fig && fig.facing !== 0 && fig.facing !== -spot.side;
   const style = { left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, '--depth': spot.depth, zIndex: Math.round(spot.y * 100) } as React.CSSProperties;
   return (
     <figure className={`camp-person${first ? ' watching' : ''}${p.companion ? ' along' : ''}${fig?.painted ? ' painted' : ''}`} style={style}>
