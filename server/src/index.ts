@@ -234,6 +234,8 @@ let iconsChanged: NodeJS.Timeout | null = null;
 const icons = new IconLibrary(env.ICONS_DIR ?? join(DATA_DIR, 'icons'), {
   painter: () => illustrator.iconPainter(),
   onCost: (usd, payer) => {
+    // A rest backdrop asked for by play is paid by the table that rested there, like its other pictures.
+    if (payer.table && !payer.account) { bill(payer.table, usd, 'images'); return; }
     usage.recordExtra('Icon library', 'images', usd);
     if (payer.account && accounts.get(payer.account)) tellCredits(credits.charge([payer.account], usd, 'images'));
   },
@@ -242,6 +244,7 @@ const icons = new IconLibrary(env.ICONS_DIR ?? join(DATA_DIR, 'icons'), {
     iconsChanged = setTimeout(() => { iconsChanged = null; announceAssets({ icons: true }); }, 500);
   },
   onBoardChange: () => announceAssets({ ground: true }),
+  onRestChange: () => announceAssets({ rests: true }),
 });
 
 /** The icons players see: the server's own first, then the icon pack in use, then the emoji. */
@@ -333,6 +336,7 @@ const hooks: RoomHooks = {
     },
     figure: (subject) => illustrator.figure(subject),
     figures: (room) => paintFigures(room),
+    backdrops: (room) => paintBackdrops(room),
   },
   sounds: {
     find: (kind, words) => searchLibrary(library.entries(), kind, words, 5).map(soundHit),
@@ -379,10 +383,10 @@ function figureArrived(subject: string) {
 }
 
 /** A portrait or battle figure that was not made goes on the Innkeeper's list of reasons, like a scene (PR 103). */
-function pictureNote(room: Room, moment: 'portrait' | 'npc' | 'figure', outcome: PictureAskOutcome) {
+function pictureNote(room: Room, moment: 'portrait' | 'npc' | 'figure' | 'rest', outcome: PictureAskOutcome) {
   illustrator.noteAsk({ table: room.name, title: room.game.s.table.title, moment, outcome });
 }
-function pictureFailed(room: Room, moment: 'portrait' | 'npc' | 'figure', what: string, err: unknown) {
+function pictureFailed(room: Room, moment: 'portrait' | 'npc' | 'figure' | 'rest', what: string, err: unknown) {
   console.warn(`[pictures] ${room.name}: ${moment} for ${what} failed: ${err instanceof Error ? err.message : String(err)}`);
   pictureNote(room, moment, 'failed');
 }
@@ -442,6 +446,24 @@ function paintFigures(room: Room) {
     illustrator.paintFigure({ table: room.name, tableTitle: s.table.title, subject, caption: def.name, prompt, key, tall: tallFigure(def, look) }, (usd) => bill(room.name, usd, 'images'))
       .then(() => figureArrived(subject)).catch((err) => pictureFailed(room, 'figure', subject, err));
   }
+}
+
+/**
+ * The first time a table rests in a kind of place (a forest by night, a room at the inn), the picture service paints
+ * the empty spot round the fire once for the whole server; until it is there, the browser draws the scene as before.
+ * Paid by the table, like its other pictures, and only while story pictures are on and the month's budget allows.
+ */
+function paintBackdrops(room: Room) {
+  const s = room.game.s;
+  const recent = s.log.slice(-8).reverse().find((l) => l.event?.camp);
+  const camp = recent?.event?.camp;
+  if (!camp) return;
+  const subject = campBackdrop(camp);
+  if (!icons.restWanted(subject)) return;
+  const gate = illustrator.backdropGate();
+  if (gate) { if (gate !== 'off') pictureNote(room, 'rest', gate); return; }
+  if (payersAt(room.name).some((id) => { const a = creditAccount(id); return a && !credits.mayPlay(a); })) { pictureNote(room, 'rest', 'credit'); return; }
+  try { icons.paintRest(subject, '', { table: room.name }); } catch (err) { pictureFailed(room, 'rest', subject, err); }
 }
 
 const openRoom = (id: string) => new Room(id, dm, store, TIMING, hooks);
@@ -651,7 +673,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse) {
   }
   if (url.pathname === '/api/ground') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({ biomes: icons.boardRefs() }));
+    res.end(JSON.stringify({ biomes: icons.boardRefs(), rests: icons.restRefs() }));
     return;
   }
   if (url.pathname === '/api/art') {

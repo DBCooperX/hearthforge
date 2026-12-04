@@ -249,7 +249,7 @@ export interface PictureAskNote {
   table: string;
   title: string;
   /** A scene's moment, 'none' for a scene without one, or a portrait or battle figure (PR 103 listed scenes only). */
-  moment: PictureMoment | 'none' | 'portrait' | 'npc' | 'figure';
+  moment: PictureMoment | 'none' | 'portrait' | 'npc' | 'figure' | 'rest';
   outcome: PictureAskOutcome;
   count: number;
 }

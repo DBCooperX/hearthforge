@@ -11,16 +11,19 @@ import type { ArtRef } from '../../shared/art';
 import { ICON_SUBJECTS, ICON_SUBJECT_BY_ID, iconSheetPrompt, type IconLibraryView, type IconSubject, type IconView } from '../../shared/iconLibrary';
 import { dayOf } from './day';
 import { BIOMES, type Biome } from '../../shared/battlemap';
+import { REST_SUBJECTS, parseRestSubject, restScenePrompt, isIndoorRest, type RestLibraryView, type RestRefs } from '../../shared/restScenes';
 import { BOARD_LAYERS, BOARD_PLACE, BOARD_SUBJECTS, BOARD_THINGS, boardSubject, groundSheetPrompt, parseBoardSubject, thingsSheetPrompt, type BoardLibraryView, type BoardPart, type BoardSet } from '../../shared/groundLibrary';
 
 export interface IconPainter {
   /** "gemini gemini-3.1-flash-image", for the Innkeeper. */
   label: string;
   usd: number;
-  paint(prompt: string): Promise<{ data: Buffer; mime: string }>;
+  /** Square for icons and boards; wide (3:2) for the rest backdrops. */
+  paint(prompt: string, shape?: 'square' | 'wide'): Promise<{ data: Buffer; mime: string }>;
 }
 
-interface IconPayer { account?: string }
+/** Who pays: the Innkeeper's account that pressed a button, or the table whose rest asked for a backdrop. */
+interface IconPayer { account?: string; table?: string }
 interface IconHooks {
   /** The picture service in use, or null when none has a key. Asked again for every sheet. */
   painter: () => IconPainter | null;
@@ -29,6 +32,8 @@ interface IconHooks {
   onChange?: () => void;
   /** A painted battle board players see changed. */
   onBoardChange?: () => void;
+  /** A rest backdrop players see changed. */
+  onRestChange?: () => void;
 }
 
 export class IconError extends Error {
@@ -85,7 +90,7 @@ function kindOf(s: IconSubject) { const f = s.slots[0]; return f.includes(':') ?
 /** Icons used to be named "author/name" after the set they were first chosen from; the name alone is the id now. */
 const bare = (id: string) => id.split('/').pop() ?? id;
 /** A subject this library knows: an icon, or a part of a battle board. */
-const known = (id: string) => ICON_SUBJECT_BY_ID.has(id) || !!parseBoardSubject(id);
+const known = (id: string) => ICON_SUBJECT_BY_ID.has(id) || !!parseBoardSubject(id) || !!parseRestSubject(id);
 
 function cleanSaved(v: Partial<Saved>): Saved {
   const sheets = (Array.isArray(v.sheets) ? v.sheets : []).filter((x) => x && typeof x.id === 'string' && /^[0-9a-f]{20}\.(png|jpg|webp)$/.test(String(x.file)) && Array.isArray(x.subjects))
@@ -271,6 +276,76 @@ export class IconLibrary {
     this.hooks.onBoardChange?.();
   }
 
+  // ---- Rest backdrops: per kind of place (and day or night under the sky), the empty spot round the fire ----
+
+  /** Every rest backdrop as the Innkeeper sees it. */
+  restView(): RestLibraryView {
+    const p = this.hooks.painter();
+    const scenes = REST_SUBJECTS.map((subject) => {
+      const { place, light } = parseRestSubject(subject)!;
+      const use = this.s.use[subject], sh = use && this.sheet(use.sheet);
+      return {
+        subject, place, light, indoor: isIndoorRest(place), painting: this.painting(subject),
+        ...(sh ? { src: this.src(sh) } : {}),
+        ...(this.s.errors[subject] ? { error: this.s.errors[subject] } : {}),
+        ...(this.s.off.includes(subject) ? { disabled: true } : {}),
+      };
+    });
+    return {
+      canPaint: !!p, painter: p?.label ?? '', usdPerSheet: p?.usd ?? 0, scenes,
+      missing: scenes.filter((x) => !x.src).length,
+      queued: [...this.queue, ...this.running].filter((j) => parseRestSubject(j.subjects[0] ?? '')).length,
+    };
+  }
+
+  /** The rest backdrops for the game: subject to picture, for those painted and switched on. */
+  restRefs(): RestRefs {
+    const out: RestRefs = {};
+    for (const id of REST_SUBJECTS) {
+      const use = this.s.use[id], sh = use && this.sheet(use.sheet);
+      if (sh && !this.s.off.includes(id)) out[id] = this.src(sh);
+    }
+    return out;
+  }
+
+  /**
+   * Whether a table's rest may ask for this backdrop now: a known subject that is not painted, not being painted and
+   * did not fail before (the Innkeeper paints a failed one again by hand, so a refusal is not paid for again and again).
+   */
+  restWanted(id: string): boolean {
+    return REST_SUBJECTS.includes(id) && !this.s.use[id] && !this.painting(id) && !this.s.errors[id] && !this.s.off.includes(id) && !!this.hooks.painter();
+  }
+
+  /** Paint one rest backdrop: the first time a table rests in such a place, or again from the Innkeeper with a wish. */
+  paintRest(id: unknown, hint: unknown = '', payer: IconPayer = {}) {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const subject = typeof id === 'string' && REST_SUBJECTS.includes(id) ? id : '';
+    if (!subject) throw new IconError('not_found');
+    if (this.painting(subject)) throw new IconError('busy');
+    const words = String(hint ?? '').split('').filter((ch) => ch >= ' ').join('').replace(/\s+/g, ' ').trim().slice(0, 200);
+    this.queue.push({ subjects: [subject], takes: false, hint: words, payer });
+    this.pump();
+  }
+
+  /** Paint every rest backdrop that is missing, one picture each. Returns how many were queued. */
+  makeRests(payer: IconPayer = {}): number {
+    if (!this.hooks.painter()) throw new IconError('no_key');
+    const todo = REST_SUBJECTS.filter((id) => !this.s.use[id] && !this.painting(id));
+    for (const id of todo) this.queue.push({ subjects: [id], takes: false, hint: '', payer });
+    this.pump();
+    return todo.length;
+  }
+
+  /** Switch a rest backdrop off (the scene is then drawn in the browser, as before) or on again. */
+  setRestEnabled(id: unknown, on: boolean) {
+    const subject = typeof id === 'string' && REST_SUBJECTS.includes(id) ? id : '';
+    if (!subject) throw new IconError('not_found');
+    this.s.off = this.s.off.filter((x) => x !== subject);
+    if (!on) this.s.off.push(subject);
+    this.save();
+    this.hooks.onRestChange?.();
+  }
+
   whenIdle(): Promise<void> {
     if (!this.running.length && !this.queue.length) return Promise.resolve();
     return new Promise((r) => this.idle.push(r));
@@ -291,8 +366,10 @@ export class IconLibrary {
   private async paint(job: Job) {
     const painter = this.hooks.painter();
     const board = parseBoardSubject(job.subjects[0] ?? '');
+    const rest = parseRestSubject(job.subjects[0] ?? '');
     const subjects: IconSubject[] = board
       ? [{ id: job.subjects[0], name: `battle ${board.part} for ${BOARD_PLACE[board.biome]}`, slots: [] }]
+      : rest ? [{ id: job.subjects[0], name: `rest scene (${rest.place}, ${rest.light})`, slots: [] }]
       : job.subjects.map((id) => ICON_SUBJECT_BY_ID.get(id)).filter((x): x is IconSubject => !!x);
     const fail = (why: string) => {
       for (const id of job.subjects) this.s.errors[id] = why.slice(0, 300);
@@ -302,8 +379,8 @@ export class IconLibrary {
     if (!painter) { fail('no picture service with a key'); return; }
     let painted;
     try {
-      const prompt = !board ? iconSheetPrompt(subjects, job.hint) : board.part === 'ground' ? groundSheetPrompt(board.biome, job.hint) : thingsSheetPrompt(board.biome, job.hint);
-      painted = await painter.paint(prompt);
+      const prompt = rest ? restScenePrompt(rest.place, rest.light, job.hint) : !board ? iconSheetPrompt(subjects, job.hint) : board.part === 'ground' ? groundSheetPrompt(board.biome, job.hint) : thingsSheetPrompt(board.biome, job.hint);
+      painted = await painter.paint(prompt, rest ? 'wide' : 'square');
     } catch (err) {
       fail(err instanceof Error ? err.message : String(err));
       return;
@@ -321,12 +398,13 @@ export class IconLibrary {
       delete this.s.errors[id];
       // A repaint leaves the icon in use alone; a new icon takes its quarter.
       // A battle board always takes its newest sheet.
-      if (board) this.s.use[id] = { sheet: sheet.id, cell: 0 };
+      if (board || rest) this.s.use[id] = { sheet: sheet.id, cell: 0 };
       else if (!job.takes || !this.s.use[id]) this.s.use[id] = { sheet: sheet.id, cell: job.takes ? 0 : i };
     });
     this.save();
     console.log(`[icons] Painted ${job.takes ? `four takes of ${subjects[0]?.name}` : subjects.map((x) => x.name).join(', ')} ($${painter.usd.toFixed(3)}).`);
     if (board) this.hooks.onBoardChange?.();
+    else if (rest) this.hooks.onRestChange?.();
     else this.hooks.onChange?.();
   }
 
