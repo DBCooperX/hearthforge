@@ -88,6 +88,8 @@ export class Accounts {
   private first: string | null = null;
   /** Told when an account is deleted, so its connections can be closed. */
   onDeleted?: (id: string) => void;
+  /** Called after any session was ended (logout, password change, reset), so open connections can be re-checked. */
+  onSessionsEnded?: () => void;
   /** Told when an account gets a new name, so the seats at the tables can follow. */
   onRenamed?: (id: string, username: string) => void;
 
@@ -259,6 +261,7 @@ export class Accounts {
   logout(token: string) {
     delete this.s.sessions[sha(String(token))];
     this.save();
+    this.onSessionsEnded?.();
   }
 
   /** Choose your own password. Every other session of the account ends. */
@@ -274,6 +277,7 @@ export class Accounts {
     const key = sha(token);
     this.s.sessions = Object.fromEntries(Object.entries(this.s.sessions).filter(([k, s]) => s.account !== a.id || k === key));
     this.save();
+    this.onSessionsEnded?.();
     if (wasFirst || !this.firstPasswordPending) { this.first = null; rmSync(this.firstFile, { force: true }); }
   }
 
@@ -377,13 +381,14 @@ export class Accounts {
     if (id === by) throw new AccountsError('not_yourself');
     if (a.role === 'innkeeper' && this.innkeepers() <= 1) throw new AccountsError('last_innkeeper');
     this.s.accounts = this.s.accounts.filter((x) => x !== a);
-    this.endSessions(id);
     this.onDeleted?.(id);
+    this.endSessions(id);
   }
 
   private endSessions(id: string) {
     this.s.sessions = Object.fromEntries(Object.entries(this.s.sessions).filter(([, s]) => s.account !== id));
     this.save();
+    this.onSessionsEnded?.();
   }
 
   // ------------------------------------------------------------------ stats
