@@ -132,7 +132,7 @@ const lobby = new Set<WebSocket>();
 /** The table each connection sits at. */
 const seated = new Map<WebSocket, Room>();
 /** Every open connection, for the Innkeeper's list of who is here. */
-const conns = new Map<WebSocket, { id: number; ip: string; since: number; agent: string; account?: string; accountId?: string }>();
+const conns = new Map<WebSocket, { id: number; ip: string; since: number; agent: string; account?: string; accountId?: string; session?: string }>();
 let connSeq = 0;
 
 const num = (raw: string | undefined, fallback: number) => (raw !== undefined && raw !== '' && Number.isFinite(Number(raw)) ? Math.max(0, Number(raw)) : fallback);
@@ -809,7 +809,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       // Who is in the lobby shows in the Innkeeper's list of connections.
       const who = accounts.account(msg.session);
       const conn = conns.get(ws);
-      if (conn) { conn.account = who?.username; conn.accountId = who?.id; }
+      if (conn) { conn.account = who?.username; conn.accountId = who?.id; conn.session = who ? msg.session : undefined; }
       if (who) tellCredits([who.id], true);
       seated.get(ws)?.leave(ws);
       seated.delete(ws);
@@ -844,7 +844,7 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
         const account = accounts.account(msg.session);
         if (!account) throw new JoinError(JOIN_ERRORS.signIn);
         const conn = conns.get(ws);
-        if (conn) { conn.account = account.username; conn.accountId = account.id; }
+        if (conn) { conn.account = account.username; conn.accountId = account.id; conn.session = msg.session; }
         tellCredits([account.id], true);
         const playerId = account.id;
         const token = `account:${account.id}`;
@@ -865,6 +865,9 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       }
       return;
     }
+    // A session that was ended (logout, password change, reset) must not keep acting through a socket joined earlier.
+    const joined = conns.get(ws);
+    if (joined?.session && !accounts.account(joined.session)) return ws.close(4401, 'signed_out');
     seated.get(ws)?.handle(ws, msg);
   };
   const gone = () => {
@@ -882,6 +885,11 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 accounts.onDeleted = (id) => {
   credits.forget(id);
   for (const [ws, c] of conns) if (c.accountId === id) ws.close(4403, 'removed');
+};
+
+// An ended session (logout, password change, reset) cuts off the sockets that joined with it, and only those.
+accounts.onSessionsEnded = () => {
+  for (const [ws, c] of conns) if (c.session && !accounts.account(c.session)) ws.close(4401, 'signed_out');
 };
 
 // A renamed account is renamed at its seats too.
